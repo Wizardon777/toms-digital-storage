@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "H": "tomsdigitalstorage:storage_housing",
+    "I": "minecraft:iron_ingot",
+    "R": "minecraft:redstone",
+    "S": "tomsdigitalstorage:silicon"
+  },
+  "pattern": [
+    "ISI",
+    "HRH",
+    "ISI"
+  ],
+  "result": {
+    "id": "tomsdigitalstorage:disk_manager"
+  }
+}

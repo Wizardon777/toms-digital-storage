@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "C": "minecraft:crafting_table",
+    "H": "tomsdigitalstorage:storage_housing",
+    "I": "minecraft:iron_ingot",
+    "S": "tomsdigitalstorage:silicon",
+    "W": "#c:chests/wooden"
+  },
+  "pattern": [
+    "ISI",
+    "CWC",
+    "IHI"
+  ],
+  "result": {
+    "id": "tomsdigitalstorage:disk_workbench"
+  }
+}

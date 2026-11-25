@@ -1,0 +1,32 @@
+{
+  "parent": "tomsdigitalstorage:disk_drive",
+  "criteria": {
+    "has_disk_workbench": {
+      "conditions": {
+        "items": [
+          {
+            "items": "tomsdigitalstorage:disk_workbench"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    }
+  },
+  "display": {
+    "description": {
+      "translate": "advancement.tomsdigitalstorage.disk_workbench.desc"
+    },
+    "icon": {
+      "id": "tomsdigitalstorage:disk_workbench"
+    },
+    "title": {
+      "translate": "advancement.tomsdigitalstorage.disk_workbench.title"
+    }
+  },
+  "requirements": [
+    [
+      "has_disk_workbench"
+    ]
+  ],
+  "sends_telemetry_event": true
+}

@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "C": "minecraft:ender_pearl",
+    "M": "minecraft:redstone_block",
+    "P": "tomsdigitalstorage:16k_storage_part",
+    "R": "minecraft:redstone",
+    "S": "tomsdigitalstorage:silicon"
+  },
+  "pattern": [
+    "SCS",
+    "PMP",
+    "RPR"
+  ],
+  "result": {
+    "id": "tomsdigitalstorage:64k_storage_part"
+  }
+}

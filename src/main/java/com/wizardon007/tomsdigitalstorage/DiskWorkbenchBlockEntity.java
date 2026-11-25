@@ -1,0 +1,168 @@
+package com.wizardon007.tomsdigitalstorage;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.MenuProvider;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.items.ItemStackHandler;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+public class DiskWorkbenchBlockEntity extends BlockEntity implements MenuProvider {
+    private boolean blacklist = false;
+    private boolean voidOverflow = false;
+    private final ItemStackHandler ghostFilters = new ItemStackHandler(18);
+
+    private final ItemStackHandler diskInventory = new ItemStackHandler(1) {
+        @Override
+        public boolean isItemValid(int slot, @NotNull ItemStack stack) {
+            return stack.getItem() instanceof StorageDiskItem;
+        }
+
+        @Override
+        public int getSlotLimit(int slot) {
+            return 1;
+        }
+
+        @Override
+        protected void onContentsChanged(int slot) {
+            setChanged();
+            loadFilterFromDisk();
+        }
+    };
+
+    public DiskWorkbenchBlockEntity(BlockPos pos, BlockState state) {
+        super(ModBlockEntities.DISK_WORKBENCH.get(), pos, state);
+    }
+
+    public IItemHandler getDiskInventory() {
+        return diskInventory;
+    }
+
+    public ItemStackHandler getGhostFilters() {
+        return ghostFilters;
+    }
+
+    public boolean isBlacklist() {
+        return blacklist;
+    }
+
+    public boolean isVoidOverflow() {
+        return voidOverflow;
+    }
+
+    public void loadFilterFromDisk() {
+        for (int i = 0; i < 18; i++) {
+            ghostFilters.setStackInSlot(i, ItemStack.EMPTY);
+        }
+        ItemStack disk = diskInventory.getStackInSlot(0);
+        if (disk.isEmpty()) {
+            blacklist = false;
+            voidOverflow = false;
+            return;
+        }
+        DiskFilter filter = disk.getOrDefault(ModDataComponents.DISK_FILTER.get(), DiskFilter.EMPTY);
+        blacklist = filter.blacklist();
+        voidOverflow = filter.voidOverflow();
+        List<ItemStack> items = filter.items();
+        for (int i = 0; i < Math.min(18, items.size()); i++) {
+            ghostFilters.setStackInSlot(i, items.get(i).copyWithCount(1));
+        }
+    }
+
+    public void saveFilterToDisk() {
+        ItemStack disk = diskInventory.getStackInSlot(0);
+        if (disk.isEmpty()) return;
+
+        List<ItemStack> items = new ArrayList<>();
+        for (int i = 0; i < 18; i++) {
+            ItemStack s = ghostFilters.getStackInSlot(i);
+            if (!s.isEmpty()) {
+                items.add(s.copyWithCount(1));
+            }
+        }
+        if (items.isEmpty() && !blacklist && !voidOverflow) {
+            disk.remove(ModDataComponents.DISK_FILTER.get());
+        } else {
+            disk.set(ModDataComponents.DISK_FILTER.get(), new DiskFilter(blacklist, voidOverflow, items));
+        }
+        setChanged();
+    }
+
+    public void toggleMode() {
+        if (diskInventory.getStackInSlot(0).isEmpty()) return;
+        blacklist = !blacklist;
+        saveFilterToDisk();
+    }
+
+    public void toggleVoidOverflow() {
+        if (diskInventory.getStackInSlot(0).isEmpty()) return;
+        voidOverflow = !voidOverflow;
+        saveFilterToDisk();
+    }
+
+    public void clearFilter() {
+        for (int i = 0; i < 18; i++) {
+            ghostFilters.setStackInSlot(i, ItemStack.EMPTY);
+        }
+        blacklist = false;
+        voidOverflow = false;
+        saveFilterToDisk();
+    }
+
+    public void partitionFromDiskContents() {
+        ItemStack disk = diskInventory.getStackInSlot(0);
+        if (disk.isEmpty() || !(level instanceof ServerLevel serverLevel)) return;
+
+        UUID uuid = disk.get(ModDataComponents.DISK_UUID.get());
+        if (uuid == null) return;
+
+        List<StoredEntry> stored = DiskStorageManager.get(serverLevel).getOrCreateDisk(uuid);
+        for (int i = 0; i < 18; i++) {
+            if (i < stored.size()) {
+                ghostFilters.setStackInSlot(i, stored.get(i).getTemplate().copyWithCount(1));
+            } else {
+                ghostFilters.setStackInSlot(i, ItemStack.EMPTY);
+            }
+        }
+        blacklist = false;
+        saveFilterToDisk();
+    }
+
+    @Override
+    protected void saveAdditional(@NotNull ValueOutput output) {
+        super.saveAdditional(output);
+        diskInventory.serialize(output.child("Disk"));
+    }
+
+    @Override
+    protected void loadAdditional(@NotNull ValueInput input) {
+        super.loadAdditional(input);
+        input.child("Disk").ifPresent(diskInventory::deserialize);
+        loadFilterFromDisk();
+    }
+
+    @Override
+    public @NotNull Component getDisplayName() {
+        return Component.translatable("block.tomsdigitalstorage.disk_workbench");
+    }
+
+    @Nullable
+    @Override
+    public AbstractContainerMenu createMenu(int containerId, @NotNull Inventory playerInventory, @NotNull Player player) {
+        return new DiskWorkbenchMenu(containerId, playerInventory, this);
+    }
+}

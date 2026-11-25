@@ -1,0 +1,32 @@
+{
+  "parent": "tomsdigitalstorage:disk_drive",
+  "criteria": {
+    "has_disk_manager": {
+      "conditions": {
+        "items": [
+          {
+            "items": "tomsdigitalstorage:disk_manager"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    }
+  },
+  "display": {
+    "description": {
+      "translate": "advancement.tomsdigitalstorage.disk_manager.desc"
+    },
+    "icon": {
+      "id": "tomsdigitalstorage:disk_manager"
+    },
+    "title": {
+      "translate": "advancement.tomsdigitalstorage.disk_manager.title"
+    }
+  },
+  "requirements": [
+    [
+      "has_disk_manager"
+    ]
+  ],
+  "sends_telemetry_event": true
+}

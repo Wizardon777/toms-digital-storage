@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=east": {
+      "model": "tomsdigitalstorage:block/disk_drive",
+      "y": 90
+    },
+    "facing=north": {
+      "model": "tomsdigitalstorage:block/disk_drive"
+    },
+    "facing=south": {
+      "model": "tomsdigitalstorage:block/disk_drive",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "tomsdigitalstorage:block/disk_drive",
+      "y": 270
+    }
+  }
+}

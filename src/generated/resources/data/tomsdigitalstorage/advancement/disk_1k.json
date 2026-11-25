@@ -1,0 +1,32 @@
+{
+  "parent": "tomsdigitalstorage:silicon",
+  "criteria": {
+    "has_disk_1k": {
+      "conditions": {
+        "items": [
+          {
+            "items": "tomsdigitalstorage:1k_storage_disk"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    }
+  },
+  "display": {
+    "description": {
+      "translate": "advancement.tomsdigitalstorage.disk_1k.desc"
+    },
+    "icon": {
+      "id": "tomsdigitalstorage:1k_storage_disk"
+    },
+    "title": {
+      "translate": "advancement.tomsdigitalstorage.disk_1k.title"
+    }
+  },
+  "requirements": [
+    [
+      "has_disk_1k"
+    ]
+  ],
+  "sends_telemetry_event": true
+}

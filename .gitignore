@@ -1,0 +1,18 @@
+# Gradle & Build outputs
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+
+# Minecraft test run directory
+run/
+
+# Local third-party mod JARs
+libs/*.jar
+
+# IDE files
+.idea/
+*.iml
+.settings/
+.classpath
+.project
+bin/

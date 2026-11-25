@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "G": "#c:glass_blocks",
+    "I": "minecraft:iron_ingot",
+    "R": "minecraft:redstone"
+  },
+  "pattern": [
+    "GRG",
+    "R R",
+    "III"
+  ],
+  "result": {
+    "id": "tomsdigitalstorage:storage_housing"
+  }
+}

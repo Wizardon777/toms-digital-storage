@@ -1,0 +1,32 @@
+{
+  "criteria": {
+    "has_quartz": {
+      "conditions": {
+        "items": [
+          {
+            "items": "minecraft:quartz"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    }
+  },
+  "display": {
+    "background": "minecraft:gui/advancements/backgrounds/stone",
+    "description": {
+      "translate": "advancement.tomsdigitalstorage.root.desc"
+    },
+    "icon": {
+      "id": "tomsdigitalstorage:disk_drive"
+    },
+    "title": {
+      "translate": "advancement.tomsdigitalstorage.root.title"
+    }
+  },
+  "requirements": [
+    [
+      "has_quartz"
+    ]
+  ],
+  "sends_telemetry_event": true
+}
