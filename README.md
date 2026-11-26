@@ -14,5 +14,5 @@ A digital disk storage addon for **Tom's Simple Storage Mod** on **Minecraft 26.
 2. Run `./gradlew runData build`.
 3. The compiled mod JAR will be output to `build/libs/`.
 
-## .JAR available for download on Curseforge
+## Available JAR download on Curseforge
 https://www.curseforge.com/minecraft/mc-mods/toms-digital-storage/preview
