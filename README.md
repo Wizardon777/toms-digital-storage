@@ -1,2 +1,58 @@
 # Tom's Digital Storage
-*(Full documentation contents available in the repository source)*
+
+A digital item and fluid storage addon for **Tom's Simple Storage Mod** on **Minecraft 26.1.2 (NeoForge)**.
+
+## Overview
+
+**Tom's Digital Storage** adds high-capacity digital storage disks, multi-drive racks, automated crafting and machine processing, network fluid transfer, live stock monitors, wireless network bridges, and a wearable backpack terminal to your **Tom's Simple Storage** setup.
+
+* **Minecraft:** 26.1.2
+* **Mod Loader:** NeoForge
+* **Required Dependency:** Tom's Simple Storage Mod (26.1+)
+
+---
+
+## Core Features
+
+### Item & Fluid Storage Disks
+* **7 Storage Tiers:** 1k, 4k, 16k, 64k, 256k, 1024k, and Creative (`∞`) for both **Item Storage Disks** and **Fluid Storage Disks**.
+* **Reclaimable Parts:** Empty disks can be disassembled back into their storage component and housing via crafting or `Shift + Right-Click` in hand.
+
+### 8-Bay Disk Drive
+* **Mixed Disk Bays:** Holds up to 8 Item or Fluid Storage Disks in any combination.
+* **Visual Fill Indicators:** Front-panel LEDs shift from Green (`< 75%`) to Orange (`>= 75%`) to Red (`100%`) alongside 3D cartridge models.
+* **Rack Priority & Redstone:** Adjacent drives form a shared rack with configurable priority (`Lowest` to `Highest`) and emit a proportional comparator signal (`0–15`).
+
+### Fluid Logistics & Fluid Inventory Hopper
+* **Fluid Inventory Hopper:** Directional fluid importer/exporter featuring a **3×3 ghost fluid filter grid**, **Whitelist / Blacklist** filtering, a one-click **Clear** button, **JEI ghost ingredient drag-and-drop** (supports both fluid stacks and fluid containers), and an **Overclock Upgrade** slot (up to 4 upgrades) to boost transfer throughput.
+* **Fluid Terminals & Storage Tab:** Access, fill, and drain stored fluids from either the dedicated **Fluid Storage Terminal** or the **Fluids** tab inside Tom's Storage Terminals.
+* **Tank Connectors:** Connect external tanks and multi-block tank structures to your cable network using the **Fluid Inventory Connector** and **Fluid Inventory Cable Connector**.
+
+### Autocrafter & On-Demand Processing
+* **Autocrafter:** Automates 3×3 crafting recipes (including fluid bucket recipes drawn straight from digital fluid disks) with **Keep Stock**, **Continuous**, and **Redstone** modes plus an **ON / OFF** power toggle.
+* **Processor & Punch Cards:** Encode 3×3 assembly or machine processing recipes onto **Punch Cards** with the **Handheld Programmer**, install up to 8 cards in a **Processor** (with Overclock Upgrade support), and request crafts directly from your Storage Terminal while tracking progress on the **Crafting Monitor**.
+
+### Sign Links, Wireless Connector & Portable Terminal
+* **Item & Fluid Sign Links:** Compact cable- or wall-mounted display panels showing live network stock with quick deposit and withdrawal interactions.
+* **Wireless Connector:** Bridges remote networks using a bound Wireless or Advanced Wireless Terminal, with optional **Interdimensional Upgrade** support for unlimited cross-dimensional range.
+* **Portable Terminal:** Wearable Curios backpack (or handheld item) giving you wireless access to your inserted Storage Disks anywhere, with an optional **Auto-Pickup Upgrade**.
+
+### Disk Utilities
+* **Disk Workbench:** Partition disks with up to 18 Whitelist or Blacklist ghost filters and toggle **Void Overflow** protection.
+* **Disk Manager:** Migrate items or fluids between disks—or directly from a disk into your storage network—with a live progress bar.
+
+---
+
+## Mod Integrations
+
+* **JEI (Just Enough Items):** Recipe lookup, recipe transfer (`+`), and ghost drag-and-drop across the **Fluid Inventory Hopper**, **Autocrafter**, **Handheld Programmer**, and **Disk Workbench**.
+* **Jade:** Detailed HUD overlays for Disk Drives, Fluid Inventory Hoppers, Autocrafters, Processors, Wireless Connectors, Sign Links, and Disk Managers.
+* **Curios API:** Back-slot equipping and 3D backpack rendering for the **Portable Terminal**.
+
+---
+
+## Building from Source
+
+1. Place the NeoForge 26.1.2 JARs for **Tom's Simple Storage** and **Jade** into the `libs/` folder.
+2. Run `./gradlew build`.
+3. Find the compiled mod JAR in `build/libs/`.
