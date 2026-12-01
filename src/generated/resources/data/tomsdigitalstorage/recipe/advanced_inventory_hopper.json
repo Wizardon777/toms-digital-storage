@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "C": "#c:chests/wooden",
+    "H": "toms_storage:basic_inventory_hopper",
+    "I": "minecraft:iron_ingot",
+    "R": "minecraft:redstone",
+    "S": "tomsdigitalstorage:silicon"
+  },
+  "pattern": [
+    "IHI",
+    "SCS",
+    " R "
+  ],
+  "result": {
+    "id": "tomsdigitalstorage:advanced_inventory_hopper"
+  }
+}

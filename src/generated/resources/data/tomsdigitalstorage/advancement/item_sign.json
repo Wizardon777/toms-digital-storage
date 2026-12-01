@@ -1,0 +1,32 @@
+{
+  "parent": "tomsdigitalstorage:disk_drive",
+  "criteria": {
+    "has_item_sign": {
+      "conditions": {
+        "items": [
+          {
+            "items": "tomsdigitalstorage:item_sign"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    }
+  },
+  "display": {
+    "description": {
+      "translate": "advancement.tomsdigitalstorage.item_sign.desc"
+    },
+    "icon": {
+      "id": "tomsdigitalstorage:item_sign"
+    },
+    "title": {
+      "translate": "advancement.tomsdigitalstorage.item_sign.title"
+    }
+  },
+  "requirements": [
+    [
+      "has_item_sign"
+    ]
+  ],
+  "sends_telemetry_event": true
+}

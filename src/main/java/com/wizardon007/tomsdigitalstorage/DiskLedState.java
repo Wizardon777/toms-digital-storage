@@ -19,7 +19,18 @@ public enum DiskLedState {
     }
 
     public static DiskLedState fromStack(ItemStack stack) {
-        if (stack.isEmpty() || !stack.has(ModDataComponents.DISK_STATS.get())) {
+        if (stack.isEmpty()) {
+            return EMPTY;
+        }
+        if (stack.getItem() instanceof FluidStorageDiskItem fluidDisk) {
+            long cap = fluidDisk.getCapacityMb();
+            if (cap == Long.MAX_VALUE) return NORMAL;
+            FluidDiskStats fluidStats = stack.getOrDefault(ModDataComponents.FLUID_DISK_STATS.get(), new FluidDiskStats(0L, cap));
+            if (fluidStats.storedMb() >= cap) return FULL;
+            if (fluidStats.storedMb() >= (cap * 3L) / 4L) return NEAR_FULL;
+            return NORMAL;
+        }
+        if (!stack.has(ModDataComponents.DISK_STATS.get())) {
             return EMPTY;
         }
         DiskStats stats = stack.get(ModDataComponents.DISK_STATS.get());

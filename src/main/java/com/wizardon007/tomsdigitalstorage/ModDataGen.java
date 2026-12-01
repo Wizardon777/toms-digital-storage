@@ -23,7 +23,6 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.CookingBookCategory;
 import net.minecraft.world.item.crafting.Ingredient;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.common.Tags;
@@ -38,10 +37,14 @@ import net.minecraft.data.advancements.AdvancementProvider;
 import net.minecraft.data.advancements.AdvancementSubProvider;
 import net.minecraft.network.chat.Component;
 import java.util.function.Consumer;
+import net.minecraft.tags.ItemTags;
+import net.neoforged.neoforge.common.data.ItemTagsProvider;
 
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.core.Direction;
 
 public class ModDataGen {
 
@@ -62,6 +65,7 @@ public class ModDataGen {
             new LootTableProvider.SubProviderEntry(ModBlockLootSubProvider::new, LootContextParamSets.BLOCK)
         ), lookupProvider));
         generator.addProvider(true, new AdvancementProvider(output, lookupProvider, List.of(new ModAdvancements())));
+        event.createProvider(ModItemTagProvider::new);
     }
 
     static class ModRecipeProvider extends RecipeProvider {
@@ -116,18 +120,24 @@ public class ModDataGen {
             registerTieredPart(ModItems.PART_4K.get(), ModItems.PART_1K.get(), Items.GOLD_INGOT);
             registerTieredPart(ModItems.PART_16K.get(), ModItems.PART_4K.get(), Items.DIAMOND);
             registerTieredPart(ModItems.PART_64K.get(), ModItems.PART_16K.get(), Items.ENDER_PEARL);
+            registerTieredPart(ModItems.PART_256K.get(), ModItems.PART_64K.get(), Items.EMERALD);
+            registerTieredPart(ModItems.PART_1024K.get(), ModItems.PART_256K.get(), Items.NETHERITE_INGOT);
 
             // Storage Disks
             registerDisk(ModItems.DISK_1K.get(), ModItems.PART_1K.get());
             registerDisk(ModItems.DISK_4K.get(), ModItems.PART_4K.get());
             registerDisk(ModItems.DISK_16K.get(), ModItems.PART_16K.get());
             registerDisk(ModItems.DISK_64K.get(), ModItems.PART_64K.get());
+            registerDisk(ModItems.DISK_256K.get(), ModItems.PART_256K.get());
+            registerDisk(ModItems.DISK_1024K.get(), ModItems.PART_1024K.get());
 
             // Disassemble Empty Disk -> Storage Part (+ leaves Storage Housing in crafting grid)
             registerDiskDisassembly(ModItems.PART_1K.get(), ModItems.DISK_1K.get(), "disassemble_1k_disk");
             registerDiskDisassembly(ModItems.PART_4K.get(), ModItems.DISK_4K.get(), "disassemble_4k_disk");
             registerDiskDisassembly(ModItems.PART_16K.get(), ModItems.DISK_16K.get(), "disassemble_16k_disk");
             registerDiskDisassembly(ModItems.PART_64K.get(), ModItems.DISK_64K.get(), "disassemble_64k_disk");
+            registerDiskDisassembly(ModItems.PART_256K.get(), ModItems.DISK_256K.get(), "disassemble_256k_disk");
+            registerDiskDisassembly(ModItems.PART_1024K.get(), ModItems.DISK_1024K.get(), "disassemble_1024k_disk");
 
             // Disk Drive Block
             shaped(RecipeCategory.MISC, ModBlocks.DISK_DRIVE.get())
@@ -158,6 +168,274 @@ public class ModDataGen {
             .define('R', Items.REDSTONE)
             .unlockedBy("has_housing", has(ModItems.STORAGE_HOUSING.get()))
             .save(output);
+            
+            shaped(RecipeCategory.TOOLS, ModItems.PORTABLE_TERMINAL.get())
+            .pattern("GSG")
+            .pattern("ITI")
+            .pattern("IRI")
+            .define('G', Items.GLASS_PANE)
+            .define('S', ModItems.SILICON.get())
+            .define('I', Items.IRON_INGOT)
+            .define('T', Items.ENDER_PEARL)
+            .define('R', Items.REDSTONE)
+            .unlockedBy("has_silicon", has(ModItems.SILICON.get()))
+            .save(output);
+            
+            shaped(RecipeCategory.MISC, ModItems.AUTO_PICKUP_UPGRADE.get())
+            .pattern("IHI")
+            .pattern("RPR")
+            .pattern("GEG")
+            .define('I', Items.IRON_INGOT)
+            .define('H', Items.HOPPER)
+            .define('R', Items.REDSTONE)
+            .define('P', Items.ENDER_PEARL)
+            .define('G', Items.GOLD_NUGGET)
+            .define('E', Items.EMERALD)
+            .unlockedBy("has_portable_terminal", has(ModItems.PORTABLE_TERMINAL.get()))
+            .save(output);
+
+            shaped(RecipeCategory.MISC, ModItems.FLUID_STORAGE_HOUSING.get())
+            .pattern("GRG")
+            .pattern("R R")
+            .pattern("CCC")
+            .define('G', Items.GLASS)
+            .define('R', Items.REDSTONE)
+            .define('C', Items.COPPER_INGOT)
+            .unlockedBy("has_copper", has(Items.COPPER_INGOT))
+            .save(output);
+
+            // Fluid Inventory Hopper
+            shaped(RecipeCategory.MISC, ModBlocks.FLUID_HOPPER.get())
+                .pattern("CHC")
+                .pattern("CBC")
+                .pattern(" R ")
+                .define('C', Items.COPPER_INGOT)
+                .define('H', com.tom.storagemod.Content.basicInvHopper.get())
+                .define('B', Items.BUCKET)
+                .define('R', Items.REDSTONE)
+                .unlockedBy("has_fluid_housing", has(ModItems.FLUID_STORAGE_HOUSING.get()))
+                .save(output);
+
+            // Advanced Inventory Hopper
+            shaped(RecipeCategory.MISC, ModBlocks.ADVANCED_HOPPER.get())
+                .pattern("IHI")
+                .pattern("SCS")
+                .pattern(" R ")
+                .define('I', Items.IRON_INGOT)
+                .define('H', com.tom.storagemod.Content.basicInvHopper.get())
+                .define('S', ModItems.SILICON.get())
+                .define('C', Tags.Items.CHESTS_WOODEN)
+                .define('R', Items.REDSTONE)
+                .unlockedBy("has_silicon", has(ModItems.SILICON.get()))
+                .save(output);
+
+            shaped(RecipeCategory.MISC, ModBlocks.AUTOCRAFTER.get())
+            	.pattern("ICI")
+            	.pattern("SWS")
+            	.pattern("IRI")
+            	.define('I', Items.IRON_INGOT)
+            	.define('C', Items.CRAFTING_TABLE)
+            	.define('S', ModItems.SILICON.get())
+            	.define('W', ModItems.PART_1K.get())
+            	.define('R', Items.REDSTONE)
+            	.unlockedBy("has_silicon", has(ModItems.SILICON.get()))
+            	.save(output);
+
+            shapeless(RecipeCategory.MISC, ModItems.FLUID_DISK_1K.get())
+            .requires(ModItems.FLUID_STORAGE_HOUSING.get())
+            .requires(ModItems.PART_1K.get())
+            .unlockedBy("has_fluid_housing", has(ModItems.FLUID_STORAGE_HOUSING.get()))
+            .save(output);
+
+        shapeless(RecipeCategory.MISC, ModItems.FLUID_DISK_4K.get())
+            .requires(ModItems.FLUID_STORAGE_HOUSING.get())
+            .requires(ModItems.PART_4K.get())
+            .unlockedBy("has_fluid_housing", has(ModItems.FLUID_STORAGE_HOUSING.get()))
+            .save(output);
+
+        shapeless(RecipeCategory.MISC, ModItems.FLUID_DISK_16K.get())
+            .requires(ModItems.FLUID_STORAGE_HOUSING.get())
+            .requires(ModItems.PART_16K.get())
+            .unlockedBy("has_fluid_housing", has(ModItems.FLUID_STORAGE_HOUSING.get()))
+            .save(output);
+
+        shapeless(RecipeCategory.MISC, ModItems.FLUID_DISK_64K.get())
+            .requires(ModItems.FLUID_STORAGE_HOUSING.get())
+            .requires(ModItems.PART_64K.get())
+            .unlockedBy("has_fluid_housing", has(ModItems.FLUID_STORAGE_HOUSING.get()))
+            .save(output);
+
+        shapeless(RecipeCategory.MISC, ModItems.FLUID_DISK_256K.get())
+            .requires(ModItems.FLUID_STORAGE_HOUSING.get())
+            .requires(ModItems.PART_256K.get())
+            .unlockedBy("has_fluid_housing", has(ModItems.FLUID_STORAGE_HOUSING.get()))
+            .save(output);
+
+        shapeless(RecipeCategory.MISC, ModItems.FLUID_DISK_1024K.get())
+            .requires(ModItems.FLUID_STORAGE_HOUSING.get())
+            .requires(ModItems.PART_1024K.get())
+            .unlockedBy("has_fluid_housing", has(ModItems.FLUID_STORAGE_HOUSING.get()))
+            .save(output);
+
+        // Fluid Storage Disk Disassembly (returns Storage Part + leaves Fluid Storage Housing in grid)
+        shapeless(RecipeCategory.MISC, ModItems.PART_1K.get())
+            .requires(ModItems.FLUID_DISK_1K.get())
+            .unlockedBy("has_fluid_disk_1k", has(ModItems.FLUID_DISK_1K.get()))
+            .save(output, "disassemble_1k_fluid_storage_disk");
+
+        shapeless(RecipeCategory.MISC, ModItems.PART_4K.get())
+            .requires(ModItems.FLUID_DISK_4K.get())
+            .unlockedBy("has_fluid_disk_4k", has(ModItems.FLUID_DISK_4K.get()))
+            .save(output, "disassemble_4k_fluid_storage_disk");
+
+        shapeless(RecipeCategory.MISC, ModItems.PART_16K.get())
+            .requires(ModItems.FLUID_DISK_16K.get())
+            .unlockedBy("has_fluid_disk_16k", has(ModItems.FLUID_DISK_16K.get()))
+            .save(output, "disassemble_16k_fluid_storage_disk");
+
+        shapeless(RecipeCategory.MISC, ModItems.PART_64K.get())
+            .requires(ModItems.FLUID_DISK_64K.get())
+            .unlockedBy("has_fluid_disk_64k", has(ModItems.FLUID_DISK_64K.get()))
+            .save(output, "disassemble_64k_fluid_storage_disk");
+
+        shapeless(RecipeCategory.MISC, ModItems.PART_256K.get())
+            .requires(ModItems.FLUID_DISK_256K.get())
+            .unlockedBy("has_fluid_disk_256k", has(ModItems.FLUID_DISK_256K.get()))
+            .save(output, "disassemble_256k_fluid_storage_disk");
+
+        shapeless(RecipeCategory.MISC, ModItems.PART_1024K.get())
+            .requires(ModItems.FLUID_DISK_1024K.get())
+            .unlockedBy("has_fluid_disk_1024k", has(ModItems.FLUID_DISK_1024K.get()))
+            .save(output, "disassemble_1024k_fluid_storage_disk");
+
+        // Fluid Storage Terminal Block
+        shaped(RecipeCategory.MISC, ModBlocks.FLUID_TERMINAL.get())
+            .pattern("GCG")
+            .pattern("BTB")
+            .pattern("CRC")
+            .define('G', Tags.Items.GLASS_BLOCKS)
+            .define('C', Items.COPPER_INGOT)
+            .define('B', Items.BUCKET)
+            .define('T', com.tom.storagemod.Content.terminal.get())
+            .define('R', Items.REDSTONE)
+            .unlockedBy("has_fluid_housing", has(ModItems.FLUID_STORAGE_HOUSING.get()))
+            .save(output);
+
+        // Fluid Inventory Connector
+        shaped(RecipeCategory.MISC, ModBlocks.FLUID_CONNECTOR.get())
+            .pattern("PCP")
+            .pattern("CBC")
+            .pattern("PRP")
+            .define('P', ItemTags.PLANKS)
+            .define('C', Items.COPPER_INGOT)
+            .define('B', Items.BUCKET)
+            .define('R', Items.REDSTONE)
+            .unlockedBy("has_fluid_housing", has(ModItems.FLUID_STORAGE_HOUSING.get()))
+            .save(output);
+        
+        // Fluid Inventory Cable Connector
+        shaped(RecipeCategory.MISC, ModBlocks.FLUID_CABLE_CONNECTOR.get())
+            .pattern(" C ")
+            .pattern("PBP")
+            .pattern(" R ")
+            .define('C', com.tom.storagemod.Content.invCable.get())
+            .define('P', ItemTags.PLANKS)
+            .define('B', Items.BUCKET)
+            .define('R', Items.REDSTONE)
+            .unlockedBy("has_fluid_housing", has(ModItems.FLUID_STORAGE_HOUSING.get()))
+            .save(output);
+
+        shaped(RecipeCategory.MISC, ModBlocks.WIRELESS_CONNECTOR.get())
+        .pattern("IEI")
+        .pattern("SWS")
+        .pattern("IRI")
+        .define('I', Items.IRON_INGOT)
+        .define('E', Items.ENDER_PEARL)
+        .define('S', ModItems.SILICON.get())
+        .define('W', ModItems.PART_16K.get())
+        .define('R', Items.REDSTONE)
+        .unlockedBy("has_silicon", has(ModItems.SILICON.get()))
+        .save(output);
+        
+        shaped(RecipeCategory.MISC, ModItems.INTERDIMENSIONAL_UPGRADE.get())
+        .pattern("EPE")
+        .pattern("SNS")
+        .pattern("GRG")
+        .define('E', Items.ENDER_PEARL)
+        .define('P', ModItems.PART_1024K.get())
+        .define('S', ModItems.SILICON.get())
+        .define('N', Items.NETHER_STAR)
+        .define('G', Items.GOLD_INGOT)
+        .define('R', Items.REDSTONE)
+        .unlockedBy("has_wireless_connector", has(ModBlocks.WIRELESS_CONNECTOR.get()))
+        .save(output);
+
+        shaped(RecipeCategory.MISC, ModBlocks.ITEM_SIGN.get())
+        .pattern("GGG")
+        .pattern("ISI")
+        .pattern("IRI")
+        .define('G', Items.GLASS_PANE)
+        .define('I', Items.IRON_INGOT)
+        .define('S', ModItems.SILICON.get())
+        .define('R', Items.REDSTONE)
+        .unlockedBy("has_silicon", has(ModItems.SILICON.get()))
+        .save(output);
+
+        shaped(RecipeCategory.MISC, ModBlocks.FLUID_SIGN.get())
+        .pattern("GGG")
+        .pattern("CSC")
+        .pattern("CRC")
+        .define('G', Items.GLASS_PANE)
+        .define('C', Items.COPPER_INGOT)
+        .define('S', ModItems.SILICON.get())
+        .define('R', Items.REDSTONE)
+        .unlockedBy("has_silicon", has(ModItems.SILICON.get()))
+        .save(output);
+
+        shaped(RecipeCategory.MISC, ModItems.PUNCH_CARD.get(), 4)
+        .pattern("PPP")
+        .pattern("PRP")
+        .pattern("PPP")
+        .define('P', Items.PAPER)
+        .define('R', Items.REDSTONE)
+        .unlockedBy("has_redstone", has(Items.REDSTONE))
+        .save(output);
+
+        shaped(RecipeCategory.MISC, ModItems.OVERCLOCK_UPGRADE.get())
+        .pattern("GRG")
+        .pattern("ISI")
+        .pattern("GRG")
+        .define('G', Items.GOLD_INGOT)
+        .define('R', Items.REDSTONE)
+        .define('I', Items.IRON_INGOT)
+        .define('S', ModItems.SILICON.get())
+        .unlockedBy("has_silicon", has(ModItems.SILICON.get()))
+        .save(output);
+
+        shaped(RecipeCategory.MISC, ModItems.PROGRAMMER.get())
+        .pattern("IGI")
+        .pattern("RSR")
+        .pattern("ICI")
+        .define('I', Items.IRON_INGOT)
+        .define('G', Items.GLASS_PANE)
+        .define('R', Items.REDSTONE)
+        .define('S', ModItems.SILICON.get())
+        .define('C', ModItems.PUNCH_CARD.get())
+        .unlockedBy("has_punch_card", has(ModItems.PUNCH_CARD.get()))
+        .save(output);
+
+        shaped(RecipeCategory.MISC, ModBlocks.PROCESSOR.get())
+        .pattern("ICI")
+        .pattern("SPS")
+        .pattern("IRI")
+        .define('I', Items.IRON_INGOT)
+        .define('C', ModItems.PUNCH_CARD.get())
+        .define('S', ModItems.SILICON.get())
+        .define('P', Items.PISTON)
+        .define('R', Items.REDSTONE_BLOCK)
+        .unlockedBy("has_punch_card", has(ModItems.PUNCH_CARD.get()))
+        .save(output);
+        
         }
 
         private void registerTieredPart(Item result, Item prevPart, Item catalyst) {
@@ -217,12 +495,51 @@ public class ModDataGen {
             itemModels.generateFlatItem(ModItems.PART_4K.get(), ModelTemplates.FLAT_ITEM);
             itemModels.generateFlatItem(ModItems.PART_16K.get(), ModelTemplates.FLAT_ITEM);
             itemModels.generateFlatItem(ModItems.PART_64K.get(), ModelTemplates.FLAT_ITEM);
+            itemModels.generateFlatItem(ModItems.PART_256K.get(), ModelTemplates.FLAT_ITEM);
+            itemModels.generateFlatItem(ModItems.PART_1024K.get(), ModelTemplates.FLAT_ITEM);
             itemModels.generateFlatItem(ModItems.DISK_1K.get(), ModelTemplates.FLAT_ITEM);
             itemModels.generateFlatItem(ModItems.DISK_4K.get(), ModelTemplates.FLAT_ITEM);
             itemModels.generateFlatItem(ModItems.DISK_16K.get(), ModelTemplates.FLAT_ITEM);
             itemModels.generateFlatItem(ModItems.DISK_64K.get(), ModelTemplates.FLAT_ITEM);
+            itemModels.generateFlatItem(ModItems.DISK_256K.get(), ModelTemplates.FLAT_ITEM);
+            itemModels.generateFlatItem(ModItems.DISK_1024K.get(), ModelTemplates.FLAT_ITEM);
             itemModels.generateFlatItem(ModItems.DISK_CREATIVE.get(), ModelTemplates.FLAT_ITEM);
+            itemModels.generateFlatItem(ModItems.PORTABLE_TERMINAL.get(), ModelTemplates.FLAT_ITEM);
+            itemModels.generateFlatItem(ModItems.AUTO_PICKUP_UPGRADE.get(), ModelTemplates.FLAT_ITEM);
+            itemModels.generateFlatItem(ModItems.FLUID_STORAGE_HOUSING.get(), ModelTemplates.FLAT_ITEM);
+            itemModels.generateFlatItem(ModItems.FLUID_DISK_1K.get(), ModelTemplates.FLAT_ITEM);
+            itemModels.generateFlatItem(ModItems.FLUID_DISK_4K.get(), ModelTemplates.FLAT_ITEM);
+            itemModels.generateFlatItem(ModItems.FLUID_DISK_16K.get(), ModelTemplates.FLAT_ITEM);
+            itemModels.generateFlatItem(ModItems.FLUID_DISK_64K.get(), ModelTemplates.FLAT_ITEM);
+            itemModels.generateFlatItem(ModItems.FLUID_DISK_256K.get(), ModelTemplates.FLAT_ITEM);
+            itemModels.generateFlatItem(ModItems.FLUID_DISK_1024K.get(), ModelTemplates.FLAT_ITEM);
+            itemModels.generateFlatItem(ModItems.CREATIVE_FLUID_DISK.get(), ModelTemplates.FLAT_ITEM);
+            itemModels.generateFlatItem(ModItems.INTERDIMENSIONAL_UPGRADE.get(), ModelTemplates.FLAT_ITEM);
+            Identifier punchCardFlatModel = ModelTemplates.FLAT_ITEM.create(
+                net.minecraft.client.data.models.model.ModelLocationUtils.getModelLocation(ModItems.PUNCH_CARD.get()),
+                net.minecraft.client.data.models.model.TextureMapping.layer0(ModItems.PUNCH_CARD.get()),
+                itemModels.modelOutput
+            );
+            itemModels.itemModelOutput.accept(
+                ModItems.PUNCH_CARD.get(),
+                new PunchCardItemModel.Unbaked(net.minecraft.client.data.models.model.ItemModelUtils.plainModel(punchCardFlatModel))
+            );
+            itemModels.generateFlatItem(ModItems.OVERCLOCK_UPGRADE.get(), ModelTemplates.FLAT_ITEM);
+            itemModels.generateFlatItem(ModItems.PROGRAMMER.get(), ModelTemplates.FLAT_ITEM);
 
+            Identifier itemSignModel = Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/item_sign");
+            blockModels.blockStateOutput.accept(
+                net.minecraft.client.data.models.blockstates.MultiVariantGenerator.dispatch(
+                    ModBlocks.ITEM_SIGN.get(),
+                    BlockModelGenerators.plainVariant(itemSignModel)
+                ).with(BlockModelGenerators.ROTATION_HORIZONTAL_FACING)
+            );
+            itemModels.itemModelOutput.accept(
+                ModItems.ITEM_SIGN_ITEM.get(),
+                net.minecraft.client.data.models.model.ItemModelUtils.plainModel(itemSignModel)
+            );
+            blockModels.createTrivialCube(ModBlocks.FLUID_CONNECTOR.get());
+            
             TextureMapping driveTextures = new TextureMapping()
                 .put(TextureSlot.FRONT, TextureMapping.getBlockTexture(ModBlocks.DISK_DRIVE.get(), "_front"))
                 .put(TextureSlot.SIDE, TextureMapping.getBlockTexture(ModBlocks.DISK_DRIVE.get(), "_side"))
@@ -238,7 +555,109 @@ public class ModDataGen {
                     .put(TextureSlot.SIDE, TextureMapping.getBlockTexture(ModBlocks.DISK_WORKBENCH.get(), "_side"))
                     .put(TextureSlot.TOP, TextureMapping.getBlockTexture(ModBlocks.DISK_WORKBENCH.get(), "_top"));
 
-                Identifier wbModel = ModelTemplates.CUBE_ORIENTABLE.create(
+            TextureMapping autocrafterTex = new TextureMapping()
+                    .put(TextureSlot.FRONT, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/autocrafter_front")))
+                    .put(TextureSlot.SIDE, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/autocrafter_side")))
+                    .put(TextureSlot.TOP, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/autocrafter_top")));
+
+                TextureMapping autocrafterActiveTex = new TextureMapping()
+                    .put(TextureSlot.FRONT, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/autocrafter_front_active")))
+                    .put(TextureSlot.SIDE, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/autocrafter_side")))
+                    .put(TextureSlot.TOP, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/autocrafter_top")));
+
+                TextureMapping wcTex = new TextureMapping()
+                	     .put(TextureSlot.FRONT, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/wireless_connector_front")))
+                	     .put(TextureSlot.SIDE, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/wireless_connector_side")))
+                	     .put(TextureSlot.TOP, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/wireless_connector_top")));
+
+                	 TextureMapping wcActiveTex = new TextureMapping()
+                	     .put(TextureSlot.FRONT, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/wireless_connector_front_active")))
+                	     .put(TextureSlot.SIDE, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/wireless_connector_side")))
+                	     .put(TextureSlot.TOP, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/wireless_connector_top")));
+
+                	 Identifier wcModel = ModelTemplates.CUBE_ORIENTABLE.create(
+                	     ModBlocks.WIRELESS_CONNECTOR.get(), wcTex, blockModels.modelOutput
+                	 );
+                	 Identifier wcActiveModel = ModelTemplates.CUBE_ORIENTABLE.createWithSuffix(
+                	     ModBlocks.WIRELESS_CONNECTOR.get(), "_active", wcActiveTex, blockModels.modelOutput
+                	 );
+                	 TextureMapping processorTex = new TextureMapping()
+    .put(TextureSlot.NORTH, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/processor_front")))
+    .put(TextureSlot.SOUTH, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/processor_top")))
+    .put(TextureSlot.UP, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/processor_side_n")))
+    .put(TextureSlot.DOWN, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/processor_side_s")))
+    .put(TextureSlot.WEST, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/processor_side_w")))
+    .put(TextureSlot.EAST, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/processor_side_e")))
+    .put(TextureSlot.PARTICLE, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/processor_top")));
+
+TextureMapping processorActiveTex = new TextureMapping()
+    .put(TextureSlot.NORTH, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/processor_front_active")))
+    .put(TextureSlot.SOUTH, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/processor_top")))
+    .put(TextureSlot.UP, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/processor_side_n")))
+    .put(TextureSlot.DOWN, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/processor_side_s")))
+    .put(TextureSlot.WEST, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/processor_side_w")))
+    .put(TextureSlot.EAST, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/processor_side_e")))
+    .put(TextureSlot.PARTICLE, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/processor_top")));
+
+Identifier processorModel = ModelTemplates.CUBE.create(
+    ModBlocks.PROCESSOR.get(), processorTex, blockModels.modelOutput
+);
+Identifier processorActiveModel = ModelTemplates.CUBE.createWithSuffix(
+    ModBlocks.PROCESSOR.get(), "_active", processorActiveTex, blockModels.modelOutput
+);
+                			blockModels.blockStateOutput.accept(
+                			    net.minecraft.client.data.models.blockstates.MultiVariantGenerator.dispatch(ModBlocks.PROCESSOR.get())
+                			        .with(net.minecraft.client.data.models.blockstates.PropertyDispatch.initial(ProcessorBlock.ACTIVE)
+                			            .select(false, BlockModelGenerators.plainVariant(processorModel))
+                			            .select(true, BlockModelGenerators.plainVariant(processorActiveModel)))
+                			        .with(BlockModelGenerators.ROTATION_FACING)
+                			);
+                			itemModels.itemModelOutput.accept(
+                			    ModBlocks.PROCESSOR.asItem(),
+                			    net.minecraft.client.data.models.model.ItemModelUtils.plainModel(processorModel)
+                			);                	 blockModels.blockStateOutput.accept(
+                	     net.minecraft.client.data.models.blockstates.MultiVariantGenerator.dispatch(ModBlocks.WIRELESS_CONNECTOR.get())
+                	         .with(net.minecraft.client.data.models.blockstates.PropertyDispatch.initial(WirelessConnectorBlock.ACTIVE)
+                	             .select(false, BlockModelGenerators.plainVariant(wcModel))
+                	             .select(true, BlockModelGenerators.plainVariant(wcActiveModel)))
+                	         .with(BlockModelGenerators.ROTATION_HORIZONTAL_FACING)
+                	 );
+                	 itemModels.itemModelOutput.accept(
+                	     ModItems.WIRELESS_CONNECTOR_ITEM.get(),
+                	     net.minecraft.client.data.models.model.ItemModelUtils.plainModel(wcModel)
+                	 );
+
+                	 Identifier fluidSignModel = Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/fluid_sign");
+                	 blockModels.blockStateOutput.accept(
+                	     net.minecraft.client.data.models.blockstates.MultiVariantGenerator.dispatch(
+                	         ModBlocks.FLUID_SIGN.get(),
+                	         BlockModelGenerators.plainVariant(fluidSignModel)
+                	     ).with(BlockModelGenerators.ROTATION_HORIZONTAL_FACING)
+                	 );
+                	 itemModels.itemModelOutput.accept(
+                	     ModItems.FLUID_SIGN_ITEM.get(),
+                	     net.minecraft.client.data.models.model.ItemModelUtils.plainModel(fluidSignModel)
+                	 );
+
+                	 Identifier autocrafterModel = ModelTemplates.CUBE_ORIENTABLE.create(
+                             ModBlocks.AUTOCRAFTER.get(), autocrafterTex, blockModels.modelOutput
+                         );
+                         Identifier autocrafterActiveModel = ModelTemplates.CUBE_ORIENTABLE.createWithSuffix(
+                             ModBlocks.AUTOCRAFTER.get(), "_active", autocrafterActiveTex, blockModels.modelOutput
+                         );
+                         blockModels.blockStateOutput.accept(
+                             net.minecraft.client.data.models.blockstates.MultiVariantGenerator.dispatch(ModBlocks.AUTOCRAFTER.get())
+                                 .with(net.minecraft.client.data.models.blockstates.PropertyDispatch.initial(AutocrafterBlock.ACTIVE)
+                                     .select(false, BlockModelGenerators.plainVariant(autocrafterModel))
+                                     .select(true, BlockModelGenerators.plainVariant(autocrafterActiveModel)))
+                                 .with(BlockModelGenerators.ROTATION_HORIZONTAL_FACING)
+                         );
+                         itemModels.itemModelOutput.accept(
+                             ModItems.AUTOCRAFTER_ITEM.get(),
+                             net.minecraft.client.data.models.model.ItemModelUtils.plainModel(autocrafterModel)
+                         );
+                
+            	Identifier wbModel = ModelTemplates.CUBE_ORIENTABLE.create(
                     ModBlocks.DISK_WORKBENCH.get(), wbTextures, blockModels.modelOutput
                 );
                 blockModels.blockStateOutput.accept(
@@ -253,14 +672,102 @@ public class ModDataGen {
             	    BlockModelGenerators.createSimpleBlock(ModBlocks.DISK_MANAGER.get(), BlockModelGenerators.plainVariant(managerModel))
             	        .with(BlockModelGenerators.ROTATION_HORIZONTAL_FACING)
             	);
+                Identifier cableBase = Identifier.fromNamespaceAndPath("toms_storage", "block/cable_base");
+                Identifier cableClosed = Identifier.fromNamespaceAndPath("toms_storage", "block/cable_closed");
+                Identifier cableOpen = Identifier.fromNamespaceAndPath("toms_storage", "block/cable_open");
+                Identifier connBase = Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/fluid_cable_connector/base");
+                Identifier connExt = Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/fluid_cable_connector/ext");
+
+                var rotX90 = net.minecraft.client.renderer.block.dispatch.VariantMutator.X_ROT.withValue(com.mojang.math.Quadrant.R90);
+                var rotX270 = net.minecraft.client.renderer.block.dispatch.VariantMutator.X_ROT.withValue(com.mojang.math.Quadrant.R270);
+                var rotY90 = net.minecraft.client.renderer.block.dispatch.VariantMutator.Y_ROT.withValue(com.mojang.math.Quadrant.R90);
+                var rotY180 = net.minecraft.client.renderer.block.dispatch.VariantMutator.Y_ROT.withValue(com.mojang.math.Quadrant.R180);
+                var rotY270 = net.minecraft.client.renderer.block.dispatch.VariantMutator.Y_ROT.withValue(com.mojang.math.Quadrant.R270);
+                var uvLock = net.minecraft.client.renderer.block.dispatch.VariantMutator.UV_LOCK.withValue(true);
+
+                blockModels.blockStateOutput.accept(
+                    net.minecraft.client.data.models.blockstates.MultiPartGenerator.multiPart(ModBlocks.FLUID_CABLE_CONNECTOR.get())
+                        .with(BlockModelGenerators.plainVariant(cableBase))
+                        .with(BlockModelGenerators.condition().term(FluidCableConnectorBlock.DOWN, false), BlockModelGenerators.plainVariant(cableClosed).with(rotX90).with(uvLock))
+                        .with(BlockModelGenerators.condition().term(FluidCableConnectorBlock.DOWN, true),  BlockModelGenerators.plainVariant(cableOpen).with(rotX90).with(uvLock))
+                        .with(BlockModelGenerators.condition().term(FluidCableConnectorBlock.UP, false),   BlockModelGenerators.plainVariant(cableClosed).with(rotX270).with(uvLock))
+                        .with(BlockModelGenerators.condition().term(FluidCableConnectorBlock.UP, true),    BlockModelGenerators.plainVariant(cableOpen).with(rotX270).with(uvLock))
+                        .with(BlockModelGenerators.condition().term(FluidCableConnectorBlock.NORTH, false),BlockModelGenerators.plainVariant(cableClosed).with(uvLock))
+                        .with(BlockModelGenerators.condition().term(FluidCableConnectorBlock.NORTH, true), BlockModelGenerators.plainVariant(cableOpen).with(uvLock))
+                        .with(BlockModelGenerators.condition().term(FluidCableConnectorBlock.SOUTH, false),BlockModelGenerators.plainVariant(cableClosed).with(rotY180).with(uvLock))
+                        .with(BlockModelGenerators.condition().term(FluidCableConnectorBlock.SOUTH, true), BlockModelGenerators.plainVariant(cableOpen).with(rotY180).with(uvLock))
+                        .with(BlockModelGenerators.condition().term(FluidCableConnectorBlock.WEST, false), BlockModelGenerators.plainVariant(cableClosed).with(rotY270).with(uvLock))
+                        .with(BlockModelGenerators.condition().term(FluidCableConnectorBlock.WEST, true),  BlockModelGenerators.plainVariant(cableOpen).with(rotY270).with(uvLock))
+                        .with(BlockModelGenerators.condition().term(FluidCableConnectorBlock.EAST, false), BlockModelGenerators.plainVariant(cableClosed).with(rotY90).with(uvLock))
+                        .with(BlockModelGenerators.condition().term(FluidCableConnectorBlock.EAST, true),  BlockModelGenerators.plainVariant(cableOpen).with(rotY90).with(uvLock))
+                        .with(BlockModelGenerators.condition().term(FluidCableConnectorBlock.FACING, Direction.DOWN),  BlockModelGenerators.plainVariant(connBase).with(rotX90))
+                        .with(BlockModelGenerators.condition().term(FluidCableConnectorBlock.FACING, Direction.DOWN).term(FluidCableConnectorBlock.DOWN, true),  BlockModelGenerators.plainVariant(connExt).with(rotX90))
+                        .with(BlockModelGenerators.condition().term(FluidCableConnectorBlock.FACING, Direction.UP),    BlockModelGenerators.plainVariant(connBase).with(rotX270))
+                        .with(BlockModelGenerators.condition().term(FluidCableConnectorBlock.FACING, Direction.UP).term(FluidCableConnectorBlock.UP, true),      BlockModelGenerators.plainVariant(connExt).with(rotX270))
+                        .with(BlockModelGenerators.condition().term(FluidCableConnectorBlock.FACING, Direction.NORTH), BlockModelGenerators.plainVariant(connBase))
+                        .with(BlockModelGenerators.condition().term(FluidCableConnectorBlock.FACING, Direction.NORTH).term(FluidCableConnectorBlock.NORTH, true),BlockModelGenerators.plainVariant(connExt))
+                        .with(BlockModelGenerators.condition().term(FluidCableConnectorBlock.FACING, Direction.SOUTH), BlockModelGenerators.plainVariant(connBase).with(rotY180))
+                        .with(BlockModelGenerators.condition().term(FluidCableConnectorBlock.FACING, Direction.SOUTH).term(FluidCableConnectorBlock.SOUTH, true),BlockModelGenerators.plainVariant(connExt).with(rotY180))
+                        .with(BlockModelGenerators.condition().term(FluidCableConnectorBlock.FACING, Direction.WEST),  BlockModelGenerators.plainVariant(connBase).with(rotY270))
+                        .with(BlockModelGenerators.condition().term(FluidCableConnectorBlock.FACING, Direction.WEST).term(FluidCableConnectorBlock.WEST, true),  BlockModelGenerators.plainVariant(connExt).with(rotY270))
+                        .with(BlockModelGenerators.condition().term(FluidCableConnectorBlock.FACING, Direction.EAST),  BlockModelGenerators.plainVariant(connBase).with(rotY90))
+                        .with(BlockModelGenerators.condition().term(FluidCableConnectorBlock.FACING, Direction.EAST).term(FluidCableConnectorBlock.EAST, true),  BlockModelGenerators.plainVariant(connExt).with(rotY90))
+                );
+                itemModels.itemModelOutput.accept(
+                    ModItems.FLUID_CABLE_CONNECTOR_ITEM.get(),
+                    net.minecraft.client.data.models.model.ItemModelUtils.plainModel(
+                        Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "item/fluid_inventory_cable_connector")
+                    )
+                );
+
+            TextureMapping fluidTermTextures = new TextureMapping()
+                    .put(TextureSlot.FRONT, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/fluid_terminal_front")))
+                    .put(TextureSlot.SIDE, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/fluid_terminal_side")))
+                    .put(TextureSlot.TOP, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/fluid_terminal_side")));
 
             Identifier driveModel = ModelTemplates.CUBE_ORIENTABLE.create(
-                ModBlocks.DISK_DRIVE.get(), driveTextures, blockModels.modelOutput
-            );
-            blockModels.blockStateOutput.accept(
-                BlockModelGenerators.createSimpleBlock(ModBlocks.DISK_DRIVE.get(), BlockModelGenerators.plainVariant(driveModel))
-                .with(BlockModelGenerators.ROTATION_HORIZONTAL_FACING)
-            		);
+                    ModBlocks.DISK_DRIVE.get(), driveTextures, blockModels.modelOutput
+                );
+                blockModels.blockStateOutput.accept(
+                    BlockModelGenerators.createSimpleBlock(ModBlocks.DISK_DRIVE.get(), BlockModelGenerators.plainVariant(driveModel))
+                        .with(BlockModelGenerators.ROTATION_HORIZONTAL_FACING)
+                );
+
+                Identifier fluidTermModel = ModelTemplates.CUBE_ORIENTABLE.create(
+                    ModBlocks.FLUID_TERMINAL.get(), fluidTermTextures, blockModels.modelOutput
+                );
+                TextureMapping fluidHopperTextures = new TextureMapping()
+                        .put(TextureSlot.FRONT, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/fluid_hopper_front")))
+                        .put(TextureSlot.SIDE, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/fluid_hopper_side")))
+                        .put(TextureSlot.TOP, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/fluid_hopper_side")));
+
+                Identifier fluidHopperModel = Identifier.fromNamespaceAndPath(
+                        TomsDigitalStorageAddon.MOD_ID, "block/fluid_inventory_hopper"
+                    );
+                    blockModels.blockStateOutput.accept(
+                        BlockModelGenerators.createSimpleBlock(ModBlocks.FLUID_HOPPER.get(), BlockModelGenerators.plainVariant(fluidHopperModel))
+                            .with(BlockModelGenerators.ROTATION_FACING)
+                    );
+                    itemModels.itemModelOutput.accept(
+                        ModItems.FLUID_HOPPER_ITEM.get(),
+                        net.minecraft.client.data.models.model.ItemModelUtils.plainModel(fluidHopperModel)
+                    );
+
+                    Identifier advancedHopperModel = Identifier.fromNamespaceAndPath(
+                        TomsDigitalStorageAddon.MOD_ID, "block/advanced_inventory_hopper"
+                    );
+                    blockModels.blockStateOutput.accept(
+                        BlockModelGenerators.createSimpleBlock(ModBlocks.ADVANCED_HOPPER.get(), BlockModelGenerators.plainVariant(advancedHopperModel))
+                            .with(BlockModelGenerators.ROTATION_FACING)
+                    );
+                    itemModels.itemModelOutput.accept(
+                        ModItems.ADVANCED_HOPPER_ITEM.get(),
+                        net.minecraft.client.data.models.model.ItemModelUtils.plainModel(advancedHopperModel)
+                    );
+                blockModels.blockStateOutput.accept(
+                    BlockModelGenerators.createSimpleBlock(ModBlocks.FLUID_TERMINAL.get(), BlockModelGenerators.plainVariant(fluidTermModel))
+                        .with(BlockModelGenerators.ROTATION_HORIZONTAL_FACING)
+                );
             		}
             		}
             		static class ModLanguageProvider extends LanguageProvider {
@@ -280,10 +787,16 @@ public class ModDataGen {
             		addItem(ModItems.PART_4K, "4k Storage Part");
             		addItem(ModItems.PART_16K, "16k Storage Part");
             		addItem(ModItems.PART_64K, "64k Storage Part");
+               		addItem(ModItems.PART_256K, "256k Storage Part");
+            		addItem(ModItems.PART_1024K, "1024k Storage Part");
             		addItem(ModItems.DISK_1K, "1k Storage Disk");
             		addItem(ModItems.DISK_4K, "4k Storage Disk");
             		addItem(ModItems.DISK_16K, "16k Storage Disk");
             		addItem(ModItems.DISK_64K, "64k Storage Disk");
+             		addItem(ModItems.DISK_256K, "256k Storage Disk");
+            		addItem(ModItems.DISK_1024K, "1024k Storage Disk");
+            		add("advancement.tomsdigitalstorage.disk_1024k.title", "Gigabyte Overlord");
+            		add("advancement.tomsdigitalstorage.disk_1024k.desc", "Craft an end-game 1024k Storage Disk");
             		addItem(ModItems.DISK_CREATIVE, "Creative Storage Disk");
             		add("itemGroup." + TomsDigitalStorageAddon.MOD_ID + ".digital_storage", "Tom's Digital Storage");
             		add("tooltip.tomsdigitalstorage.stored", "Stored: %s / %s");
@@ -304,9 +817,56 @@ public class ModDataGen {
             		add("advancement.tomsdigitalstorage.disk_manager.desc", "Craft a Disk Manager to transfer items between disks");
             		add("advancement.tomsdigitalstorage.disk_workbench.title", "Partitioned Perfection");
             		add("advancement.tomsdigitalstorage.disk_workbench.desc", "Craft a Disk Workbench to filter and partition disks");
+                    add("advancement.tomsdigitalstorage.autocrafter.title", "Automated Assembly");
+                    add("advancement.tomsdigitalstorage.autocrafter.desc", "Craft an Autocrafter to automatically keep items and fluids in stock");
+                    add("advancement.tomsdigitalstorage.wireless_connector.title", "Remote Storage Link");
+                    add("advancement.tomsdigitalstorage.wireless_connector.desc", "Craft a Wireless Connector to link remote machines to your storage network");
+                    add("advancement.tomsdigitalstorage.interdimensional_upgrade.title", "Quantum Storage Bridge");
+                    add("advancement.tomsdigitalstorage.interdimensional_upgrade.desc", "Craft an Interdimensional Upgrade for unlimited cross-dimensional wireless range");
+                    add("advancement.tomsdigitalstorage.item_sign.title", "Live Inventory Monitor");
+                    add("advancement.tomsdigitalstorage.item_sign.desc", "Craft an Item Sign Link to display live network stock counts in the world");
+                    add("advancement.tomsdigitalstorage.fluid_disk_1k.title", "Liquid Bytes");
+                    add("advancement.tomsdigitalstorage.fluid_disk_1k.desc", "Craft a 1k Fluid Storage Disk to digitize liquids");
+                    add("advancement.tomsdigitalstorage.fluid_disk_64k.title", "Digital Aquifer");
+                    add("advancement.tomsdigitalstorage.fluid_disk_64k.desc", "Craft a 64k Fluid Storage Disk");
+                    add("advancement.tomsdigitalstorage.fluid_disk_1024k.title", "Abyssal Archive");
+                    add("advancement.tomsdigitalstorage.fluid_disk_1024k.desc", "Craft a massive 1024k Fluid Storage Disk");
             		add("config.jade.plugin_tomsdigitalstorage.disk_drive", "Disk Drive Info");
             		add("config.jade.plugin_tomsdigitalstorage.disk_manager", "Disk Manager Info");
-            		}
+            		addItem(ModItems.PORTABLE_TERMINAL, "Portable Storage Disk Terminal");
+            		add("key.tomsdigitalstorage.open_terminal", "Open Portable Disk Terminal");
+            		add(ModItems.AUTO_PICKUP_UPGRADE.get(), "Auto-Pickup Upgrade");
+            		add(ModItems.FLUID_STORAGE_HOUSING.get(), "Fluid Storage Housing");
+            		add(ModItems.FLUID_DISK_1K.get(), "1k Fluid Storage Disk");
+            		add(ModItems.FLUID_DISK_4K.get(), "4k Fluid Storage Disk");
+            		add(ModItems.FLUID_DISK_16K.get(), "16k Fluid Storage Disk");
+            		add(ModItems.FLUID_DISK_64K.get(), "64k Fluid Storage Disk");
+            		add(ModItems.FLUID_DISK_256K.get(), "256k Fluid Storage Disk");
+            		add(ModItems.FLUID_DISK_1024K.get(), "1024k Fluid Storage Disk");
+            		add(ModItems.CREATIVE_FLUID_DISK.get(), "Creative Fluid Storage Disk");
+                    addBlock(ModBlocks.FLUID_TERMINAL, "Fluid Storage Terminal");
+                    addBlock(ModBlocks.FLUID_HOPPER, "Fluid Inventory Hopper");
+                    addBlock(ModBlocks.ADVANCED_HOPPER, "Advanced Inventory Hopper");
+                    addBlock(ModBlocks.FLUID_CONNECTOR, "Fluid Inventory Connector");
+                    addBlock(ModBlocks.FLUID_CABLE_CONNECTOR, "Fluid Inventory Cable Connector");
+                    addBlock(ModBlocks.AUTOCRAFTER, "Autocrafter");
+                    add("config.jade.plugin_tomsdigitalstorage.autocrafter", "Autocrafter");
+                    add("config.jade.plugin_tomsdigitalstorage.processor", "Processor");
+                    addBlock(ModBlocks.WIRELESS_CONNECTOR, "Wireless Connector");
+                    add("config.jade.plugin_tomsdigitalstorage.wireless_connector", "Wireless Connector");
+                    addItem(ModItems.INTERDIMENSIONAL_UPGRADE, "Interdimensional Upgrade");
+                    addBlock(ModBlocks.ITEM_SIGN, "Item Sign Link");
+                    add("config.jade.plugin_tomsdigitalstorage.item_sign", "Item Sign Link");
+                    addBlock(ModBlocks.FLUID_SIGN, "Fluid Sign Link");
+                    add("config.jade.plugin_tomsdigitalstorage.fluid_sign", "Fluid Sign Link");
+                    add("advancement.tomsdigitalstorage.fluid_sign.title", "Live Fluid Monitor");
+                    add("advancement.tomsdigitalstorage.fluid_sign.desc", "Craft a Fluid Sign Link to display live network fluid volumes in the world");
+                    addItem(ModItems.PUNCH_CARD, "Punch Card");
+                    addItem(ModItems.OVERCLOCK_UPGRADE, "Overclock Upgrade");
+                    addItem(ModItems.PROGRAMMER, "Programmer");
+                    addBlock(ModBlocks.PROCESSOR, "Processor");
+
+                    }
             		}
             		static class ModBlockLootSubProvider extends BlockLootSubProvider {
             		protected ModBlockLootSubProvider(HolderLookup.Provider registries) {
@@ -317,9 +877,19 @@ public class ModDataGen {
             		dropSelf(ModBlocks.DISK_DRIVE.get());
             		dropSelf(ModBlocks.DISK_MANAGER.get());
                     dropSelf(ModBlocks.DISK_WORKBENCH.get());
-            		}
+                    dropSelf(ModBlocks.FLUID_TERMINAL.get());
+                    dropSelf(ModBlocks.FLUID_HOPPER.get());
+                    dropSelf(ModBlocks.ADVANCED_HOPPER.get());
+            		dropSelf(ModBlocks.FLUID_CONNECTOR.get());
+            		dropSelf(ModBlocks.FLUID_CABLE_CONNECTOR.get());
+            		dropSelf(ModBlocks.AUTOCRAFTER.get());
+            		dropSelf(ModBlocks.WIRELESS_CONNECTOR.get());
+            		dropSelf(ModBlocks.ITEM_SIGN.get());
+            		dropSelf(ModBlocks.FLUID_SIGN.get());
+            		dropSelf(ModBlocks.PROCESSOR.get());
+           		}
             		@Override
-            		protected Iterable getKnownBlocks() {
+            		protected Iterable<Block> getKnownBlocks() {
             		return ModBlocks.BLOCKS.getEntries().stream().map(Holder::value)::iterator;
             		}
             		}
@@ -333,13 +903,35 @@ public class ModDataGen {
             	            tag(BlockTags.MINEABLE_WITH_PICKAXE)
             	            .add(ModBlocks.DISK_DRIVE.get())
             	            .add(ModBlocks.DISK_MANAGER.get())
-            	            .add(ModBlocks.DISK_WORKBENCH.get());
+            	            .add(ModBlocks.DISK_WORKBENCH.get())
+            	            .add(ModBlocks.FLUID_TERMINAL.get())
+            	            .add(ModBlocks.FLUID_HOPPER.get())
+            .add(ModBlocks.ADVANCED_HOPPER.get())
+            	            .add(ModBlocks.FLUID_CONNECTOR.get())
+            	            .add(ModBlocks.FLUID_CABLE_CONNECTOR.get())
+            	            .add(ModBlocks.AUTOCRAFTER.get())
+            	            .add(ModBlocks.WIRELESS_CONNECTOR.get())
+            	            .add(ModBlocks.ITEM_SIGN.get())
+            	            .add(ModBlocks.FLUID_SIGN.get())
+            	            .add(ModBlocks.PROCESSOR.get())
+            	        ;
 
             	        tag(BlockTags.NEEDS_STONE_TOOL)
             	            .add(ModBlocks.DISK_DRIVE.get())
             	            .add(ModBlocks.DISK_MANAGER.get())
-            	            .add(ModBlocks.DISK_WORKBENCH.get());
-            	        }
+            	            .add(ModBlocks.DISK_WORKBENCH.get())
+            	            .add(ModBlocks.FLUID_TERMINAL.get())
+            	            .add(ModBlocks.FLUID_HOPPER.get())
+            .add(ModBlocks.ADVANCED_HOPPER.get())
+            	            .add(ModBlocks.FLUID_CONNECTOR.get())
+            	            .add(ModBlocks.FLUID_CABLE_CONNECTOR.get())       
+            	            .add(ModBlocks.AUTOCRAFTER.get())
+            	            .add(ModBlocks.WIRELESS_CONNECTOR.get())
+            	            .add(ModBlocks.ITEM_SIGN.get())
+            	            .add(ModBlocks.FLUID_SIGN.get())
+            	            .add(ModBlocks.PROCESSOR.get())
+           	        ;
+           	        }
             	    }
 
             	    static class ModAdvancements implements AdvancementSubProvider {
@@ -374,6 +966,7 @@ public class ModDataGen {
             	                .addCriterion("has_silicon", InventoryChangeTrigger.TriggerInstance.hasItems(ModItems.SILICON.get()))
             	                .save(saver, Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "silicon"));
 
+            	            // Branch 1: Item Storage Disks (1k -> 64k -> 1024k)
             	            AdvancementHolder disk1k = Advancement.Builder.advancement()
             	                .parent(silicon)
             	                .display(
@@ -389,14 +982,14 @@ public class ModDataGen {
             	                .addCriterion("has_disk_1k", InventoryChangeTrigger.TriggerInstance.hasItems(ModItems.DISK_1K.get()))
             	                .save(saver, Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "disk_1k"));
 
-            	            Advancement.Builder.advancement()
+            	            AdvancementHolder disk64k = Advancement.Builder.advancement()
             	                .parent(disk1k)
             	                .display(
             	                    ModItems.DISK_64K.get(),
             	                    Component.translatable("advancement.tomsdigitalstorage.disk_64k.title"),
             	                    Component.translatable("advancement.tomsdigitalstorage.disk_64k.desc"),
             	                    null,
-            	                    AdvancementType.CHALLENGE,
+            	                    AdvancementType.GOAL,
             	                    true,
             	                    true,
             	                    false
@@ -404,6 +997,68 @@ public class ModDataGen {
             	                .addCriterion("has_disk_64k", InventoryChangeTrigger.TriggerInstance.hasItems(ModItems.DISK_64K.get()))
             	                .save(saver, Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "disk_64k"));
 
+            	            Advancement.Builder.advancement()
+            	                .parent(disk64k)
+            	                .display(
+            	                    ModItems.DISK_1024K.get(),
+            	                    Component.translatable("advancement.tomsdigitalstorage.disk_1024k.title"),
+            	                    Component.translatable("advancement.tomsdigitalstorage.disk_1024k.desc"),
+            	                    null,
+            	                    AdvancementType.CHALLENGE,
+            	                    true,
+            	                    true,
+            	                    false
+            	                )
+            	                .addCriterion("has_disk_1024k", InventoryChangeTrigger.TriggerInstance.hasItems(ModItems.DISK_1024K.get()))
+            	                .save(saver, Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "disk_1024k"));
+
+            	            // Branch 2: Fluid Storage Disks (1k -> 64k -> 1024k)
+            	            AdvancementHolder fluidDisk1k = Advancement.Builder.advancement()
+            	                .parent(silicon)
+            	                .display(
+            	                    ModItems.FLUID_DISK_1K.get(),
+            	                    Component.translatable("advancement.tomsdigitalstorage.fluid_disk_1k.title"),
+            	                    Component.translatable("advancement.tomsdigitalstorage.fluid_disk_1k.desc"),
+            	                    null,
+            	                    AdvancementType.TASK,
+            	                    true,
+            	                    true,
+            	                    false
+            	                )
+            	                .addCriterion("has_fluid_disk_1k", InventoryChangeTrigger.TriggerInstance.hasItems(ModItems.FLUID_DISK_1K.get()))
+            	                .save(saver, Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "fluid_disk_1k"));
+
+            	            AdvancementHolder fluidDisk64k = Advancement.Builder.advancement()
+            	                .parent(fluidDisk1k)
+            	                .display(
+            	                    ModItems.FLUID_DISK_64K.get(),
+            	                    Component.translatable("advancement.tomsdigitalstorage.fluid_disk_64k.title"),
+            	                    Component.translatable("advancement.tomsdigitalstorage.fluid_disk_64k.desc"),
+            	                    null,
+            	                    AdvancementType.GOAL,
+            	                    true,
+            	                    true,
+            	                    false
+            	                )
+            	                .addCriterion("has_fluid_disk_64k", InventoryChangeTrigger.TriggerInstance.hasItems(ModItems.FLUID_DISK_64K.get()))
+            	                .save(saver, Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "fluid_disk_64k"));
+
+            	            Advancement.Builder.advancement()
+            	                .parent(fluidDisk64k)
+            	                .display(
+            	                    ModItems.FLUID_DISK_1024K.get(),
+            	                    Component.translatable("advancement.tomsdigitalstorage.fluid_disk_1024k.title"),
+            	                    Component.translatable("advancement.tomsdigitalstorage.fluid_disk_1024k.desc"),
+            	                    null,
+            	                    AdvancementType.CHALLENGE,
+            	                    true,
+            	                    true,
+            	                    false
+            	                )
+            	                .addCriterion("has_fluid_disk_1024k", InventoryChangeTrigger.TriggerInstance.hasItems(ModItems.FLUID_DISK_1024K.get()))
+            	                .save(saver, Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "fluid_disk_1024k"));
+
+            	            // Branch 3: Disk Drive & Network Machinery
             	            AdvancementHolder drive = Advancement.Builder.advancement()
             	                .parent(silicon)
             	                .display(
@@ -448,6 +1103,89 @@ public class ModDataGen {
             	                )
             	                .addCriterion("has_disk_workbench", InventoryChangeTrigger.TriggerInstance.hasItems(ModBlocks.DISK_WORKBENCH.get()))
             	                .save(saver, Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "disk_workbench"));
+
+            	            Advancement.Builder.advancement()
+            	                .parent(drive)
+            	                .display(
+            	                    ModBlocks.AUTOCRAFTER.get(),
+            	                    Component.translatable("advancement.tomsdigitalstorage.autocrafter.title"),
+            	                    Component.translatable("advancement.tomsdigitalstorage.autocrafter.desc"),
+            	                    null,
+            	                    AdvancementType.TASK,
+            	                    true,
+            	                    true,
+            	                    false
+            	                )
+            	                .addCriterion("has_autocrafter", InventoryChangeTrigger.TriggerInstance.hasItems(ModBlocks.AUTOCRAFTER.get()))
+            	                .save(saver, Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "autocrafter"));
+
+            	            Advancement.Builder.advancement()
+            	                .parent(drive)
+            	                .display(
+            	                    ModBlocks.ITEM_SIGN.get(),
+            	                    Component.translatable("advancement.tomsdigitalstorage.item_sign.title"),
+            	                    Component.translatable("advancement.tomsdigitalstorage.item_sign.desc"),
+            	                    null,
+            	                    AdvancementType.TASK,
+            	                    true,
+            	                    true,
+            	                    false
+            	                		)
+            	                		.addCriterion("has_item_sign", InventoryChangeTrigger.TriggerInstance.hasItems(ModBlocks.ITEM_SIGN.get()))
+            	                		.save(saver, Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "item_sign"));
+            	                		AdvancementHolder wirelessConnector = Advancement.Builder.advancement()
+            	                		.parent(drive)
+            	                		.display(
+            	                		ModBlocks.WIRELESS_CONNECTOR.get(),
+            	                		Component.translatable("advancement.tomsdigitalstorage.wireless_connector.title"),
+            	                		Component.translatable("advancement.tomsdigitalstorage.wireless_connector.desc"),
+            	                		null,
+            	                		AdvancementType.TASK,
+            	                		true,
+            	                		true,
+            	                		false
+            	                		)
+            	                		.addCriterion("has_wireless_connector", InventoryChangeTrigger.TriggerInstance.hasItems(ModBlocks.WIRELESS_CONNECTOR.get()))
+            	                		.save(saver, Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "wireless_connector"));
+            	                		Advancement.Builder.advancement()
+            	                	    .parent(drive)
+            	                	    .display(
+            	                	        ModBlocks.FLUID_SIGN.get(),
+            	                	        Component.translatable("advancement.tomsdigitalstorage.fluid_sign.title"),
+            	                	        Component.translatable("advancement.tomsdigitalstorage.fluid_sign.desc"),
+            	                	        null,
+            	                	        AdvancementType.TASK,
+            	                	        true,
+            	                	        true,
+            	                	        false
+            	                	    )
+            	                	    .addCriterion("has_fluid_sign", InventoryChangeTrigger.TriggerInstance.hasItems(ModBlocks.FLUID_SIGN.get()))
+            	                	    .save(saver, Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "fluid_sign"));            	                		Advancement.Builder.advancement()
+            	                		.parent(wirelessConnector)
+            	                		.display(
+            	                		ModItems.INTERDIMENSIONAL_UPGRADE.get(),
+            	                		Component.translatable("advancement.tomsdigitalstorage.interdimensional_upgrade.title"),
+            	                		Component.translatable("advancement.tomsdigitalstorage.interdimensional_upgrade.desc"),
+            	                		null,
+            	                		AdvancementType.CHALLENGE,
+            	                		true,
+            	                		true,
+            	                		false
+            	                		)
+            	                		.addCriterion("has_interdimensional_upgrade", InventoryChangeTrigger.TriggerInstance.hasItems(ModItems.INTERDIMENSIONAL_UPGRADE.get()))
+            	                		.save(saver, Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "interdimensional_upgrade"));
+            	                		}
+            	                		}            	    public static class ModItemTagProvider extends ItemTagsProvider {
+            	        public ModItemTagProvider(PackOutput output, CompletableFuture<HolderLookup.Provider> lookupProvider) {
+            	            super(output, lookupProvider, TomsDigitalStorageAddon.MOD_ID);
+            	        }
+
+            	        @Override
+            	        protected void addTags(HolderLookup.Provider provider) {
+            	            tag(ItemTags.create(Identifier.fromNamespaceAndPath("curios", "back")))
+            	                .add(ModItems.PORTABLE_TERMINAL.get());
+            	            tag(ItemTags.create(Identifier.fromNamespaceAndPath("curios", "charm")))
+            	                .add(ModItems.PORTABLE_TERMINAL.get());
             	        }
             	    }
 

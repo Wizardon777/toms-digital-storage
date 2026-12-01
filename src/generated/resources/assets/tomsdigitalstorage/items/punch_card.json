@@ -1,0 +1,9 @@
+{
+  "model": {
+    "type": "tomsdigitalstorage:punch_card",
+    "fallback": {
+      "type": "minecraft:model",
+      "model": "tomsdigitalstorage:item/punch_card"
+    }
+  }
+}

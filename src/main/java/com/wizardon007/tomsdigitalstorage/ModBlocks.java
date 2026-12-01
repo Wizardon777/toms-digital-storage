@@ -1,10 +1,10 @@
 package com.wizardon007.tomsdigitalstorage;
 
 import net.minecraft.world.level.block.SoundType;
-import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
 import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredRegister;
+import net.minecraft.world.level.block.state.BlockBehaviour;
 
 public class ModBlocks {
     public static final DeferredRegister.Blocks BLOCKS =
@@ -36,4 +36,76 @@ public class ModBlocks {
                 .strength(3.5f, 6.0f)
                 .requiresCorrectToolForDrops())
         );
+
+    public static final DeferredBlock<AutocrafterBlock> AUTOCRAFTER = BLOCKS.registerBlock(
+    	    "autocrafter",
+    	    props -> new AutocrafterBlock(props
+    	        .mapColor(MapColor.METAL)
+    	        .sound(SoundType.METAL)
+    	        .strength(3.5f, 6.0f)
+    	        .requiresCorrectToolForDrops())
+    	);
+
+    public static final DeferredBlock<WirelessConnectorBlock> WIRELESS_CONNECTOR = BLOCKS.registerBlock(
+            "wireless_connector",
+            props -> new WirelessConnectorBlock(props
+                .mapColor(MapColor.METAL)
+                .sound(SoundType.METAL)
+                .strength(3.5f, 6.0f)
+                .requiresCorrectToolForDrops())
+        );
+
+    public static final DeferredBlock<ItemSignBlock> ITEM_SIGN = BLOCKS.registerBlock(
+    	    "item_sign",
+    	    props -> new ItemSignBlock(props
+    	        .mapColor(MapColor.METAL)
+    	        .sound(SoundType.METAL)
+    	        .strength(2.0f, 4.0f)
+    	        .noOcclusion())
+    	);
+
+    public static final DeferredBlock<FluidSignBlock> FLUID_SIGN = BLOCKS.registerBlock(
+    	    "fluid_sign",
+    	    props -> new FluidSignBlock(props
+    	        .mapColor(MapColor.COLOR_ORANGE)
+    	        .sound(SoundType.METAL)
+    	        .strength(2.0f, 4.0f)
+    	        .noOcclusion())
+    	);
+
+    
+    public static final DeferredBlock<ProcessorBlock> PROCESSOR = BLOCKS.registerBlock(
+    	    "processor",
+    	    props -> new ProcessorBlock(props
+    	        .mapColor(MapColor.METAL)
+    	        .sound(SoundType.METAL)
+    	        .strength(3.5f, 6.0f)
+    	        .requiresCorrectToolForDrops())
+    	);
+
+    public static final DeferredBlock<FluidTerminalBlock> FLUID_TERMINAL = BLOCKS.registerBlock(
+            "fluid_storage_terminal",
+            FluidTerminalBlock::new,
+            () -> BlockBehaviour.Properties.of().mapColor(MapColor.WOOD).strength(2.5f).sound(SoundType.WOOD)
+        );
+
+    public static final DeferredBlock<FluidHopperBlock> FLUID_HOPPER = BLOCKS.registerBlock(
+    	    "fluid_inventory_hopper",
+    	    FluidHopperBlock::new,
+    	    () -> BlockBehaviour.Properties.of().mapColor(MapColor.WOOD).strength(2.5f).sound(SoundType.WOOD)
+    	);
+
+    public static final DeferredBlock<AdvancedHopperBlock> ADVANCED_HOPPER = BLOCKS.registerBlock("advanced_inventory_hopper", AdvancedHopperBlock::new, () -> BlockBehaviour.Properties.of().mapColor(MapColor.WOOD).strength(2.5f).sound(SoundType.WOOD));
+
+    public static final DeferredBlock<FluidConnectorBlock> FLUID_CONNECTOR = BLOCKS.registerBlock(
+    	    "fluid_inventory_connector",
+    	    FluidConnectorBlock::new,
+    	    () -> BlockBehaviour.Properties.of().mapColor(MapColor.WOOD).strength(2.5f).sound(SoundType.WOOD)
+    	);
+
+    public static final DeferredBlock<FluidCableConnectorBlock> FLUID_CABLE_CONNECTOR = BLOCKS.registerBlock(
+    	    "fluid_inventory_cable_connector",
+    	    FluidCableConnectorBlock::new,
+    	    () -> BlockBehaviour.Properties.of().mapColor(MapColor.WOOD).strength(2.5f).sound(SoundType.WOOD)
+    	);
 }

@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "G": "minecraft:glass_pane",
+    "I": "minecraft:iron_ingot",
+    "R": "minecraft:redstone",
+    "S": "tomsdigitalstorage:silicon",
+    "T": "minecraft:ender_pearl"
+  },
+  "pattern": [
+    "GSG",
+    "ITI",
+    "IRI"
+  ],
+  "result": {
+    "id": "tomsdigitalstorage:portable_disk_terminal"
+  }
+}

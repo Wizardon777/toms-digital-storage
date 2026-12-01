@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "conditions": [
+        {
+          "condition": "minecraft:survives_explosion"
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "tomsdigitalstorage:fluid_storage_terminal"
+        }
+      ],
+      "rolls": 1.0
+    }
+  ],
+  "random_sequence": "tomsdigitalstorage:blocks/fluid_storage_terminal"
+}

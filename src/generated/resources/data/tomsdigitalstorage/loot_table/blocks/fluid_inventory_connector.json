@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "conditions": [
+        {
+          "condition": "minecraft:survives_explosion"
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "tomsdigitalstorage:fluid_inventory_connector"
+        }
+      ],
+      "rolls": 1.0
+    }
+  ],
+  "random_sequence": "tomsdigitalstorage:blocks/fluid_inventory_connector"
+}

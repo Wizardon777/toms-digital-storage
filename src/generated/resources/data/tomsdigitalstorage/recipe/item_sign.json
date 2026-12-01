@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "G": "minecraft:glass_pane",
+    "I": "minecraft:iron_ingot",
+    "R": "minecraft:redstone",
+    "S": "tomsdigitalstorage:silicon"
+  },
+  "pattern": [
+    "GGG",
+    "ISI",
+    "IRI"
+  ],
+  "result": {
+    "id": "tomsdigitalstorage:item_sign"
+  }
+}

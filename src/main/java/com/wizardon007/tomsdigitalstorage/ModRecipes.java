@@ -14,6 +14,6 @@ public class ModRecipes {
     public static final DeferredHolder<RecipeSerializer<?>, RecipeSerializer<DiskDisassemblyRecipe>> DISK_DISASSEMBLY =
         RECIPE_SERIALIZERS.register("disk_disassembly", () -> new RecipeSerializer<>(
             MapCodec.unit(DiskDisassemblyRecipe::new),
-            StreamCodec.of((buf, val) -> {}, buf -> new DiskDisassemblyRecipe())
+            StreamCodec.of((_, _) -> {}, _ -> new DiskDisassemblyRecipe())
         ));
 }

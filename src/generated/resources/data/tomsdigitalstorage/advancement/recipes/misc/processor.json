@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_punch_card": {
+      "conditions": {
+        "items": [
+          {
+            "items": "tomsdigitalstorage:punch_card"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipe": "tomsdigitalstorage:processor"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_punch_card"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "tomsdigitalstorage:processor"
+    ]
+  }
+}

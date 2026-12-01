@@ -1,16 +1,11 @@
 package com.wizardon007.tomsdigitalstorage;
 
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.items.IItemHandler;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayDeque;
-import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -24,32 +19,8 @@ public class CombinedDiskItemHandler implements IItemHandler {
     }
 
     private List<DiskDriveBlockEntity> getSortedConnectedDrives() {
-        if (drive.getLevel() == null) return List.of(drive);
-
-        List<DiskDriveBlockEntity> found = new ArrayList<>();
-        Set<BlockPos> visited = new HashSet<>();
-        ArrayDeque<BlockPos> queue = new ArrayDeque<>();
-
-        BlockPos start = drive.getBlockPos();
-        visited.add(start);
-        queue.add(start);
-
-        while (!queue.isEmpty() && found.size() < 64) {
-            BlockPos current = queue.poll();
-            if (drive.getLevel().getBlockEntity(current) instanceof DiskDriveBlockEntity be) {
-                found.add(be);
-                for (Direction dir : Direction.values()) {
-                    BlockPos next = current.relative(dir);
-                    if (visited.add(next)) {
-                        queue.add(next);
-                    }
-                }
-            }
-        }
-
-        // Sort highest priority first (HIGHEST -> HIGH -> NORMAL -> LOW -> LOWEST)
-        found.sort(Comparator.comparingInt((DiskDriveBlockEntity d) -> d.getPriority().getSorting()).reversed());
-        return found;
+        if (drive.getLevel() == null || !drive.isOnline()) return List.of();
+        return List.of(drive);
     }
 
     private boolean diskAllows(ItemStack diskStack, ItemStack candidate) {
@@ -57,31 +28,17 @@ public class CombinedDiskItemHandler implements IItemHandler {
         return filter == null || filter.allows(candidate);
     }
 
+    private boolean isWhitelisted(ItemStack diskStack) {
+        DiskFilter filter = diskStack.get(ModDataComponents.DISK_FILTER.get());
+        return filter != null && !filter.blacklist() && !filter.items().isEmpty();
+    }
+
+    public static final int FIXED_VIRTUAL_SLOTS = 256;
+
     @Override
     public int getSlots() {
-        if (!(drive.getLevel() instanceof ServerLevel serverLevel)) return 0;
-        DiskStorageManager manager = DiskStorageManager.get(serverLevel);
-
-        int totalEntries = 0;
-        boolean hasAnyCapacity = false;
-
-        for (DiskDriveBlockEntity d : getSortedConnectedDrives()) {
-            IItemHandler disks = d.getDiskInventory();
-            for (int i = 0; i < disks.getSlots(); i++) {
-                ItemStack diskStack = disks.getStackInSlot(i);
-                if (diskStack.getItem() instanceof StorageDiskItem diskItem) {
-                    UUID uuid = diskStack.get(ModDataComponents.DISK_UUID.get());
-                    if (uuid != null) {
-                        List<StoredEntry> entries = manager.getOrCreateDisk(uuid);
-                        totalEntries += entries.size();
-                        if (manager.getTotalStored(uuid) < diskItem.getCapacity()) {
-                            hasAnyCapacity = true;
-                        }
-                    }
-                }
-            }
-        }
-        return hasAnyCapacity ? totalEntries + 1 : totalEntries;
+        if (!(drive.getLevel() instanceof ServerLevel)) return 0;
+        return FIXED_VIRTUAL_SLOTS;
     }
 
     @Override
@@ -107,6 +64,7 @@ public class CombinedDiskItemHandler implements IItemHandler {
         List<DiskDriveBlockEntity> sortedDrives = getSortedConnectedDrives();
         Set<DiskDriveBlockEntity> modifiedDrives = new HashSet<>();
         int remaining = stack.getCount();
+        int weight = StoredEntry.getWeightFor(stack);
 
         // Tier 1: Whitelisted disks first (Highest -> Lowest drive priority)
         // Tier 2: Unfiltered / Blacklisted disks second (Highest -> Lowest drive priority)
@@ -125,13 +83,14 @@ public class CombinedDiskItemHandler implements IItemHandler {
                     UUID uuid = diskStack.get(ModDataComponents.DISK_UUID.get());
                     if (uuid == null) continue;
 
-                    long freeSpace = diskItem.getCapacity() - manager.getTotalStored(uuid);
-                    if (freeSpace <= 0) continue;
+                    long freeUnits = diskItem.getCapacity() - manager.getTotalStored(uuid);
+                    long maxItemsFit = freeUnits / weight;
+                    if (maxItemsFit <= 0) continue;
 
                     List<StoredEntry> entries = manager.getOrCreateDisk(uuid);
                     for (StoredEntry entry : entries) {
                         if (entry.matches(stack)) {
-                            int toInsert = (int) Math.min(remaining, freeSpace);
+                            int toInsert = (int) Math.min(remaining, maxItemsFit);
                             if (!simulate) {
                                 entry.grow(toInsert);
                                 syncDiskState(manager, diskStack, diskItem, uuid);
@@ -153,10 +112,11 @@ public class CombinedDiskItemHandler implements IItemHandler {
                     UUID uuid = diskStack.get(ModDataComponents.DISK_UUID.get());
                     if (uuid == null) continue;
 
-                    long freeSpace = diskItem.getCapacity() - manager.getTotalStored(uuid);
-                    if (freeSpace <= 0) continue;
+                    long freeUnits = diskItem.getCapacity() - manager.getTotalStored(uuid);
+                    long maxItemsFit = freeUnits / weight;
+                    if (maxItemsFit <= 0) continue;
 
-                    int toInsert = (int) Math.min(remaining, freeSpace);
+                    int toInsert = (int) Math.min(remaining, maxItemsFit);
                     if (!simulate) {
                         manager.getOrCreateDisk(uuid).add(new StoredEntry(stack, toInsert));
                         syncDiskState(manager, diskStack, diskItem, uuid);
@@ -167,7 +127,7 @@ public class CombinedDiskItemHandler implements IItemHandler {
             }
         }
 
-        // Pass 3: Void excess items if any disk in the priority order has Void Overflow enabled for this item
+        // 3. Void excess items if any disk in the priority order has Void Overflow enabled for this item
         if (remaining > 0) {
             outer:
             for (DiskDriveBlockEntity d : sortedDrives) {
@@ -224,119 +184,110 @@ public class CombinedDiskItemHandler implements IItemHandler {
             target.ownerDrive.refreshLedStates();
 
             if (removedEntry) {
-                serverLevel.invalidateCapabilities(target.ownerDrive.getBlockPos());
+            	serverLevel.invalidateCapabilities(target.ownerDrive.getBlockPos());
             }
-        }
-
-        return result;
-    }
-
-    public void removeExact(ItemStack toRemove) {
-        if (toRemove.isEmpty() || !(drive.getLevel() instanceof ServerLevel serverLevel)) return;
-
-        DiskStorageManager manager = DiskStorageManager.get(serverLevel);
-        Set<DiskDriveBlockEntity> modifiedDrives = new HashSet<>();
-        int remaining = toRemove.getCount();
-        boolean removedAnyEntry = false;
-
-        for (DiskDriveBlockEntity d : getSortedConnectedDrives()) {
+            }
+            return result;
+            }
+            public void removeExact(ItemStack toRemove) {
+            if (toRemove.isEmpty() || !(drive.getLevel() instanceof ServerLevel serverLevel)) return;
+            DiskStorageManager manager = DiskStorageManager.get(serverLevel);
+            Set<DiskDriveBlockEntity> modifiedDrives = new HashSet<>();
+            int remaining = toRemove.getCount();
+            boolean removedAnyEntry = false;
+            for (DiskDriveBlockEntity d : getSortedConnectedDrives()) {
             if (remaining <= 0) break;
             IItemHandler disks = d.getDiskInventory();
             for (int i = 0; i < disks.getSlots() && remaining > 0; i++) {
-            	ItemStack diskStack = disks.getStackInSlot(i);
-            	if (!(diskStack.getItem() instanceof StorageDiskItem diskItem)) continue;
-            	UUID uuid = diskStack.get(ModDataComponents.DISK_UUID.get());
-            	if (uuid == null) continue;
-            	List entries = manager.getOrCreateDisk(uuid);
-            	for (int j = entries.size() - 1; j >= 0 && remaining > 0; j--) {
-           		StoredEntry entry = (StoredEntry) entries.get(j);
-            	if (entry.matches(toRemove)) {
-            	int take = (int) Math.min(remaining, entry.getCount());
-            	entry.shrink(take);
-            	remaining -= take;
-            	if (entry.getCount() <= 0) {
-            	entries.remove(j);
-            	removedAnyEntry = true;
-            	}
-            	syncDiskState(manager, diskStack, diskItem, uuid);
-            	modifiedDrives.add(d);
-            	}
-            	}
-            	}
-            	}
-            	for (DiskDriveBlockEntity d : modifiedDrives) {
-            	d.setChanged();
-            	d.refreshLedStates();
-            	if (removedAnyEntry) {
-            	serverLevel.invalidateCapabilities(d.getBlockPos());
-            	}
-            	}
-            	}
-            	@Override
-            	public int getSlotLimit(int slot) {
-            	return Integer.MAX_VALUE;
-            	}
-            	@Override
-            	public boolean isItemValid(int slot, @NotNull ItemStack stack) {
-            	if (stack.isEmpty()) return false;
-            	if (stack.getItem() instanceof StorageDiskItem) {
-            	DiskStats stats = stack.get(ModDataComponents.DISK_STATS.get());
-            	if (stats != null && stats.storedCount() > 0) return false;
-            	}
-            	for (DiskDriveBlockEntity d : getSortedConnectedDrives()) {
-            	IItemHandler disks = d.getDiskInventory();
-            	for (int i = 0; i < disks.getSlots(); i++) {
-            	ItemStack diskStack = disks.getStackInSlot(i);
-            	if (diskStack.getItem() instanceof StorageDiskItem) {
-            	if (diskAllows(diskStack, stack)) return true;
-            	DiskFilter filter = diskStack.get(ModDataComponents.DISK_FILTER.get());
-            	if (filter != null && filter.shouldVoidOverflow(stack)) return true;
-            	}
-            	}
-            	}
-            	return false;
-            	}
-            	private void syncDiskState(DiskStorageManager manager, ItemStack diskStack, StorageDiskItem diskItem, UUID uuid) {
-            	manager.markUpdated();
-            	long total = manager.getTotalStored(uuid);
-            	int clamped = (int) Math.min(Integer.MAX_VALUE, total);
-            	diskStack.set(ModDataComponents.DISK_STATS.get(), new DiskStats(clamped, diskItem.getCapacity()));
-            	}
-            	private @Nullable SlotTarget resolveSlot(int virtualSlot) {
-            	if (virtualSlot < 0 || !(drive.getLevel() instanceof ServerLevel serverLevel)) {
-            	return null;
-            	}
-            	DiskStorageManager manager = DiskStorageManager.get(serverLevel);
-            	int cursor = 0;
-            	for (DiskDriveBlockEntity d : getSortedConnectedDrives()) {
-            	IItemHandler disks = d.getDiskInventory();
-            	for (int i = 0; i < disks.getSlots(); i++) {
-            	ItemStack diskStack = disks.getStackInSlot(i);
-            	if (!(diskStack.getItem() instanceof StorageDiskItem diskItem)) continue;
-            	UUID uuid = diskStack.get(ModDataComponents.DISK_UUID.get());
-            	if (uuid == null) continue;
-            	List entries = manager.getOrCreateDisk(uuid);
-            	if (virtualSlot < cursor + entries.size()) {
-            	int localIndex = virtualSlot - cursor;
-            	return new SlotTarget(d, diskStack, diskItem, uuid, entries, localIndex, (StoredEntry) entries.get(localIndex));
-            	}
-            	cursor += entries.size();
-            	}
-            	}
-            	return null;
-            	}
-            	private record SlotTarget(
-            	DiskDriveBlockEntity ownerDrive,
-            	ItemStack diskStack,
-            	StorageDiskItem diskItem,
-            	UUID uuid,
-            	List diskEntries,
-            	int entryIndex,
-            	StoredEntry entry
-            	) {}
-
-            	private boolean isWhitelisted(ItemStack diskStack) {
-                    DiskFilter filter = diskStack.get(ModDataComponents.DISK_FILTER.get());
-                    return filter != null && !filter.blacklist() && !filter.items().isEmpty();
-                }
-}
+            ItemStack diskStack = disks.getStackInSlot(i);
+            if (!(diskStack.getItem() instanceof StorageDiskItem diskItem)) continue;
+            UUID uuid = diskStack.get(ModDataComponents.DISK_UUID.get());
+            if (uuid == null) continue;
+            List<StoredEntry> entries = manager.getOrCreateDisk(uuid);
+            for (int j = entries.size() - 1; j >= 0 && remaining > 0; j--) {
+            StoredEntry entry = entries.get(j);
+            if (entry.matches(toRemove)) {
+            int take = (int) Math.min(remaining, entry.getCount());
+            entry.shrink(take);
+            remaining -= take;
+            if (entry.getCount() <= 0) {
+            entries.remove(j);
+            removedAnyEntry = true;
+            }
+            syncDiskState(manager, diskStack, diskItem, uuid);
+            modifiedDrives.add(d);
+            }
+            }
+            }
+            }
+            for (DiskDriveBlockEntity d : modifiedDrives) {
+            d.setChanged();
+            d.refreshLedStates();
+            if (removedAnyEntry) {
+            serverLevel.invalidateCapabilities(d.getBlockPos());
+            }
+            }
+            }
+            @Override
+            public int getSlotLimit(int slot) {
+            return Integer.MAX_VALUE;
+            }
+            @Override
+            public boolean isItemValid(int slot, @NotNull ItemStack stack) {
+            if (stack.isEmpty()) return false;
+            if (stack.getItem() instanceof StorageDiskItem) {
+            DiskStats stats = stack.get(ModDataComponents.DISK_STATS.get());
+            if (stats != null && stats.storedCount() > 0) return false;
+            }
+            for (DiskDriveBlockEntity d : getSortedConnectedDrives()) {
+            IItemHandler disks = d.getDiskInventory();
+            for (int i = 0; i < disks.getSlots(); i++) {
+            ItemStack diskStack = disks.getStackInSlot(i);
+            if (diskStack.getItem() instanceof StorageDiskItem) {
+            if (diskAllows(diskStack, stack)) return true;
+            DiskFilter filter = diskStack.get(ModDataComponents.DISK_FILTER.get());
+            if (filter != null && filter.shouldVoidOverflow(stack)) return true;
+            }
+            }
+            }
+            return false;
+            }
+            private void syncDiskState(DiskStorageManager manager, ItemStack diskStack, StorageDiskItem diskItem, UUID uuid) {
+            manager.markUpdated();
+            long total = manager.getTotalStored(uuid);
+            int clamped = (int) Math.min(Integer.MAX_VALUE, total);
+            diskStack.set(ModDataComponents.DISK_STATS.get(), new DiskStats(clamped, diskItem.getCapacity()));
+            }
+            private @Nullable SlotTarget resolveSlot(int virtualSlot) {
+            if (virtualSlot < 0 || !(drive.getLevel() instanceof ServerLevel serverLevel)) {
+            return null;
+            }
+            DiskStorageManager manager = DiskStorageManager.get(serverLevel);
+            int cursor = 0;
+            for (DiskDriveBlockEntity d : getSortedConnectedDrives()) {
+            IItemHandler disks = d.getDiskInventory();
+            for (int i = 0; i < disks.getSlots(); i++) {
+            ItemStack diskStack = disks.getStackInSlot(i);
+            if (!(diskStack.getItem() instanceof StorageDiskItem diskItem)) continue;
+            UUID uuid = diskStack.get(ModDataComponents.DISK_UUID.get());
+            if (uuid == null) continue;
+            List<StoredEntry> entries = manager.getOrCreateDisk(uuid);
+            if (virtualSlot < cursor + entries.size()) {
+            int localIndex = virtualSlot - cursor;
+            return new SlotTarget(d, diskStack, diskItem, uuid, entries, localIndex, entries.get(localIndex));
+            }
+            cursor += entries.size();
+            }
+            }
+            return null;
+            }
+            private record SlotTarget(
+            DiskDriveBlockEntity ownerDrive,
+            ItemStack diskStack,
+            StorageDiskItem diskItem,
+            UUID uuid,
+            List diskEntries,
+            int entryIndex,
+            StoredEntry entry
+            ) {}
+            }

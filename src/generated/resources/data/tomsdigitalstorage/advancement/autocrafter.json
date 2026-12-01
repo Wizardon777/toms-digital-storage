@@ -1,0 +1,32 @@
+{
+  "parent": "tomsdigitalstorage:disk_drive",
+  "criteria": {
+    "has_autocrafter": {
+      "conditions": {
+        "items": [
+          {
+            "items": "tomsdigitalstorage:autocrafter"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    }
+  },
+  "display": {
+    "description": {
+      "translate": "advancement.tomsdigitalstorage.autocrafter.desc"
+    },
+    "icon": {
+      "id": "tomsdigitalstorage:autocrafter"
+    },
+    "title": {
+      "translate": "advancement.tomsdigitalstorage.autocrafter.title"
+    }
+  },
+  "requirements": [
+    [
+      "has_autocrafter"
+    ]
+  ],
+  "sends_telemetry_event": true
+}

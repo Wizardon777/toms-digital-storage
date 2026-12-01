@@ -2,6 +2,16 @@
   "values": [
     "tomsdigitalstorage:disk_drive",
     "tomsdigitalstorage:disk_manager",
-    "tomsdigitalstorage:disk_workbench"
+    "tomsdigitalstorage:disk_workbench",
+    "tomsdigitalstorage:fluid_storage_terminal",
+    "tomsdigitalstorage:fluid_inventory_hopper",
+    "tomsdigitalstorage:advanced_inventory_hopper",
+    "tomsdigitalstorage:fluid_inventory_connector",
+    "tomsdigitalstorage:fluid_inventory_cable_connector",
+    "tomsdigitalstorage:autocrafter",
+    "tomsdigitalstorage:wireless_connector",
+    "tomsdigitalstorage:item_sign",
+    "tomsdigitalstorage:fluid_sign",
+    "tomsdigitalstorage:processor"
   ]
 }

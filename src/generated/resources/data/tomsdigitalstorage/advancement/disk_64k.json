@@ -16,7 +16,7 @@
     "description": {
       "translate": "advancement.tomsdigitalstorage.disk_64k.desc"
     },
-    "frame": "challenge",
+    "frame": "goal",
     "icon": {
       "id": "tomsdigitalstorage:64k_storage_disk"
     },

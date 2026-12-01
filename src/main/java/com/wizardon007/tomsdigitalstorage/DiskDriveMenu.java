@@ -20,11 +20,15 @@ public class DiskDriveMenu extends AbstractContainerMenu {
     public DiskDriveMenu(int containerId, Inventory playerInv, FriendlyByteBuf extraData) {
         this(containerId, playerInv,
             (DiskDriveBlockEntity) playerInv.player.level().getBlockEntity(extraData.readBlockPos()),
-            new SimpleContainerData(1));
+            new SimpleContainerData(2));
     }
 
     public DiskDriveMenu(int containerId, Inventory playerInv, DiskDriveBlockEntity blockEntity) {
         this(containerId, playerInv, blockEntity, blockEntity.getContainerData());
+    }
+
+    public boolean isOnline() {
+        return this.data.get(1) == 1;
     }
 
     private DiskDriveMenu(int containerId, Inventory playerInv, DiskDriveBlockEntity blockEntity, ContainerData data) {
@@ -83,10 +87,10 @@ public class DiskDriveMenu extends AbstractContainerMenu {
                 if (!this.moveItemStackTo(stackInSlot, 8, 44, true)) {
                     return ItemStack.EMPTY;
                 }
-            } else if (stackInSlot.getItem() instanceof StorageDiskItem) {
+            } else if (stackInSlot.getItem() instanceof StorageDiskItem || stackInSlot.getItem() instanceof FluidStorageDiskItem) {
                 if (!this.moveItemStackTo(stackInSlot, 0, 8, false)) {
-                    return ItemStack.EMPTY;
-                }
+                return ItemStack.EMPTY;
+            }
             } else {
                 return ItemStack.EMPTY;
             }

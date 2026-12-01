@@ -1,0 +1,775 @@
+package com.wizardon007.tomsdigitalstorage;
+
+import com.tom.storagemod.inventory.TerminalItemStack;
+import com.tom.storagemod.menu.StorageTerminalMenu;
+import com.tom.storagemod.screen.AbstractStorageTerminalScreen;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ContainerScreenEvent;
+import net.neoforged.neoforge.client.event.ScreenEvent;
+
+import java.lang.reflect.Field;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+@EventBusSubscriber(modid = TomsDigitalStorageAddon.MOD_ID, value = Dist.CLIENT)
+public class TomsTerminalCraftingOverlay {
+    private static List<NetworkCraftingPayload.CraftablePatternData> patterns = List.of();
+    private static List<NetworkCraftingPayload.ActiveJobData> activeJobs = List.of();
+    private static long lastSyncMs = 0L;
+    private static Field searchFieldRef;
+
+    private static NetworkCraftingPayload.CraftablePatternData activeModalPattern = null;
+    private static boolean monitorModalOpen = false;
+    private static int monitorScrollOffset = 0;
+    private static int craftAmount = 1;
+    private static String amountInputText = "1";
+    private static boolean amountInputPristine = true;
+    private static int ingredientScrollOffset = 0;
+    private static boolean draggingScrollbar = false;
+
+    public static void updateNetworkData(
+        List<NetworkCraftingPayload.CraftablePatternData> list,
+        List<NetworkCraftingPayload.ActiveJobData> jobs
+    ) {
+        patterns = list != null ? list : List.of();
+        activeJobs = jobs != null ? jobs : List.of();
+        lastSyncMs = System.currentTimeMillis();
+    }
+
+    private static Rect getMonitorButtonBounds(AbstractStorageTerminalScreen<?> screen) {
+        int btnW = activeJobs.isEmpty() ? 44 : 50;
+        int btnH = 18;
+        int bx = Math.min(screen.width - btnW - 2, screen.getGuiLeft() + screen.getXSize() + 2);
+        int by = Math.max(4, screen.getGuiTop() + 4) + 20;
+        return new Rect(bx, by, btnW, btnH);
+    }
+private static NetworkCraftingPayload.CraftablePatternData findPattern(ItemStack stack) {
+if (stack == null || stack.isEmpty()) return null;
+for (NetworkCraftingPayload.CraftablePatternData p : patterns) {
+if (ItemStack.isSameItemSameComponents(p.output(), stack)) {
+return p;
+}
+}
+return null;
+}
+private static String getSearchQuery(AbstractStorageTerminalScreen<?> screen) {
+try {
+if (searchFieldRef == null) {
+searchFieldRef = AbstractStorageTerminalScreen.class.getDeclaredField("searchField");
+searchFieldRef.setAccessible(true);
+}
+if (searchFieldRef.get(screen) instanceof EditBox box) {
+return box.getValue().trim().toLowerCase(Locale.ROOT);
+}
+} catch (ReflectiveOperationException ignored) {}
+return "";
+}
+private static void injectVirtualCraftables(AbstractStorageTerminalScreen<?> screen) {
+if (TomsTerminalFluidOverlay.isFluidMode()) return;
+StorageTerminalMenu menu = screen.getMenu();
+if (menu == null || menu.itemListClientSorted == null || patterns.isEmpty()) return;
+String query = getSearchQuery(screen);
+boolean modSearch = query.startsWith("@");
+String term = modSearch ? query.substring(1).trim() : query;
+boolean addedAny = false;
+for (NetworkCraftingPayload.CraftablePatternData p : patterns) {
+ItemStack out = p.output();
+if (out.isEmpty()) continue;
+if (!term.isEmpty()) {
+if (modSearch) {
+String ns = out.getItem().builtInRegistryHolder().key().identifier().getNamespace().toLowerCase(Locale.ROOT);
+if (!ns.contains(term)) continue;
+} else {
+String name = out.getHoverName().getString().toLowerCase(Locale.ROOT);
+if (!name.contains(term)) continue;
+}
+}
+boolean alreadyPresent = false;
+for (TerminalItemStack existing : menu.itemListClientSorted) {
+if (existing != null && !existing.getStack().isEmpty()
+&& ItemStack.isSameItemSameComponents(existing.getStack(), out)) {
+alreadyPresent = true;
+break;
+}
+}
+if (!alreadyPresent) {
+menu.itemListClientSorted.add(new TerminalItemStack(out.copyWithCount(1), 0L));
+addedAny = true;
+}
+}
+if (addedAny) {
+menu.scrollTo(0.0f);
+}
+}
+@SubscribeEvent
+public static void onScreenClosing(ScreenEvent.Closing event) {
+if (event.getScreen() instanceof AbstractStorageTerminalScreen<?>) {
+patterns = List.of();
+activeJobs = List.of();
+activeModalPattern = null;
+monitorModalOpen = false;
+draggingScrollbar = false;
+craftAmount = 1;
+}
+}
+@SubscribeEvent
+public static void onScreenRenderPre(ScreenEvent.Render.Pre event) {
+if (!(event.getScreen() instanceof AbstractStorageTerminalScreen<?> screen)) return;
+long now = System.currentTimeMillis();
+if (now - lastSyncMs >= 750L) {
+lastSyncMs = now;
+NetworkCraftingPayload.requestSync();
+}
+injectVirtualCraftables(screen);
+}
+@SubscribeEvent
+public static void onForegroundRender(ContainerScreenEvent.Render.Foreground event) {
+if (!(event.getContainerScreen() instanceof AbstractStorageTerminalScreen<?> screen)) return;
+StorageTerminalMenu menu = screen.getMenu();
+if (menu == null || menu.storageSlotList == null || patterns.isEmpty()) return;
+GuiGraphicsExtractor graphics = event.getGuiGraphics();
+var font = Minecraft.getInstance().font;
+int relMouseX = event.getMouseX() - screen.getGuiLeft();
+int relMouseY = event.getMouseY() - screen.getGuiTop();
+for (StorageTerminalMenu.SlotStorage slot : menu.storageSlotList) {
+if (slot == null || slot.stack == null || slot.stack.getStack().isEmpty()) continue;
+NetworkCraftingPayload.CraftablePatternData pattern = findPattern(slot.stack.getStack());
+if (pattern == null) continue;
+int sx = slot.xDisplayPosition;
+int sy = slot.yDisplayPosition;
+graphics.pose().pushMatrix();
+float scale = 0.75f;
+graphics.pose().scale(scale, scale);
+graphics.text(font, Component.literal("+").withStyle(ChatFormatting.WHITE, ChatFormatting.BOLD),
+(int) ((sx + 1) / scale), (int) ((sy + 1) / scale), 0xFFFFFFFF, true);
+graphics.pose().popMatrix();
+if (activeModalPattern == null && !monitorModalOpen
+&& relMouseX >= sx && relMouseX < sx + 16
+&& relMouseY >= sy && relMouseY < sy + 16) {
+long storedCount = slot.stack.getQuantity();
+List tip = new ArrayList<>();
+tip.add(slot.stack.getStack().getHoverName());
+tip.add(Component.literal("Stored: " + storedCount).withStyle(ChatFormatting.GRAY));
+tip.add(Component.literal("+ Craftable via Network Processor").withStyle(ChatFormatting.AQUA));
+tip.add(Component.literal(storedCount == 0
+? "Click to request craft"
+: "Middle-Click (or Alt+Click) to request craft").withStyle(ChatFormatting.DARK_AQUA));
+graphics.setComponentTooltipForNextFrame(font, tip, event.getMouseX(), event.getMouseY());
+}
+}
+}
+private record Rect(int x, int y, int w, int h) {
+boolean contains(double mx, double my) {
+return mx >= x && mx < x + w && my >= y && my < y + h;
+}
+}
+private static void setCraftAmount(int value) {
+craftAmount = Math.max(1, Math.min(4096, value));
+amountInputText = String.valueOf(craftAmount);
+amountInputPristine = true;
+}
+
+private static void openCraftModal(NetworkCraftingPayload.CraftablePatternData pattern) {
+ingredientScrollOffset = 0;
+draggingScrollbar = false;
+activeModalPattern = pattern;
+setCraftAmount(Math.max(1, pattern.output().getCount()));
+}
+
+private static void closeCraftModal() {
+activeModalPattern = null;
+draggingScrollbar = false;
+amountInputPristine = true;
+}
+
+private static long getStoredCount(StorageTerminalMenu menu, ItemStack target) {
+if (menu == null || target.isEmpty()) return 0L;
+List<TerminalItemStack> list = menu.itemListClient != null ? menu.itemListClient : menu.itemListClientSorted;
+if (list == null) return 0L;
+long total = 0L;
+for (TerminalItemStack entry : list) {
+if (entry != null && !entry.getStack().isEmpty()
+&& ItemStack.isSameItemSameComponents(entry.getStack(), target)) {
+total += entry.getQuantity();
+}
+}
+return total;
+}
+
+private record PlanDisplayRow(
+    ItemStack stack,
+    long count,
+    long available,
+    boolean isSubCraft
+) {
+    boolean isMissing() {
+        return !isSubCraft && available < count;
+    }
+}
+
+private static List<PlanDisplayRow> buildDisplayRows(CraftingPlanHelper.CraftPlan plan) {
+    List<PlanDisplayRow> rows = new ArrayList<>();
+    for (CraftingPlanHelper.CraftStep step : plan.steps()) {
+        if (step.isSubCraft()) {
+            rows.add(new PlanDisplayRow(step.pattern().output(), step.totalOutput(), step.totalOutput(), true));
+        }
+    }
+    for (CraftingPlanHelper.RawRequirement req : plan.rawRequirements()) {
+        rows.add(new PlanDisplayRow(req.stack(), req.needed(), req.available(), false));
+    }
+    return rows;
+}
+
+private static CraftingPlanHelper.CraftPlan computeModalPlan(StorageTerminalMenu menu, NetworkCraftingPayload.CraftablePatternData pattern, int batches) {
+    return CraftingPlanHelper.computePlan(
+        pattern,
+        batches,
+        patterns,
+        stack -> getStoredCount(menu, stack)
+    );
+}
+
+private static boolean hasAllRequiredItems(StorageTerminalMenu menu, NetworkCraftingPayload.CraftablePatternData pattern, int batches) {
+return computeModalPlan(menu, pattern, batches).canCraft();
+}
+
+private static Rect getModalBounds(AbstractStorageTerminalScreen<?> screen) {
+int w = 212;
+int h = 182;
+int x = screen.getGuiLeft() + (screen.getXSize() - w) / 2;
+int y = screen.getGuiTop() + (screen.getYSize() - h) / 2;
+return new Rect(x, y, w, h);
+}
+private static String formatJobStatus(int statusCode) {
+    return switch (statusCode) {
+        case ProcessorBlockEntity.STATUS_CRAFTING -> "Crafting";
+        case ProcessorBlockEntity.STATUS_MISSING_ITEMS -> "Missing";
+        case ProcessorBlockEntity.STATUS_NO_MACHINE -> "Waiting for Machine";
+        case ProcessorBlockEntity.STATUS_STORAGE_FULL -> "Full";
+        default -> "Queued";
+    };
+}
+
+private static int getJobStatusColor(int statusCode) {
+    return switch (statusCode) {
+        case ProcessorBlockEntity.STATUS_CRAFTING -> 0xFF7CE87C;
+        case ProcessorBlockEntity.STATUS_MISSING_ITEMS,
+             ProcessorBlockEntity.STATUS_NO_MACHINE,
+             ProcessorBlockEntity.STATUS_STORAGE_FULL -> 0xFFFF7B7B;
+        default -> 0xFFFFE07C;
+    };
+}
+
+private static void renderMonitorModal(GuiGraphicsExtractor graphics, net.minecraft.client.gui.Font font, AbstractStorageTerminalScreen<?> screen, double mx, double my) {
+    Rect m = getModalBounds(screen);
+    graphics.nextStratum();
+    graphics.fill(screen.getGuiLeft(), screen.getGuiTop(),
+        screen.getGuiLeft() + screen.getXSize(), screen.getGuiTop() + screen.getYSize(), 0x80000000);
+
+    graphics.fill(m.x(), m.y(), m.x() + m.w(), m.y() + m.h(), 0xFF000000);
+    graphics.fill(m.x() + 1, m.y() + 1, m.x() + m.w() - 1, m.y() + m.h() - 1, 0xFFC6C6C6);
+    graphics.fill(m.x() + 1, m.y() + 1, m.x() + m.w() - 2, m.y() + 2, 0xFFFFFFFF);
+    graphics.fill(m.x() + 1, m.y() + 1, m.x() + 2, m.y() + m.h() - 2, 0xFFFFFFFF);
+    graphics.fill(m.x() + 2, m.y() + m.h() - 2, m.x() + m.w() - 1, m.y() + m.h() - 1, 0xFF555555);
+    graphics.fill(m.x() + m.w() - 2, m.y() + 2, m.x() + m.w() - 1, m.y() + m.h() - 1, 0xFF555555);
+
+    graphics.text(font, Component.literal("Crafting Monitor (" + activeJobs.size() + ")"),
+        m.x() + 7, m.y() + 6, 0xFF404040, false);
+
+    int listX = m.x() + 7;
+    int listY = m.y() + 19;
+    int listW = m.w() - 14;
+    int listH = 136;
+    drawSunkenBox(graphics, listX, listY, listW, listH);
+
+    int visibleRows = 8;
+    int rowH = 16;
+    int maxScroll = Math.max(0, activeJobs.size() - visibleRows);
+    if (monitorScrollOffset > maxScroll) monitorScrollOffset = maxScroll;
+    if (monitorScrollOffset < 0) monitorScrollOffset = 0;
+
+    if (activeJobs.isEmpty()) {
+        String emptyMsg = "No active crafting jobs";
+        graphics.text(font, Component.literal(emptyMsg),
+            listX + (listW - font.width(emptyMsg)) / 2, listY + (listH - 8) / 2, 0xFFAAAAAA, true);
+    } else {
+        for (int row = 0; row < visibleRows; row++) {
+            int idx = monitorScrollOffset + row;
+            if (idx >= activeJobs.size()) break;
+            NetworkCraftingPayload.ActiveJobData job = activeJobs.get(idx);
+            int rowY = listY + 3 + row * rowH;
+
+            if (job.statusCode() == ProcessorBlockEntity.STATUS_CRAFTING) {
+                graphics.fill(listX + 2, rowY, listX + listW - 2, rowY + rowH - 1, 0x44208030);
+            }
+
+            int curX = listX + 4;
+            String countPrefix = job.totalItems() + "x ";
+            graphics.text(font, Component.literal(countPrefix), curX, rowY + 3, 0xFFFFFFFF, true);
+            curX += font.width(countPrefix);
+
+            graphics.pose().pushMatrix();
+            float iconScale = 0.75f;
+            graphics.pose().scale(iconScale, iconScale);
+            graphics.item(job.output(), (int) (curX / iconScale), (int) ((rowY + 1) / iconScale));
+            graphics.pose().popMatrix();
+            curX += 14;
+
+            Rect cancelRect = new Rect(listX + listW - 16, rowY + 1, 13, 13);
+            drawButton(graphics, font, cancelRect, "X", mx, my, 0xFFA87070, true);
+
+            String statusStr = formatJobStatus(job.statusCode());
+            int statusW = font.width(statusStr);
+            int statusX = cancelRect.x() - statusW - 4;
+            graphics.text(font, Component.literal(statusStr), statusX, rowY + 3, getJobStatusColor(job.statusCode()), true);
+
+            int availNameW = statusX - curX - 3;
+            if (availNameW > 4) {
+                String nameStr = font.plainSubstrByWidth(job.output().getHoverName().getString(), availNameW);
+                graphics.text(font, Component.literal(nameStr), curX, rowY + 3, 0xFFE8E8E8, true);
+            }
+        }
+    }
+
+    int btnY = m.y() + 160;
+    drawButton(graphics, font, new Rect(m.x() + 7, btnY, 72, 16), "Cancel All", mx, my,
+        !activeJobs.isEmpty() ? 0xFFA87878 : 0xFF707070, !activeJobs.isEmpty());
+    drawButton(graphics, font, new Rect(m.x() + m.w() - 57, btnY, 50, 16), "Close", mx, my, 0xFF9E9E9E, true);
+}
+
+@SubscribeEvent
+public static void onScreenRenderPost(ScreenEvent.Render.Post event) {
+if (!(event.getScreen() instanceof AbstractStorageTerminalScreen<?> screen)) return;
+GuiGraphicsExtractor graphics = event.getGuiGraphics();
+var font = Minecraft.getInstance().font;
+double mx = event.getMouseX();
+double my = event.getMouseY();
+
+// Render "Jobs" button on the top-right edge of the terminal
+Rect jobsBtn = getMonitorButtonBounds(screen);
+String jobsLabel = activeJobs.isEmpty() ? "Jobs" : ("Jobs (" + activeJobs.size() + ")");
+int jobsTint = activeJobs.isEmpty() ? 0xFF9E9E9E : 0xFF7EA8B8;
+drawButton(graphics, font, jobsBtn, jobsLabel, mx, my, jobsTint, true);
+
+if (monitorModalOpen) {
+renderMonitorModal(graphics, font, screen, mx, my);
+return;
+}
+
+if (activeModalPattern == null) return;
+Rect m = getModalBounds(screen);
+graphics.nextStratum();
+graphics.fill(screen.getGuiLeft(), screen.getGuiTop(),
+screen.getGuiLeft() + screen.getXSize(), screen.getGuiTop() + screen.getYSize(), 0x80000000);
+
+// Classic Minecraft / Tom's Storage beveled #C6C6C6 dialog panel
+graphics.fill(m.x(), m.y(), m.x() + m.w(), m.y() + m.h(), 0xFF000000);
+graphics.fill(m.x() + 1, m.y() + 1, m.x() + m.w() - 1, m.y() + m.h() - 1, 0xFFC6C6C6);
+// Outer top/left white highlight & bottom/right #555555 shadow
+graphics.fill(m.x() + 1, m.y() + 1, m.x() + m.w() - 2, m.y() + 2, 0xFFFFFFFF);
+graphics.fill(m.x() + 1, m.y() + 1, m.x() + 2, m.y() + m.h() - 2, 0xFFFFFFFF);
+graphics.fill(m.x() + 2, m.y() + m.h() - 2, m.x() + m.w() - 1, m.y() + m.h() - 1, 0xFF555555);
+graphics.fill(m.x() + m.w() - 2, m.y() + 2, m.x() + m.w() - 1, m.y() + m.h() - 1, 0xFF555555);
+
+// Title in classic GUI dark gray (#404040)
+graphics.text(font, Component.literal("Network Craft Request"),
+m.x() + 7, m.y() + 6, 0xFF404040, false);
+
+// Recessed vanilla item slot around output icon
+int slotX = m.x() + 7;
+int slotY = m.y() + 19;
+drawSunkenBox(graphics, slotX, slotY, 18, 18);
+ItemStack out = activeModalPattern.output();
+graphics.item(out, slotX + 1, slotY + 1);
+
+graphics.text(font, out.getHoverName(), m.x() + 29, m.y() + 20, 0xFF404040, false);
+int yield = Math.max(1, out.getCount());
+int batches = (int) Math.ceil((double) craftAmount / yield);
+graphics.text(font, Component.literal("Yield: " + yield + "/batch (" + batches + " batch" + (batches == 1 ? "" : "es") + ")"),
+m.x() + 29, m.y() + 30, 0xFF555555, false);
+
+// Editable recessed amount input box
+int amtY = m.y() + 43;
+int boxX = m.x() + 55;
+int boxW = m.w() - 110;
+drawSunkenBox(graphics, boxX, amtY, boxW, 15);
+// Subtle highlight border indicating active text input
+graphics.fill(boxX + 1, amtY + 1, boxX + boxW - 1, amtY + 2, 0xFF6088B0);
+graphics.fill(boxX + 1, amtY + 13, boxX + boxW - 1, amtY + 14, 0xFF6088B0);
+
+boolean blink = (System.currentTimeMillis() / 500L) % 2L == 0L;
+String displayAmt = amountInputText + (blink ? "_" : "");
+int textX = m.x() + (m.w() - font.width(amountInputText)) / 2;
+graphics.text(font, Component.literal(displayAmt), textX, amtY + 4, 0xFFFFFFFF, true);
+
+drawButton(graphics, font, new Rect(m.x() + 7, amtY, 24, 15), "-10", mx, my, 0xFF9E9E9E, true);
+drawButton(graphics, font, new Rect(m.x() + 33, amtY, 19, 15), "-1", mx, my, 0xFF9E9E9E, true);
+drawButton(graphics, font, new Rect(m.x() + m.w() - 52, amtY, 19, 15), "+1", mx, my, 0xFF9E9E9E, true);
+drawButton(graphics, font, new Rect(m.x() + m.w() - 31, amtY, 24, 15), "+10", mx, my, 0xFF9E9E9E, true);
+
+CraftingPlanHelper.CraftPlan plan = computeModalPlan(screen.getMenu(), activeModalPattern, batches);
+boolean canCraft = plan.canCraft();
+int btnY = m.y() + 63;
+drawButton(graphics, font, new Rect(m.x() + 7, btnY, 34, 16), "-64", mx, my, 0xFF9E9E9E, true);
+drawButton(graphics, font, new Rect(m.x() + 45, btnY, 74, 16), "Start Craft", mx, my, canCraft ? 0xFF8EA88E : 0xFF707070, canCraft);
+drawButton(graphics, font, new Rect(m.x() + 123, btnY, 44, 16), "Cancel", mx, my, 0xFFA88E8E, true);
+drawButton(graphics, font, new Rect(m.x() + 171, btnY, 34, 16), "+64", mx, my, 0xFF9E9E9E, true);
+
+// Scrollable breakdown showing Sub-Crafts (if any) + Raw Items Needed
+List<PlanDisplayRow> displayRows = buildDisplayRows(plan);
+boolean hasSubCrafts = false;
+for (PlanDisplayRow r : displayRows) {
+    if (r.isSubCraft()) { hasSubCrafts = true; break; }
+}
+int labelY = m.y() + 84;
+graphics.text(font, Component.literal(hasSubCrafts ? "Crafting Plan & Materials:" : "Required Items:"), m.x() + 7, labelY, 0xFF404040, false);
+
+int listX = m.x() + 7;
+int listY = m.y() + 94;
+int listW = m.w() - 14;
+int listH = 80;
+drawSunkenBox(graphics, listX, listY, listW, listH);
+
+int visibleRows = 6;
+int rowH = 12;
+int maxScroll = Math.max(0, displayRows.size() - visibleRows);
+if (ingredientScrollOffset > maxScroll) ingredientScrollOffset = maxScroll;
+if (ingredientScrollOffset < 0) ingredientScrollOffset = 0;
+
+boolean hasScrollbar = displayRows.size() > visibleRows;
+int contentMaxX = listX + listW - (hasScrollbar ? 10 : 4);
+
+for (int row = 0; row < visibleRows; row++) {
+    int idx = ingredientScrollOffset + row;
+    if (idx >= displayRows.size()) break;
+    PlanDisplayRow entry = displayRows.get(idx);
+    int rowY = listY + 3 + row * rowH;
+
+    if (entry.isMissing()) {
+        graphics.fill(listX + 2, rowY, contentMaxX + 2, rowY + rowH - 1, 0x66B02020);
+    } else if (entry.isSubCraft()) {
+        graphics.fill(listX + 2, rowY, contentMaxX + 2, rowY + rowH - 1, 0x55206090);
+    }
+
+    int curX = listX + 4;
+    int textColor = entry.isMissing() ? 0xFFFF6B6B : (entry.isSubCraft() ? 0xFF7CE8FF : 0xFFFFFFFF);
+
+    String countPrefix = (entry.isSubCraft() ? "+" : "") + entry.count() + "x ";
+    graphics.text(font, Component.literal(countPrefix), curX, rowY + 1, textColor, true);
+    curX += font.width(countPrefix);
+
+    graphics.pose().pushMatrix();
+    float iconScale = 0.625f;
+    graphics.pose().scale(iconScale, iconScale);
+    graphics.item(entry.stack(), (int) (curX / iconScale), (int) (rowY / iconScale));
+    graphics.pose().popMatrix();
+    curX += 12;
+
+    String statusSuffix = entry.isSubCraft()
+        ? " (Craft)"
+        : (entry.isMissing() ? " (" + entry.available() + "/" + entry.count() + ")" : "");
+    int suffixW = font.width(statusSuffix);
+    int availW = contentMaxX - curX - suffixW;
+    if (availW > 4) {
+        String nameStr = font.plainSubstrByWidth(entry.stack().getHoverName().getString(), availW);
+        graphics.text(font, Component.literal(nameStr), curX, rowY + 1, textColor, true);
+        curX += font.width(nameStr);
+    }
+    if (!statusSuffix.isEmpty() && curX + suffixW <= contentMaxX + 2) {
+        int suffixColor = entry.isSubCraft() ? 0xFFB8F2FF : 0xFFFF9E9E;
+        graphics.text(font, Component.literal(statusSuffix), curX, rowY + 1, suffixColor, true);
+    }
+}
+
+if (hasScrollbar) {
+    int trackX = listX + listW - 7;
+    int trackY = listY + 2;
+    int trackH = listH - 4;
+    graphics.fill(trackX, trackY, trackX + 5, trackY + trackH, 0xFF555555);
+    int thumbH = Math.max(10, (int) ((double) visibleRows / displayRows.size() * trackH));
+    int thumbY = trackY + (maxScroll > 0 ? (int) ((double) ingredientScrollOffset / maxScroll * (trackH - thumbH)) : 0);
+    graphics.fill(trackX, thumbY, trackX + 5, thumbY + thumbH, 0xFFC6C6C6);
+    graphics.fill(trackX, thumbY, trackX + 4, thumbY + 1, 0xFFFFFFFF);
+    graphics.fill(trackX, thumbY, trackX + 1, thumbY + thumbH - 1, 0xFFFFFFFF);
+}
+}
+
+private static List<ItemStack> getMergedInputs(NetworkCraftingPayload.CraftablePatternData pattern) {
+List<ItemStack> mergedInputs = new ArrayList<>();
+for (ItemStack raw : pattern.inputs()) {
+if (raw.isEmpty()) continue;
+boolean merged = false;
+for (ItemStack existing : mergedInputs) {
+if (ItemStack.isSameItemSameComponents(existing, raw)) {
+existing.grow(raw.getCount());
+merged = true;
+break;
+}
+}
+if (!merged) {
+mergedInputs.add(raw.copy());
+}
+}
+return mergedInputs;
+}
+
+private static void drawSunkenBox(GuiGraphicsExtractor graphics, int x, int y, int w, int h) {
+graphics.fill(x, y, x + w, y + h, 0xFF8B8B8B);
+graphics.fill(x, y, x + w - 1, y + 1, 0xFF373737);
+graphics.fill(x, y, x + 1, y + h - 1, 0xFF373737);
+graphics.fill(x + 1, y + h - 1, x + w, y + h, 0xFFFFFFFF);
+graphics.fill(x + w - 1, y + 1, x + w, y + h, 0xFFFFFFFF);
+}
+
+private static void drawButton(GuiGraphicsExtractor graphics, net.minecraft.client.gui.Font font, Rect r, String label, double mx, double my, int baseColor, boolean enabled) {
+boolean hover = enabled && r.contains(mx, my);
+int fill = hover ? Math.min(0xFF, ((baseColor >> 16) & 0xFF) + 20) << 16
+| Math.min(0xFF, ((baseColor >> 8) & 0xFF) + 20) << 8
+| Math.min(0xFF, (baseColor & 0xFF) + 20) | 0xFF000000 : baseColor;
+graphics.fill(r.x(), r.y(), r.x() + r.w(), r.y() + r.h(), 0xFF000000);
+graphics.fill(r.x() + 1, r.y() + 1, r.x() + r.w() - 1, r.y() + r.h() - 1, fill);
+if (enabled) {
+graphics.fill(r.x() + 1, r.y() + 1, r.x() + r.w() - 2, r.y() + 2, 0xFFDCDCDC);
+graphics.fill(r.x() + 1, r.y() + 1, r.x() + 2, r.y() + r.h() - 2, 0xFFDCDCDC);
+graphics.fill(r.x() + 2, r.y() + r.h() - 2, r.x() + r.w() - 1, r.y() + r.h() - 1, 0xFF555555);
+graphics.fill(r.x() + r.w() - 2, r.y() + 2, r.x() + r.w() - 1, r.y() + r.h() - 1, 0xFF555555);
+}
+int tx = r.x() + (r.w() - font.width(label)) / 2;
+int ty = r.y() + (r.h() - 8) / 2;
+int labelColor = !enabled ? 0xFFA0A0A0 : (hover ? 0xFFFFFFA0 : 0xFFFFFFFF);
+graphics.text(font, Component.literal(label), tx, ty, labelColor, true);
+}
+private static void updateScrollFromMouseY(Rect m, double my) {
+if (activeModalPattern == null) return;
+int totalRows = buildDisplayRows(computeModalPlan(Minecraft.getInstance().player != null && Minecraft.getInstance().player.containerMenu instanceof StorageTerminalMenu termMenu ? termMenu : null, activeModalPattern, (int) Math.ceil((double) craftAmount / Math.max(1, activeModalPattern.output().getCount())))).size();
+int visibleRows = 6;
+int maxScroll = Math.max(0, totalRows - visibleRows);
+if (maxScroll <= 0) {
+ingredientScrollOffset = 0;
+return;
+}
+int listY = m.y() + 94;
+int listH = 80;
+int trackY = listY + 2;
+int trackH = listH - 4;
+int thumbH = Math.max(10, (int) ((double) visibleRows / totalRows * trackH));
+int travel = Math.max(1, trackH - thumbH);
+double ratio = (my - trackY - thumbH / 2.0) / travel;
+ratio = Math.max(0.0, Math.min(1.0, ratio));
+ingredientScrollOffset = (int) Math.round(ratio * maxScroll);
+}
+
+@SubscribeEvent
+public static void onMouseClick(ScreenEvent.MouseButtonPressed.Pre event) {
+if (!(event.getScreen() instanceof AbstractStorageTerminalScreen<?> screen)) return;
+double mx = event.getMouseX();
+double my = event.getMouseY();
+
+if (monitorModalOpen) {
+Rect m = getModalBounds(screen);
+int listX = m.x() + 7;
+int listY = m.y() + 19;
+int listW = m.w() - 14;
+int visibleRows = 8;
+int rowH = 16;
+
+for (int row = 0; row < visibleRows; row++) {
+int idx = monitorScrollOffset + row;
+if (idx >= activeJobs.size()) break;
+int rowY = listY + 3 + row * rowH;
+Rect cancelRect = new Rect(listX + listW - 16, rowY + 1, 13, 13);
+if (cancelRect.contains(mx, my)) {
+NetworkCraftingPayload.requestCancelJob(activeJobs.get(idx).output());
+event.setCanceled(true);
+return;
+}
+}
+
+int btnY = m.y() + 160;
+if (new Rect(m.x() + 7, btnY, 72, 16).contains(mx, my) && !activeJobs.isEmpty()) {
+NetworkCraftingPayload.requestCancelAll();
+} else if (new Rect(m.x() + m.w() - 57, btnY, 50, 16).contains(mx, my) || !m.contains(mx, my)) {
+monitorModalOpen = false;
+}
+event.setCanceled(true);
+return;
+}
+if (activeModalPattern == null && getMonitorButtonBounds(screen).contains(mx, my)) {
+monitorModalOpen = true;
+monitorScrollOffset = 0;
+NetworkCraftingPayload.requestSync();
+event.setCanceled(true);
+return;
+}
+if (activeModalPattern != null) {
+Rect m = getModalBounds(screen);
+int amtY = m.y() + 43;
+int btnY = m.y() + 63;
+if (new Rect(m.x() + 7, amtY, 24, 15).contains(mx, my)) {
+setCraftAmount(craftAmount - 10);
+} else if (new Rect(m.x() + 33, amtY, 19, 15).contains(mx, my)) {
+setCraftAmount(craftAmount - 1);
+} else if (new Rect(m.x() + m.w() - 52, amtY, 19, 15).contains(mx, my)) {
+setCraftAmount(craftAmount + 1);
+} else if (new Rect(m.x() + m.w() - 31, amtY, 24, 15).contains(mx, my)) {
+setCraftAmount(craftAmount + 10);
+} else if (new Rect(m.x() + 55, amtY, m.w() - 110, 15).contains(mx, my)) {
+amountInputPristine = true;
+} else if (new Rect(m.x() + 7, btnY, 34, 16).contains(mx, my)) {
+setCraftAmount(craftAmount - 64);
+} else if (new Rect(m.x() + 171, btnY, 34, 16).contains(mx, my)) {
+setCraftAmount(craftAmount + 64);
+} else if (new Rect(m.x() + 45, btnY, 74, 16).contains(mx, my)) {
+int yield = Math.max(1, activeModalPattern.output().getCount());
+int batches = (int) Math.ceil((double) craftAmount / yield);
+if (hasAllRequiredItems(screen.getMenu(), activeModalPattern, batches)) {
+NetworkCraftingPayload.requestCraft(activeModalPattern.output(), craftAmount);
+closeCraftModal();
+}
+} else if (new Rect(m.x() + m.w() - 16, m.y() + 94, 10, 80).contains(mx, my)) {
+draggingScrollbar = true;
+updateScrollFromMouseY(m, my);
+} else if (new Rect(m.x() + 123, btnY, 44, 16).contains(mx, my) || !m.contains(mx, my)) {
+closeCraftModal();
+}
+event.setCanceled(true);
+return;
+}
+StorageTerminalMenu menu = screen.getMenu();
+if (menu == null || menu.storageSlotList == null || patterns.isEmpty()) return;
+int relMouseX = (int) mx - screen.getGuiLeft();
+int relMouseY = (int) my - screen.getGuiTop();
+for (StorageTerminalMenu.SlotStorage slot : menu.storageSlotList) {
+if (slot == null || slot.stack == null || slot.stack.getStack().isEmpty()) continue;
+int sx = slot.xDisplayPosition;
+int sy = slot.yDisplayPosition;
+if (relMouseX >= sx && relMouseX < sx + 16 && relMouseY >= sy && relMouseY < sy + 16) {
+NetworkCraftingPayload.CraftablePatternData pattern = findPattern(slot.stack.getStack());
+if (pattern != null) {
+long stored = slot.stack.getQuantity();
+boolean triggerCraft = (stored == 0 && event.getButton() == 0)
+|| event.getButton() == 2
+|| (event.getButton() == 0 && Minecraft.getInstance().hasAltDown());
+if (triggerCraft) {
+openCraftModal(pattern);
+event.setCanceled(true);
+return;
+}
+}
+}
+}
+}
+@SubscribeEvent
+public static void onCharacterTyped(ScreenEvent.CharacterTyped.Pre event) {
+if (activeModalPattern == null) return;
+if (!(event.getScreen() instanceof AbstractStorageTerminalScreen<?>)) return;
+char c = (char) event.getCodePoint();
+if (c >= '0' && c <= '9') {
+String next = amountInputPristine ? String.valueOf(c) : (amountInputText + c);
+amountInputPristine = false;
+try {
+int parsed = Integer.parseInt(next);
+if (parsed > 4096) parsed = 4096;
+if (parsed <= 0) {
+amountInputText = "0";
+craftAmount = 1;
+} else {
+amountInputText = String.valueOf(parsed);
+craftAmount = parsed;
+}
+} catch (NumberFormatException ignored) {
+setCraftAmount(4096);
+}
+}
+event.setCanceled(true);
+}
+@SubscribeEvent
+public static void onKeyPressed(ScreenEvent.KeyPressed.Pre event) {
+if (monitorModalOpen) {
+if (event.getKeyCode() == 256) {
+monitorModalOpen = false;
+event.setCanceled(true);
+}
+return;
+}
+if (activeModalPattern == null) return;
+if (!(event.getScreen() instanceof AbstractStorageTerminalScreen<?> screen)) return;
+int key = event.getKeyCode();
+if (key == 256) { // GLFW_KEY_ESCAPE
+closeCraftModal();
+event.setCanceled(true);
+return;
+}
+if (key == 259) { // GLFW_KEY_BACKSPACE
+amountInputPristine = false;
+if (amountInputText.length() > 1) {
+amountInputText = amountInputText.substring(0, amountInputText.length() - 1);
+int parsed = Integer.parseInt(amountInputText);
+craftAmount = Math.max(1, parsed);
+} else {
+amountInputText = "1";
+craftAmount = 1;
+amountInputPristine = true;
+}
+event.setCanceled(true);
+return;
+}
+if (key == 257 || key == 335) { // GLFW_KEY_ENTER / GLFW_KEY_KP_ENTER
+int yield = Math.max(1, activeModalPattern.output().getCount());
+int batches = (int) Math.ceil((double) craftAmount / yield);
+if (hasAllRequiredItems(screen.getMenu(), activeModalPattern, batches)) {
+NetworkCraftingPayload.requestCraft(activeModalPattern.output(), craftAmount);
+closeCraftModal();
+}
+event.setCanceled(true);
+return;
+}
+event.setCanceled(true);
+}
+@SubscribeEvent
+public static void onMouseScroll(ScreenEvent.MouseScrolled.Pre event) {
+if (monitorModalOpen && event.getScreen() instanceof AbstractStorageTerminalScreen<?>) {
+int maxScroll = Math.max(0, activeJobs.size() - 8);
+if (event.getScrollDeltaY() < 0) {
+monitorScrollOffset = Math.min(maxScroll, monitorScrollOffset + 1);
+} else if (event.getScrollDeltaY() > 0) {
+monitorScrollOffset = Math.max(0, monitorScrollOffset - 1);
+}
+event.setCanceled(true);
+return;
+}
+if (activeModalPattern == null) return;
+if (!(event.getScreen() instanceof AbstractStorageTerminalScreen<?>)) return;
+int totalRows = buildDisplayRows(computeModalPlan(Minecraft.getInstance().player != null && Minecraft.getInstance().player.containerMenu instanceof StorageTerminalMenu termMenu ? termMenu : null, activeModalPattern, (int) Math.ceil((double) craftAmount / Math.max(1, activeModalPattern.output().getCount())))).size();
+int maxScroll = Math.max(0, totalRows - 6);
+if (event.getScrollDeltaY() < 0) {
+ingredientScrollOffset = Math.min(maxScroll, ingredientScrollOffset + 1);
+} else if (event.getScrollDeltaY() > 0) {
+ingredientScrollOffset = Math.max(0, ingredientScrollOffset - 1);
+}
+event.setCanceled(true);
+}
+@SubscribeEvent
+public static void onMouseDrag(ScreenEvent.MouseDragged.Pre event) {
+if (!draggingScrollbar || activeModalPattern == null) return;
+if (!(event.getScreen() instanceof AbstractStorageTerminalScreen<?> screen)) return;
+updateScrollFromMouseY(getModalBounds(screen), event.getMouseY());
+event.setCanceled(true);
+}
+@SubscribeEvent
+public static void onMouseRelease(ScreenEvent.MouseButtonReleased.Pre event) {
+if (draggingScrollbar) {
+draggingScrollbar = false;
+event.setCanceled(true);
+}
+}
+}

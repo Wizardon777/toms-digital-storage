@@ -20,7 +20,7 @@ public class DiskManagerMenu extends AbstractContainerMenu {
     public DiskManagerMenu(int containerId, Inventory playerInv, FriendlyByteBuf extraData) {
         this(containerId, playerInv,
             (DiskManagerBlockEntity) playerInv.player.level().getBlockEntity(extraData.readBlockPos()),
-            new SimpleContainerData(2));
+            new SimpleContainerData(4));
     }
 
     public DiskManagerMenu(int containerId, Inventory playerInv, DiskManagerBlockEntity blockEntity) {
@@ -61,6 +61,35 @@ public class DiskManagerMenu extends AbstractContainerMenu {
         return Math.min(1.0f, (float) moved / total);
     }
 
+    public boolean isTransferring() {
+        return data.get(0) > 0 && data.get(1) > 0;
+    }
+
+    public int getTotalBatchItems() {
+        return data.get(0);
+    }
+
+    public int getRemainingItems() {
+        return data.get(1);
+    }
+
+    public boolean isOnline() {
+        return this.data.get(2) == 1;
+    }
+
+    public boolean isDumpToNetwork() {
+        return this.data.get(3) == 1;
+    }
+
+    @Override
+    public boolean clickMenuButton(@NotNull Player player, int id) {
+        if (id == 0) {
+            blockEntity.toggleDumpToNetwork();
+            return true;
+        }
+        return false;
+    }
+
     @Override
     public @NotNull ItemStack quickMoveStack(@NotNull Player player, int index) {
         ItemStack result = ItemStack.EMPTY;
@@ -73,11 +102,13 @@ public class DiskManagerMenu extends AbstractContainerMenu {
                 if (!this.moveItemStackTo(stackInSlot, 2, 38, true)) {
                     return ItemStack.EMPTY;
                 }
-            } else if (stackInSlot.getItem() instanceof StorageDiskItem) {
-                if (!this.moveItemStackTo(stackInSlot, 0, 2, false)) {
+            } else if (stackInSlot.getItem() instanceof StorageDiskItem || stackInSlot.getItem() instanceof FluidStorageDiskItem) {
+                int maxTargetSlot = isDumpToNetwork() ? 1 : 2;
+                if (!this.moveItemStackTo(stackInSlot, 0, maxTargetSlot, false)) {
                     return ItemStack.EMPTY;
                 }
-            } else {
+            }
+            	else {
                 return ItemStack.EMPTY;
             }
 

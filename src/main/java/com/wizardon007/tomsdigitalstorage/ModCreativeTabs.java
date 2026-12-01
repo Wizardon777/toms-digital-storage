@@ -15,22 +15,49 @@ public class ModCreativeTabs {
         CREATIVE_MODE_TABS.register("digital_storage", () -> CreativeModeTab.builder()
             .title(Component.translatable("itemGroup." + TomsDigitalStorageAddon.MOD_ID + ".digital_storage"))
             .icon(() -> new ItemStack(ModBlocks.DISK_DRIVE.get()))
-            .displayItems((parameters, output) -> {
+            .displayItems((_, output) -> {
                 output.accept(ModBlocks.DISK_DRIVE.get());
                 output.accept(ModBlocks.DISK_MANAGER.get());
                 output.accept(ModBlocks.DISK_WORKBENCH.get());
+                output.accept(ModItems.AUTOCRAFTER_ITEM.get());
+                output.accept(ModItems.WIRELESS_CONNECTOR_ITEM.get());
+                output.accept(ModItems.FLUID_CONNECTOR_ITEM.get());
+                output.accept(ModBlocks.PROCESSOR.get());
+                output.accept(ModItems.FLUID_HOPPER_ITEM.get()); output.accept(ModItems.ADVANCED_HOPPER_ITEM.get());
+                output.accept(ModItems.FLUID_CABLE_CONNECTOR_ITEM.get());
+                output.accept(ModItems.ITEM_SIGN_ITEM.get());
+                output.accept(ModItems.FLUID_SIGN_ITEM.get());
             	output.accept(ModItems.SILICON.get());
-            	output.accept(ModItems.STORAGE_HOUSING.get());
                 output.accept(ModItems.PART_1K.get());
                 output.accept(ModItems.PART_4K.get());
                 output.accept(ModItems.PART_16K.get());
                 output.accept(ModItems.PART_64K.get());
-                output.accept(ModItems.DISK_1K.get());
+                output.accept(ModItems.PART_256K.get());
+                output.accept(ModItems.PART_1024K.get());
+            	output.accept(ModItems.STORAGE_HOUSING.get());
+            	output.accept(ModItems.DISK_1K.get());
                 output.accept(ModItems.DISK_4K.get());
                 output.accept(ModItems.DISK_16K.get());
                 output.accept(ModItems.DISK_64K.get());
+                output.accept(ModItems.DISK_256K.get());
+                output.accept(ModItems.DISK_1024K.get());
                 output.accept(ModItems.DISK_CREATIVE.get());
-                })
+                output.accept(ModItems.FLUID_STORAGE_HOUSING.get());
+                output.accept(ModItems.FLUID_DISK_1K.get());
+                output.accept(ModItems.FLUID_DISK_4K.get());
+                output.accept(ModItems.FLUID_DISK_16K.get());
+                output.accept(ModItems.FLUID_DISK_64K.get());
+                output.accept(ModItems.FLUID_DISK_256K.get());
+                output.accept(ModItems.FLUID_DISK_1024K.get());
+                output.accept(ModItems.CREATIVE_FLUID_DISK.get());
+                output.accept(ModItems.PORTABLE_TERMINAL.get());
+                output.accept(ModItems.PROGRAMMER.get());
+                output.accept(ModItems.PUNCH_CARD.get());
+                output.accept(ModItems.AUTO_PICKUP_UPGRADE.get());
+                output.accept(ModItems.INTERDIMENSIONAL_UPGRADE.get());
+                output.accept(ModItems.OVERCLOCK_UPGRADE.get());
+                
+               })
             .build()
         );
 }

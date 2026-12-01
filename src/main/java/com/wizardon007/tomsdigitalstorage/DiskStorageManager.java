@@ -4,122 +4,182 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
+import org.jetbrains.annotations.NotNull;
 import net.minecraft.resources.Identifier;
-
 
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import net.minecraft.world.item.ItemStack;
 
 public class DiskStorageManager extends SavedData {
-    private final Map<UUID, List<StoredEntry>> disks = new HashMap<>();
-
-    public static final Codec<DiskStorageManager> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+    private static final Codec<DiskStorageManager> CODEC = RecordCodecBuilder.create(instance -> instance.group(
         Codec.unboundedMap(UUIDUtil.STRING_CODEC, StoredEntry.CODEC.listOf())
-            .fieldOf("disks")
-            .forGetter(m -> m.disks)
+            .optionalFieldOf("disks", Map.of())
+            .forGetter(m -> m.disks),
+        Codec.unboundedMap(UUIDUtil.STRING_CODEC, StoredFluidEntry.CODEC.listOf())
+            .optionalFieldOf("fluid_disks", Map.of())
+            .forGetter(m -> m.fluidDisks)
     ).apply(instance, DiskStorageManager::new));
 
     public static final SavedDataType<DiskStorageManager> TYPE = new SavedDataType<DiskStorageManager>(
-    	    Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "toms_digital_disks"),
-    	    ctx -> new DiskStorageManager(),
-    	    ctx -> CODEC,
-    	    null
-    	);
+            Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "toms_digital_disks"),
+            _ -> new DiskStorageManager(),
+            _ -> CODEC,
+            null
+        );
+
+    private final Map<UUID, List<StoredEntry>> disks = new HashMap<>();
+    private final Map<UUID, List<StoredFluidEntry>> fluidDisks = new HashMap<>();
 
     public DiskStorageManager() {}
 
-    private DiskStorageManager(Map<UUID, List<StoredEntry>> loadedDisks) {
-        loadedDisks.forEach((uuid, entries) -> this.disks.put(uuid, new ArrayList<>(entries)));
+    private DiskStorageManager(Map<UUID, List<StoredEntry>> loadedItems, Map<UUID, List<StoredFluidEntry>> loadedFluids) {
+        loadedItems.forEach((uuid, list) -> this.disks.put(uuid, new ArrayList<>(list)));
+        loadedFluids.forEach((uuid, list) -> this.fluidDisks.put(uuid, new ArrayList<>(list)));
     }
 
-    public static DiskStorageManager get(ServerLevel level) {
+    public static DiskStorageManager get(@NotNull ServerLevel level) {
         return level.getServer().overworld().getDataStorage().computeIfAbsent(TYPE);
     }
 
+    // --- Item Disks ---
+
     public List<StoredEntry> getOrCreateDisk(UUID uuid) {
-        return disks.computeIfAbsent(uuid, k -> {
-            setDirty();
-            return new ArrayList<>();
-        });
+        return disks.computeIfAbsent(uuid, _ -> new ArrayList<>());
     }
 
     public long getTotalStored(UUID uuid) {
-        List<StoredEntry> entries = disks.get(uuid);
-        if (entries == null) return 0L;
         long total = 0L;
-        for (StoredEntry entry : entries) {
-            total += entry.getCount();
+        for (StoredEntry entry : getOrCreateDisk(uuid)) {
+            total += entry.getCount() * StoredEntry.getWeightFor(entry.getTemplate());
         }
         return total;
     }
 
-    public void markUpdated() {
-        this.setDirty();
-    }
-
-    public int transferItems(ItemStack sourceDisk, ItemStack destDisk, int maxItemsPerTick) {
-        if (!(sourceDisk.getItem() instanceof StorageDiskItem srcItem)
-            || !(destDisk.getItem() instanceof StorageDiskItem dstItem)) {
+    public int transferItems(ItemStack srcDisk, ItemStack dstDisk, int maxItems) {
+        if (!(srcDisk.getItem() instanceof StorageDiskItem srcItem) || !(dstDisk.getItem() instanceof StorageDiskItem dstItem)) {
             return 0;
         }
+        UUID srcUuid = srcDisk.get(ModDataComponents.DISK_UUID.get());
+        UUID dstUuid = dstDisk.get(ModDataComponents.DISK_UUID.get());
+        if (srcUuid == null || dstUuid == null || srcUuid.equals(dstUuid)) return 0;
 
-        UUID srcId = sourceDisk.get(ModDataComponents.DISK_UUID.get());
-        UUID dstId = destDisk.get(ModDataComponents.DISK_UUID.get());
-        if (srcId == null || dstId == null || srcId.equals(dstId)) {
-            return 0;
-        }
-
-        List<StoredEntry> srcEntries = getOrCreateDisk(srcId);
+        List<StoredEntry> srcEntries = getOrCreateDisk(srcUuid);
+        List<StoredEntry> dstEntries = getOrCreateDisk(dstUuid);
         if (srcEntries.isEmpty()) return 0;
 
-        long dstFree = dstItem.getCapacity() - getTotalStored(dstId);
-        if (dstFree <= 0) return 0;
-
-        int budget = (int) Math.min(maxItemsPerTick, dstFree);
-        int movedTotal = 0;
-        List<StoredEntry> dstEntries = getOrCreateDisk(dstId);
-
-        for (int i = srcEntries.size() - 1; i >= 0 && budget > 0; i--) {
+        int moved = 0;
+        for (int i = 0; i < srcEntries.size() && moved < maxItems; i++) {
             StoredEntry srcEntry = srcEntries.get(i);
-            int toMove = (int) Math.min(budget, srcEntry.getCount());
-            if (toMove <= 0) continue;
+            if (srcEntry.getCount() <= 0) continue;
 
-            // Merge into existing entry in destination if present
+            int weight = StoredEntry.getWeightFor(srcEntry.getTemplate());
+            long dstFree = dstItem.getCapacity() - getTotalStored(dstUuid);
+            long canFit = dstFree / weight;
+            if (canFit <= 0) continue;
+
+            int step = (int) Math.min(maxItems - moved, Math.min(srcEntry.getCount(), canFit));
+            if (step <= 0) continue;
+
             boolean merged = false;
             for (StoredEntry dstEntry : dstEntries) {
                 if (dstEntry.matches(srcEntry.getTemplate())) {
-                    dstEntry.grow(toMove);
+                    dstEntry.grow(step);
                     merged = true;
                     break;
                 }
             }
             if (!merged) {
-                dstEntries.add(new StoredEntry(srcEntry.getTemplate(), toMove));
+                dstEntries.add(new StoredEntry(srcEntry.getTemplate(), step));
             }
 
-            srcEntry.shrink(toMove);
+            srcEntry.shrink(step);
             if (srcEntry.getCount() <= 0) {
                 srcEntries.remove(i);
+                i--;
+            }
+            moved += step;
+        }
+
+        if (moved > 0) {
+            markUpdated();
+            srcDisk.set(ModDataComponents.DISK_STATS.get(), new DiskStats((int) Math.min(Integer.MAX_VALUE, getTotalStored(srcUuid)), srcItem.getCapacity()));
+            dstDisk.set(ModDataComponents.DISK_STATS.get(), new DiskStats((int) Math.min(Integer.MAX_VALUE, getTotalStored(dstUuid)), dstItem.getCapacity()));
+        }
+        return moved;
+    }
+
+    // --- Fluid Disks ---
+
+    public List<StoredFluidEntry> getOrCreateFluidDisk(UUID uuid) {
+        return fluidDisks.computeIfAbsent(uuid, _ -> new ArrayList<>());
+    }
+
+    public long getTotalStoredMb(UUID uuid) {
+        long total = 0L;
+        for (StoredFluidEntry entry : getOrCreateFluidDisk(uuid)) {
+            total += entry.getAmount();
+        }
+        return total;
+    }
+
+    public int transferFluids(ItemStack srcDisk, ItemStack dstDisk, int maxMb) {
+        if (!(srcDisk.getItem() instanceof FluidStorageDiskItem srcItem) || !(dstDisk.getItem() instanceof FluidStorageDiskItem dstItem)) {
+            return 0;
+        }
+        UUID srcUuid = srcDisk.get(ModDataComponents.DISK_UUID.get());
+        UUID dstUuid = dstDisk.get(ModDataComponents.DISK_UUID.get());
+        if (srcUuid == null || dstUuid == null || srcUuid.equals(dstUuid)) return 0;
+
+        List<StoredFluidEntry> srcEntries = getOrCreateFluidDisk(srcUuid);
+        List<StoredFluidEntry> dstEntries = getOrCreateFluidDisk(dstUuid);
+        if (srcEntries.isEmpty()) return 0;
+
+        int moved = 0;
+        for (int i = 0; i < srcEntries.size() && moved < maxMb; i++) {
+            StoredFluidEntry srcEntry = srcEntries.get(i);
+            if (srcEntry.getAmount() <= 0) continue;
+
+            long dstFree = dstItem.getCapacityMb() - getTotalStoredMb(dstUuid);
+            if (dstFree <= 0) continue;
+
+            int step = (int) Math.min(maxMb - moved, Math.min(srcEntry.getAmount(), dstFree));
+            if (step <= 0) continue;
+
+            boolean merged = false;
+            for (StoredFluidEntry dstEntry : dstEntries) {
+                if (dstEntry.matches(srcEntry.getTemplate())) {
+                    dstEntry.grow(step);
+                    merged = true;
+                    break;
+                }
+            }
+            if (!merged) {
+                dstEntries.add(new StoredFluidEntry(srcEntry.getTemplate(), step));
             }
 
-            budget -= toMove;
-            movedTotal += toMove;
+            srcEntry.shrink(step);
+            if (srcEntry.getAmount() <= 0) {
+                srcEntries.remove(i);
+                i--;
+            }
+            moved += step;
         }
 
-        if (movedTotal > 0) {
+        if (moved > 0) {
             markUpdated();
-            sourceDisk.set(ModDataComponents.DISK_STATS.get(),
-                new DiskStats((int) Math.min(Integer.MAX_VALUE, getTotalStored(srcId)), srcItem.getCapacity()));
-            destDisk.set(ModDataComponents.DISK_STATS.get(),
-                new DiskStats((int) Math.min(Integer.MAX_VALUE, getTotalStored(dstId)), dstItem.getCapacity()));
+            srcDisk.set(ModDataComponents.FLUID_DISK_STATS.get(), new FluidDiskStats(getTotalStoredMb(srcUuid), srcItem.getCapacityMb()));
+            dstDisk.set(ModDataComponents.FLUID_DISK_STATS.get(), new FluidDiskStats(getTotalStoredMb(dstUuid), dstItem.getCapacityMb()));
         }
+        return moved;
+    }
 
-        return movedTotal;
+    public void markUpdated() {
+        setDirty();
     }
 }

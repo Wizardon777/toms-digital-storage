@@ -22,8 +22,19 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.neoforged.neoforge.items.IItemHandler;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import com.tom.storagemod.block.IInventoryCable;
 
-public class DiskManagerBlock extends HorizontalDirectionalBlock implements EntityBlock {
+public class DiskManagerBlock extends HorizontalDirectionalBlock implements EntityBlock, IInventoryCable {
+
+	@Override
+	public boolean canConnectFrom(BlockState state, Direction dir) {
+	    return true;
+	}
+
+	@Override
+	public boolean isFunctionalNode() {
+	    return true;
+	}
     public static final MapCodec<DiskManagerBlock> CODEC = simpleCodec(DiskManagerBlock::new);
 
     public DiskManagerBlock(Properties properties) {
@@ -55,11 +66,13 @@ public class DiskManagerBlock extends HorizontalDirectionalBlock implements Enti
 
     @Nullable
     @Override
-    public <T extends BlockEntity> BlockEntityTicker<T> getTicker(@NotNull Level level, @NotNull BlockState state, @NotNull BlockEntityType<T> type) {
-        if (level.isClientSide()) return null;
-        return type == ModBlockEntities.DISK_MANAGER.get()
-            ? (lvl, pos, st, be) -> ((DiskManagerBlockEntity) be).serverTick((ServerLevel) lvl)
-            : null;
+    public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
+        if (level.isClientSide() || type != ModBlockEntities.DISK_MANAGER.get()) return null;
+        return (lvl, _, _, blockEntity) -> {
+            if (lvl instanceof net.minecraft.server.level.ServerLevel serverLevel && blockEntity instanceof DiskManagerBlockEntity be) {
+                be.serverTick(serverLevel);
+            }
+        };
     }
 
     @Override

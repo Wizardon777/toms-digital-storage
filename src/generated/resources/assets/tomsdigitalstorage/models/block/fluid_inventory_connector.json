@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "tomsdigitalstorage:block/fluid_inventory_connector"
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "parent": "tomsdigitalstorage:disk_drive",
+  "criteria": {
+    "has_fluid_sign": {
+      "conditions": {
+        "items": [
+          {
+            "items": "tomsdigitalstorage:fluid_sign"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    }
+  },
+  "display": {
+    "description": {
+      "translate": "advancement.tomsdigitalstorage.fluid_sign.desc"
+    },
+    "icon": {
+      "id": "tomsdigitalstorage:fluid_sign"
+    },
+    "title": {
+      "translate": "advancement.tomsdigitalstorage.fluid_sign.title"
+    }
+  },
+  "requirements": [
+    [
+      "has_fluid_sign"
+    ]
+  ],
+  "sends_telemetry_event": true
+}

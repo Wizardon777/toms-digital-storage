@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "C": "minecraft:crafting_table",
+    "I": "minecraft:iron_ingot",
+    "R": "minecraft:redstone",
+    "S": "tomsdigitalstorage:silicon",
+    "W": "tomsdigitalstorage:1k_storage_part"
+  },
+  "pattern": [
+    "ICI",
+    "SWS",
+    "IRI"
+  ],
+  "result": {
+    "id": "tomsdigitalstorage:autocrafter"
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_fluid_disk_64k": {
+      "conditions": {
+        "items": [
+          {
+            "items": "tomsdigitalstorage:64k_fluid_storage_disk"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipe": "minecraft:disassemble_64k_fluid_storage_disk"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_fluid_disk_64k"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "minecraft:disassemble_64k_fluid_storage_disk"
+    ]
+  }
+}

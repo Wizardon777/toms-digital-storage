@@ -12,7 +12,7 @@ public class DiskSlot extends SlotItemHandler {
 
     @Override
     public boolean mayPlace(@NotNull ItemStack stack) {
-        return stack.getItem() instanceof StorageDiskItem;
+        return stack.getItem() instanceof StorageDiskItem || stack.getItem() instanceof FluidStorageDiskItem;
     }
 
     @Override

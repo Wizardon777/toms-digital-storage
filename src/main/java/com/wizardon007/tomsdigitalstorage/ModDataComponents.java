@@ -7,6 +7,7 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
 import java.util.UUID;
+import net.minecraft.world.item.component.ItemContainerContents;
 
 public class ModDataComponents {
     public static final DeferredRegister.DataComponents DATA_COMPONENTS =
@@ -29,4 +30,29 @@ public class ModDataComponents {
                 .persistent(DiskFilter.CODEC)
                 .networkSynchronized(DiskFilter.STREAM_CODEC)
             );
+ 
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<ItemContainerContents>> HELD_DISK =
+            DATA_COMPONENTS.registerComponentType("held_disk", builder -> builder
+                .persistent(ItemContainerContents.CODEC)
+                .networkSynchronized(ItemContainerContents.STREAM_CODEC)
+            );
+
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<ItemContainerContents>> HELD_UPGRADE =
+    	    DATA_COMPONENTS.registerComponentType("held_upgrade", builder -> builder
+    	        .persistent(ItemContainerContents.CODEC)
+    	        .networkSynchronized(ItemContainerContents.STREAM_CODEC)
+    	    );
+
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<FluidDiskStats>> FLUID_DISK_STATS =
+    	    DATA_COMPONENTS.registerComponentType("fluid_disk_stats", builder -> builder
+    	        .persistent(FluidDiskStats.CODEC)
+    	        .networkSynchronized(FluidDiskStats.STREAM_CODEC)
+    	    );
+
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<PunchCardData>> PUNCH_CARD_DATA =
+            DATA_COMPONENTS.registerComponentType("punch_card_data", builder -> builder
+                .persistent(PunchCardData.CODEC)
+                .networkSynchronized(PunchCardData.STREAM_CODEC)
+            );
+
 }

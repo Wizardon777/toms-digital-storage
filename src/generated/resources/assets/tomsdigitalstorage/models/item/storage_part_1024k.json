@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "tomsdigitalstorage:item/storage_part_1024k"
+  }
+}

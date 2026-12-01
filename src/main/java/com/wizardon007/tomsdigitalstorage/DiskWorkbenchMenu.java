@@ -4,8 +4,10 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.ContainerLevelAccess;
+import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.items.SlotItemHandler;
@@ -14,15 +16,23 @@ import org.jetbrains.annotations.NotNull;
 public class DiskWorkbenchMenu extends AbstractContainerMenu {
     private final DiskWorkbenchBlockEntity blockEntity;
     private final ContainerLevelAccess access;
+    private final ContainerData data;
 
     public DiskWorkbenchMenu(int containerId, Inventory playerInv, FriendlyByteBuf extraData) {
-        this(containerId, playerInv, (DiskWorkbenchBlockEntity) playerInv.player.level().getBlockEntity(extraData.readBlockPos()));
+        this(containerId, playerInv,
+            (DiskWorkbenchBlockEntity) playerInv.player.level().getBlockEntity(extraData.readBlockPos()),
+            new SimpleContainerData(1));
     }
 
     public DiskWorkbenchMenu(int containerId, Inventory playerInv, DiskWorkbenchBlockEntity blockEntity) {
+        this(containerId, playerInv, blockEntity, blockEntity.getContainerData());
+    }
+
+    private DiskWorkbenchMenu(int containerId, Inventory playerInv, DiskWorkbenchBlockEntity blockEntity, ContainerData data) {
         super(ModMenus.DISK_WORKBENCH_MENU.get(), containerId);
         this.blockEntity = blockEntity;
         this.access = ContainerLevelAccess.create(blockEntity.getLevel(), blockEntity.getBlockPos());
+        this.data = data;
 
         // Slot 0: Target Storage Disk (top-left)
         this.addSlot(new DiskSlot(blockEntity.getDiskInventory(), 0, 15, 22));
@@ -56,12 +66,19 @@ public class DiskWorkbenchMenu extends AbstractContainerMenu {
         for (int col = 0; col < 9; col++) {
             this.addSlot(new Slot(playerInv, col, 8 + col * 18, 154));
         }
+
+        this.addDataSlots(data);
+    }
+
+    public boolean isOnline() {
+        return this.data.get(0) == 1;
     }
 
     @Override
     public void clicked(int slotId, int button, @NotNull ContainerInput clickType, @NotNull Player player) {
         // Handle ghost filter slots (1..18)
         if (slotId >= 1 && slotId <= 18) {
+            if (!isOnline()) return;
             if (!blockEntity.getDiskInventory().getStackInSlot(0).isEmpty()) {
                 int filterIdx = slotId - 1;
                 ItemStack carried = getCarried();
@@ -79,6 +96,7 @@ public class DiskWorkbenchMenu extends AbstractContainerMenu {
 
     @Override
     public boolean clickMenuButton(@NotNull Player player, int id) {
+        if (!isOnline()) return false;
         if (id == 0) {
             blockEntity.toggleMode();
             return true;

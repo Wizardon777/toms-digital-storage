@@ -153,7 +153,7 @@ dependencies {
     implementation fileTree(dir: 'libs', include: ['*.jar'])
 	implementation files('libs/toms_storage-26.1-2.10.3.jar')
 	implementation fileTree(dir: 'libs', include: ['Jade-*.jar'])
-
+	implementation fileTree(dir: 'libs', include: ['curios-*.jar'])
 }
 
 // This block of code expands all declared replace properties in the specified resource targets.

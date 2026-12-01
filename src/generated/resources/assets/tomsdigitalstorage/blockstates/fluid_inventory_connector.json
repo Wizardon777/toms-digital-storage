@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "tomsdigitalstorage:block/fluid_inventory_connector"
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "tomsdigitalstorage:fluid_storage_housing",
+    "tomsdigitalstorage:storage_part_1024k"
+  ],
+  "result": {
+    "id": "tomsdigitalstorage:1024k_fluid_storage_disk"
+  }
+}

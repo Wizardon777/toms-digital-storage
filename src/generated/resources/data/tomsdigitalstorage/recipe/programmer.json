@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "C": "tomsdigitalstorage:punch_card",
+    "G": "minecraft:glass_pane",
+    "I": "minecraft:iron_ingot",
+    "R": "minecraft:redstone",
+    "S": "tomsdigitalstorage:silicon"
+  },
+  "pattern": [
+    "IGI",
+    "RSR",
+    "ICI"
+  ],
+  "result": {
+    "id": "tomsdigitalstorage:programmer"
+  }
+}

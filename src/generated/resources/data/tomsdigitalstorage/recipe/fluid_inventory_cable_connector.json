@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "B": "minecraft:bucket",
+    "C": "toms_storage:inventory_cable",
+    "P": "#minecraft:planks",
+    "R": "minecraft:redstone"
+  },
+  "pattern": [
+    " C ",
+    "PBP",
+    " R "
+  ],
+  "result": {
+    "id": "tomsdigitalstorage:fluid_inventory_cable_connector"
+  }
+}

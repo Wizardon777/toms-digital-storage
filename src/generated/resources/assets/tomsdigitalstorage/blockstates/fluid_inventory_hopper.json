@@ -1,0 +1,27 @@
+{
+  "variants": {
+    "facing=down": {
+      "model": "tomsdigitalstorage:block/fluid_inventory_hopper",
+      "x": 90
+    },
+    "facing=east": {
+      "model": "tomsdigitalstorage:block/fluid_inventory_hopper",
+      "y": 90
+    },
+    "facing=north": {
+      "model": "tomsdigitalstorage:block/fluid_inventory_hopper"
+    },
+    "facing=south": {
+      "model": "tomsdigitalstorage:block/fluid_inventory_hopper",
+      "y": 180
+    },
+    "facing=up": {
+      "model": "tomsdigitalstorage:block/fluid_inventory_hopper",
+      "x": 270
+    },
+    "facing=west": {
+      "model": "tomsdigitalstorage:block/fluid_inventory_hopper",
+      "y": 270
+    }
+  }
+}

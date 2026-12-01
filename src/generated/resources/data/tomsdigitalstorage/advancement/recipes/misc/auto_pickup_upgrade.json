@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_portable_terminal": {
+      "conditions": {
+        "items": [
+          {
+            "items": "tomsdigitalstorage:portable_disk_terminal"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipe": "tomsdigitalstorage:auto_pickup_upgrade"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_portable_terminal"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "tomsdigitalstorage:auto_pickup_upgrade"
+    ]
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "E": "minecraft:ender_pearl",
+    "I": "minecraft:iron_ingot",
+    "R": "minecraft:redstone",
+    "S": "tomsdigitalstorage:silicon",
+    "W": "tomsdigitalstorage:16k_storage_part"
+  },
+  "pattern": [
+    "IEI",
+    "SWS",
+    "IRI"
+  ],
+  "result": {
+    "id": "tomsdigitalstorage:wireless_connector"
+  }
+}

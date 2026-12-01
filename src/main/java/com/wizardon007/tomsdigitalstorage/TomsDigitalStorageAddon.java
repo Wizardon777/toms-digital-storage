@@ -9,6 +9,7 @@ import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
+import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 
 @Mod(TomsDigitalStorageAddon.MOD_ID)
 public class TomsDigitalStorageAddon {
@@ -27,29 +28,129 @@ public class TomsDigitalStorageAddon {
         // Register Block Capabilities & Data Generation
         modEventBus.addListener(this::registerCapabilities);
         modEventBus.addListener(ModDataGen::gatherClientData);
+        modEventBus.addListener((net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent event) -> {
+            var registrar = event.registrar("1");
+            registrar.playToServer(
+                OpenPortableTerminalPayload.TYPE,
+                OpenPortableTerminalPayload.STREAM_CODEC,
+                OpenPortableTerminalPayload::handle
+            );
+            registrar.playToServer(
+                    SetFluidHopperFilterPayload.TYPE,
+                    SetFluidHopperFilterPayload.STREAM_CODEC,
+                    SetFluidHopperFilterPayload::handleServer);
+            registrar.playToServer(SetAdvancedHopperFilterPayload.TYPE, SetAdvancedHopperFilterPayload.STREAM_CODEC, SetAdvancedHopperFilterPayload::handleServer);
+            registrar.playBidirectional(
+            	    FluidNetworkSyncPayload.TYPE,
+            	    FluidNetworkSyncPayload.STREAM_CODEC,
+            	    FluidNetworkSyncPayload::handleServer
+            	);
+            registrar.playToServer(
+            	    SetAutocrafterPatternPayload.TYPE,
+            	    SetAutocrafterPatternPayload.STREAM_CODEC,
+            	    SetAutocrafterPatternPayload::handleServer
+            	);
+            registrar.playToServer(
+            	    ProgrammerActionPayload.TYPE,
+            	    ProgrammerActionPayload.STREAM_CODEC,
+            	    ProgrammerActionPayload::handleServer
+            	);
+            registrar.playToServer(
+            	    ProcessorActionPayload.TYPE,
+            	    ProcessorActionPayload.STREAM_CODEC,
+            	    ProcessorActionPayload::handleServer
+            	);
+            registrar.playBidirectional(
+                    NetworkCraftingPayload.TYPE,
+                    NetworkCraftingPayload.STREAM_CODEC,
+                    NetworkCraftingPayload::handleServer
+                );
+
+            modEventBus.addListener((net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent setupEvent) -> {
+                if (net.neoforged.fml.ModList.get().isLoaded("curios")) {
+                    setupEvent.enqueueWork(() -> CuriosCompat.registerCurioItem());
+                }
+            });
+        });
     }
 
     private void registerCapabilities(RegisterCapabilitiesEvent event) {
         event.registerBlockEntity(
             Capabilities.Item.BLOCK,
             ModBlockEntities.DISK_DRIVE.get(),
-            (blockEntity, side) -> blockEntity.getCombinedResourceHandler()
+            (blockEntity, _) -> blockEntity.getCombinedResourceHandler()
         );
+        event.registerBlockEntity(
+        	Capabilities.Fluid.BLOCK,
+        	ModBlockEntities.DISK_DRIVE.get(),
+        	(drive, _) -> drive.getCombinedFluidHandler()
+        );
+        event.registerBlockEntity(
+        	Capabilities.Item.BLOCK,
+        	ModBlockEntities.WIRELESS_CONNECTOR.get(),
+        	(be, _) -> be.getRemoteResourceHandler()
+        );
+        event.registerBlockEntity(
+        	    Capabilities.Fluid.BLOCK,
+        	    ModBlockEntities.WIRELESS_CONNECTOR.get(),
+        	    (be, _) -> be.getRemoteFluidHandler()
+        	);
     }
 
-    // Client-only registrations (GUI Screen & BlockEntityRenderer LEDs)
+    // Client-only registrations (GUI Screen, BlockEntityRenderer LEDs & Keybinds)
     @EventBusSubscriber(modid = MOD_ID, value = Dist.CLIENT)
     public static class ClientEvents {
+        @SubscribeEvent
+        public static void registerItemModels(net.neoforged.neoforge.client.event.RegisterItemModelsEvent event) {
+            event.register(PunchCardItemModel.ID, PunchCardItemModel.Unbaked.MAP_CODEC);
+        }
+
         @SubscribeEvent
         public static void registerScreens(RegisterMenuScreensEvent event) {
             event.register(ModMenus.DISK_DRIVE_MENU.get(), DiskDriveScreen::new);
             event.register(ModMenus.DISK_MANAGER_MENU.get(), DiskManagerScreen::new);
+            event.register(ModMenus.AUTOCRAFTER_MENU.get(), AutocrafterScreen::new);
             event.register(ModMenus.DISK_WORKBENCH_MENU.get(), DiskWorkbenchScreen::new);
-        }
+            event.register(ModMenus.PORTABLE_TERMINAL.get(), PortableTerminalScreen::new);
+            event.register(ModMenus.FLUID_TERMINAL_MENU.get(), FluidTerminalScreen::new);
+            event.register(ModMenus.FLUID_HOPPER_MENU.get(), FluidHopperScreen::new);
+            event.register(ModMenus.ADVANCED_HOPPER_MENU.get(), AdvancedHopperScreen::new);
+            event.register(ModMenus.WIRELESS_CONNECTOR_MENU.get(), WirelessConnectorScreen::new);
+            event.register(ModMenus.PROGRAMMER_MENU.get(), ProgrammerScreen::new);
+            event.register(ModMenus.PROCESSOR_MENU.get(), ProcessorScreen::new);
+       }
 
         @SubscribeEvent
         public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
             event.registerBlockEntityRenderer(ModBlockEntities.DISK_DRIVE.get(), DiskDriveRenderer::new);
+            event.registerBlockEntityRenderer(ModBlockEntities.ITEM_SIGN.get(), ItemSignRenderer::new);
+            event.registerBlockEntityRenderer(ModBlockEntities.FLUID_SIGN.get(), FluidSignRenderer::new);
+        }
+
+        @SubscribeEvent
+        public static void registerKeys(RegisterKeyMappingsEvent event) {
+            event.register(PortableTerminalKeybinds.OPEN_TERMINAL_KEY);
+        }
+        @SubscribeEvent
+        public static void registerLayerDefinitions(EntityRenderersEvent.RegisterLayerDefinitions event) {
+            event.registerLayerDefinition(PortableBackpackModel.LAYER_LOCATION, PortableBackpackModel::createBodyLayer);
+        }
+        @SubscribeEvent
+        public static void onClientSetup(net.neoforged.fml.event.lifecycle.FMLClientSetupEvent event) {
+            if (net.neoforged.fml.ModList.get().isLoaded("curios")) {
+                event.enqueueWork(CuriosCompat::registerCurioRenderer);
+            }
+        }
+        @SubscribeEvent
+        public static void registerClientPayloads(net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent event) {
+            event.register(
+                FluidNetworkSyncPayload.TYPE,
+                FluidNetworkSyncPayload::handleClient
+            );
+            event.register(
+                NetworkCraftingPayload.TYPE,
+                NetworkCraftingPayload::handleClient
+            );
         }
     }
 }

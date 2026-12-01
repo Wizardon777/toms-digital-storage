@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "C": "tomsdigitalstorage:punch_card",
+    "I": "minecraft:iron_ingot",
+    "P": "minecraft:piston",
+    "R": "minecraft:redstone_block",
+    "S": "tomsdigitalstorage:silicon"
+  },
+  "pattern": [
+    "ICI",
+    "SPS",
+    "IRI"
+  ],
+  "result": {
+    "id": "tomsdigitalstorage:processor"
+  }
+}

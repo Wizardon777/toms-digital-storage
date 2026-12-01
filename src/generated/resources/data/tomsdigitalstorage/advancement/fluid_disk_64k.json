@@ -1,0 +1,33 @@
+{
+  "parent": "tomsdigitalstorage:fluid_disk_1k",
+  "criteria": {
+    "has_fluid_disk_64k": {
+      "conditions": {
+        "items": [
+          {
+            "items": "tomsdigitalstorage:64k_fluid_storage_disk"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    }
+  },
+  "display": {
+    "description": {
+      "translate": "advancement.tomsdigitalstorage.fluid_disk_64k.desc"
+    },
+    "frame": "goal",
+    "icon": {
+      "id": "tomsdigitalstorage:64k_fluid_storage_disk"
+    },
+    "title": {
+      "translate": "advancement.tomsdigitalstorage.fluid_disk_64k.title"
+    }
+  },
+  "requirements": [
+    [
+      "has_fluid_disk_64k"
+    ]
+  ],
+  "sends_telemetry_event": true
+}

@@ -18,6 +18,20 @@ public class StoredEntry {
         this.count = count;
     }
 
+    public static int getWeightFor(ItemStack stack) {
+        if (stack.isEmpty()) return 0;
+        int max = Math.max(1, Math.min(64, stack.getMaxStackSize()));
+        return Math.max(1, 64 / max);
+    }
+
+    public int getWeightPerItem() {
+        return getWeightFor(this.template);
+    }
+
+    public long getWeightedSpace() {
+        return this.count * getWeightPerItem();
+    }
+
     public ItemStack getTemplate() {
         return template;
     }

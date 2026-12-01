@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/orientable",
+  "textures": {
+    "front": "tomsdigitalstorage:block/wireless_connector_front",
+    "side": "tomsdigitalstorage:block/wireless_connector_side",
+    "top": "tomsdigitalstorage:block/wireless_connector_top"
+  }
+}

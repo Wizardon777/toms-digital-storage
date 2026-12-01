@@ -1,0 +1,32 @@
+{
+  "parent": "tomsdigitalstorage:disk_drive",
+  "criteria": {
+    "has_wireless_connector": {
+      "conditions": {
+        "items": [
+          {
+            "items": "tomsdigitalstorage:wireless_connector"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    }
+  },
+  "display": {
+    "description": {
+      "translate": "advancement.tomsdigitalstorage.wireless_connector.desc"
+    },
+    "icon": {
+      "id": "tomsdigitalstorage:wireless_connector"
+    },
+    "title": {
+      "translate": "advancement.tomsdigitalstorage.wireless_connector.title"
+    }
+  },
+  "requirements": [
+    [
+      "has_wireless_connector"
+    ]
+  ],
+  "sends_telemetry_event": true
+}

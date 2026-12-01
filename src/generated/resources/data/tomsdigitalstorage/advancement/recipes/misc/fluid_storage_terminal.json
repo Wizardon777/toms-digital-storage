@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_fluid_housing": {
+      "conditions": {
+        "items": [
+          {
+            "items": "tomsdigitalstorage:fluid_storage_housing"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipe": "tomsdigitalstorage:fluid_storage_terminal"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_fluid_housing"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "tomsdigitalstorage:fluid_storage_terminal"
+    ]
+  }
+}

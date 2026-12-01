@@ -1,0 +1,50 @@
+{
+  "variants": {
+    "active=false,facing=down": {
+      "model": "tomsdigitalstorage:block/processor",
+      "x": 90
+    },
+    "active=false,facing=east": {
+      "model": "tomsdigitalstorage:block/processor",
+      "y": 90
+    },
+    "active=false,facing=north": {
+      "model": "tomsdigitalstorage:block/processor"
+    },
+    "active=false,facing=south": {
+      "model": "tomsdigitalstorage:block/processor",
+      "y": 180
+    },
+    "active=false,facing=up": {
+      "model": "tomsdigitalstorage:block/processor",
+      "x": 270
+    },
+    "active=false,facing=west": {
+      "model": "tomsdigitalstorage:block/processor",
+      "y": 270
+    },
+    "active=true,facing=down": {
+      "model": "tomsdigitalstorage:block/processor_active",
+      "x": 90
+    },
+    "active=true,facing=east": {
+      "model": "tomsdigitalstorage:block/processor_active",
+      "y": 90
+    },
+    "active=true,facing=north": {
+      "model": "tomsdigitalstorage:block/processor_active"
+    },
+    "active=true,facing=south": {
+      "model": "tomsdigitalstorage:block/processor_active",
+      "y": 180
+    },
+    "active=true,facing=up": {
+      "model": "tomsdigitalstorage:block/processor_active",
+      "x": 270
+    },
+    "active=true,facing=west": {
+      "model": "tomsdigitalstorage:block/processor_active",
+      "y": 270
+    }
+  }
+}

@@ -19,9 +19,19 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.phys.BlockHitResult;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import com.tom.storagemod.block.IInventoryCable;
 
-public class DiskWorkbenchBlock extends HorizontalDirectionalBlock implements EntityBlock {
+public class DiskWorkbenchBlock extends HorizontalDirectionalBlock implements EntityBlock, IInventoryCable {
     public static final MapCodec<DiskWorkbenchBlock> CODEC = simpleCodec(DiskWorkbenchBlock::new);
+    @Override
+    public boolean canConnectFrom(BlockState state, Direction dir) {
+        return true;
+    }
+
+    @Override
+    public boolean isFunctionalNode() {
+        return true;
+    }
 
     public DiskWorkbenchBlock(Properties properties) {
         super(properties);

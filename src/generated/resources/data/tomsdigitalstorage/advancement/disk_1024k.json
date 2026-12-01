@@ -1,0 +1,33 @@
+{
+  "parent": "tomsdigitalstorage:disk_64k",
+  "criteria": {
+    "has_disk_1024k": {
+      "conditions": {
+        "items": [
+          {
+            "items": "tomsdigitalstorage:storage_disk_1024k"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    }
+  },
+  "display": {
+    "description": {
+      "translate": "advancement.tomsdigitalstorage.disk_1024k.desc"
+    },
+    "frame": "challenge",
+    "icon": {
+      "id": "tomsdigitalstorage:storage_disk_1024k"
+    },
+    "title": {
+      "translate": "advancement.tomsdigitalstorage.disk_1024k.title"
+    }
+  },
+  "requirements": [
+    [
+      "has_disk_1024k"
+    ]
+  ],
+  "sends_telemetry_event": true
+}

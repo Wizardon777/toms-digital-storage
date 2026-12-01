@@ -26,6 +26,29 @@ public class DiskWorkbenchBlockEntity extends BlockEntity implements MenuProvide
     private boolean voidOverflow = false;
     private final ItemStackHandler ghostFilters = new ItemStackHandler(18);
 
+    public boolean isOnline() {
+        return StorageNetworkHelper.isConnectedToNetwork(level, worldPosition);
+    }
+
+    private final net.minecraft.world.inventory.ContainerData data = new net.minecraft.world.inventory.ContainerData() {
+        @Override
+        public int get(int index) {
+            return index == 0 ? (isOnline() ? 1 : 0) : 0;
+        }
+
+        @Override
+        public void set(int index, int value) {}
+
+        @Override
+        public int getCount() {
+            return 1;
+        }
+    };
+
+    public net.minecraft.world.inventory.ContainerData getContainerData() {
+        return data;
+    }
+
     private final ItemStackHandler diskInventory = new ItemStackHandler(1) {
         @Override
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
@@ -103,18 +126,21 @@ public class DiskWorkbenchBlockEntity extends BlockEntity implements MenuProvide
     }
 
     public void toggleMode() {
+    	if (!isOnline()) return;
         if (diskInventory.getStackInSlot(0).isEmpty()) return;
         blacklist = !blacklist;
         saveFilterToDisk();
     }
 
     public void toggleVoidOverflow() {
+    	if (!isOnline()) return;
         if (diskInventory.getStackInSlot(0).isEmpty()) return;
         voidOverflow = !voidOverflow;
         saveFilterToDisk();
     }
 
     public void clearFilter() {
+    	if (!isOnline()) return;
         for (int i = 0; i < 18; i++) {
             ghostFilters.setStackInSlot(i, ItemStack.EMPTY);
         }
@@ -124,6 +150,7 @@ public class DiskWorkbenchBlockEntity extends BlockEntity implements MenuProvide
     }
 
     public void partitionFromDiskContents() {
+    	if (!isOnline()) return;
         ItemStack disk = diskInventory.getStackInSlot(0);
         if (disk.isEmpty() || !(level instanceof ServerLevel serverLevel)) return;
 
@@ -139,6 +166,7 @@ public class DiskWorkbenchBlockEntity extends BlockEntity implements MenuProvide
             }
         }
         blacklist = false;
+        if (!isOnline()) return;
         saveFilterToDisk();
     }
 

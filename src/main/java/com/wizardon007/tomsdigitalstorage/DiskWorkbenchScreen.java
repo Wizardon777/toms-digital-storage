@@ -14,6 +14,8 @@ public class DiskWorkbenchScreen extends AbstractContainerScreen<DiskWorkbenchMe
         Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "textures/gui/disk_workbench.png");
 
     private Button modeButton;
+    private Button voidButton;
+    private Button clearButton;
 
     public DiskWorkbenchScreen(DiskWorkbenchMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title, 176, 178);
@@ -27,17 +29,17 @@ public class DiskWorkbenchScreen extends AbstractContainerScreen<DiskWorkbenchMe
         int y = this.topPos;
 
         // Button 0: Whitelist / Blacklist (x: 36..87, width 51)
-        this.modeButton = this.addRenderableWidget(Button.builder(getModeLabel(), btn -> {
+        this.modeButton = this.addRenderableWidget(Button.builder(getModeLabel(), _ -> {
             this.minecraft.gameMode.handleInventoryButtonClick(this.menu.containerId, 0);
         }).bounds(x + 36, y + 20, 51, 18).build());
 
         // Button 3: Void / Void:ON (x: 90..131, width 41)
-        this.voidButton = this.addRenderableWidget(Button.builder(getVoidLabel(), btn -> {
+        this.voidButton = this.addRenderableWidget(Button.builder(getVoidLabel(), _ -> {
             this.minecraft.gameMode.handleInventoryButtonClick(this.menu.containerId, 3);
         }).bounds(x + 90, y + 20, 41, 18).build());
 
         // Button 2: Clear (x: 134..169, width 35)
-        this.addRenderableWidget(Button.builder(Component.literal("Clear"), btn -> {
+        this.clearButton = this.addRenderableWidget(Button.builder(Component.literal("Clear"), _ -> {
             this.minecraft.gameMode.handleInventoryButtonClick(this.menu.containerId, 2);
         }).bounds(x + 134, y + 20, 35, 18).build());
     }
@@ -57,10 +59,32 @@ public class DiskWorkbenchScreen extends AbstractContainerScreen<DiskWorkbenchMe
     @Override
     public void extractBackground(@NotNull GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         super.extractBackground(graphics, mouseX, mouseY, partialTick);
-        if (this.modeButton != null) this.modeButton.setMessage(getModeLabel());
-        if (this.voidButton != null) this.voidButton.setMessage(getVoidLabel());
+        boolean online = this.menu.isOnline();
+        if (this.modeButton != null) {
+            this.modeButton.setMessage(getModeLabel());
+            this.modeButton.active = online;
+        }
+        if (this.voidButton != null) {
+            this.voidButton.setMessage(getVoidLabel());
+            this.voidButton.active = online;
+        }
+        if (this.clearButton != null) {
+            this.clearButton.active = online;
+        }
         graphics.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, this.leftPos, this.topPos, 0, 0, this.imageWidth, this.imageHeight, 256, 256);
     }
-    
-    private Button voidButton;
+
+    @Override
+    protected void extractLabels(@NotNull GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+        super.extractLabels(graphics, mouseX, mouseY);
+        if (!this.menu.isOnline()) {
+            String status = "Offline";
+            int badgeW = this.font.width(status) + 8;
+            int bx = this.imageWidth - badgeW - 7;
+            int by = 5;
+            graphics.fill(bx - 1, by - 1, bx + badgeW + 1, by + 11, 0xFF2B0A0A);
+            graphics.fill(bx, by, bx + badgeW, by + 10, 0xFF551111);
+            graphics.text(this.font, Component.literal(status), bx + 4, by + 1, 0xFFFF5555, false);
+        }
+    }
 }
