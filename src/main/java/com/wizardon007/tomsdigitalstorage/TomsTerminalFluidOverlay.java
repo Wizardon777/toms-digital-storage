@@ -57,34 +57,34 @@ public class TomsTerminalFluidOverlay {
         return "";
     }
 
-    private static List<FluidNetworkSyncPayload.FluidEntryData> getFilteredFluids(AbstractStorageTerminalScreen<?> screen) {
-        String query = getSearchQuery(screen);
-        if (query.isEmpty()) {
-            return clientFluids;
+    private static List<FluidNetworkSyncPayload.FluidEntryData> getMergedAndFilteredFluids(AbstractStorageTerminalScreen<?> screen) {
+        List<FluidNetworkSyncPayload.FluidEntryData> combined = new ArrayList<>(clientFluids);
+        for (NetworkCraftingPayload.CraftablePatternData p : TomsTerminalCraftingOverlay.getPatterns()) {
+            if (!p.isFluidPattern()) continue;
+            int fid = BuiltInRegistries.FLUID.getId(p.fluidOutput().getFluid());
+            if (fid <= 0) continue;
+            boolean exists = false;
+            for (FluidNetworkSyncPayload.FluidEntryData e : combined) {
+                if (e.fluidId() == fid) { exists = true; break; }
+            }
+            if (!exists) combined.add(new FluidNetworkSyncPayload.FluidEntryData(fid, 0L));
         }
+        String query = getSearchQuery(screen);
+        if (query.isEmpty()) return combined;
         boolean modSearch = query.startsWith("@");
         String term = modSearch ? query.substring(1).trim() : query;
-        if (term.isEmpty()) {
-            return clientFluids;
-        }
-
+        if (term.isEmpty()) return combined;
         List<FluidNetworkSyncPayload.FluidEntryData> filtered = new ArrayList<>();
-        for (FluidNetworkSyncPayload.FluidEntryData entry : clientFluids) {
-            if (entry.amountMb() <= 0) continue;
+        for (FluidNetworkSyncPayload.FluidEntryData entry : combined) {
             Fluid fluid = BuiltInRegistries.FLUID.byId(entry.fluidId());
             if (fluid == Fluids.EMPTY) continue;
-
             Identifier key = BuiltInRegistries.FLUID.getKey(fluid);
             if (modSearch) {
-                if (key.getNamespace().toLowerCase(Locale.ROOT).contains(term)) {
-                    filtered.add(entry);
-                }
+                if (key.getNamespace().toLowerCase(Locale.ROOT).contains(term)) filtered.add(entry);
             } else {
                 String displayName = fluid.getFluidType().getDescription().getString().toLowerCase(Locale.ROOT);
                 String path = key.getPath().toLowerCase(Locale.ROOT);
-                if (displayName.contains(term) || path.contains(term)) {
-                    filtered.add(entry);
-                }
+                if (displayName.contains(term) || path.contains(term)) filtered.add(entry);
             }
         }
         return filtered;
@@ -178,7 +178,7 @@ public class TomsTerminalFluidOverlay {
         int startX = screen.slotStartX;
         int startY = screen.slotStartY;
 
-        List<FluidNetworkSyncPayload.FluidEntryData> visibleFluids = getFilteredFluids(screen);
+        List<FluidNetworkSyncPayload.FluidEntryData> visibleFluids = getMergedAndFilteredFluids(screen);
 
         if (visibleFluids.isEmpty()) {
             String emptyMsg = clientFluids.isEmpty() ? "No fluids stored on network" : "No matching fluids";
@@ -198,7 +198,8 @@ public class TomsTerminalFluidOverlay {
         for (int i = 0; i < Math.min(maxCells, visibleFluids.size()); i++) {
             FluidNetworkSyncPayload.FluidEntryData entry = visibleFluids.get(i);
             Fluid fluid = BuiltInRegistries.FLUID.byId(entry.fluidId());
-            if (fluid == Fluids.EMPTY || entry.amountMb() <= 0) continue;
+            NetworkCraftingPayload.CraftablePatternData craftPattern = TomsTerminalCraftingOverlay.findFluidPattern(fluid);
+            if (fluid == Fluids.EMPTY || (entry.amountMb() <= 0 && craftPattern == null)) continue;
 
             int col = i % cols;
             int row = i / cols;
@@ -216,95 +217,117 @@ public class TomsTerminalFluidOverlay {
                     : 0xFFFFFFFF);
             graphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, sx, sy, 16, 16, tint);
 
-            if (relMouseX >= sx && relMouseX < sx + 16 && relMouseY >= sy && relMouseY < sy + 16) {
+            if (craftPattern != null) {
+                graphics.pose().pushMatrix();
+                float pScale = 0.75f;
+                graphics.pose().scale(pScale, pScale);
+                graphics.text(Minecraft.getInstance().font, Component.literal("+").withStyle(ChatFormatting.WHITE, ChatFormatting.BOLD), (int) ((sx + 1) / pScale), (int) ((sy + 1) / pScale), 0xFFFFFFFF, true);
+                graphics.pose().popMatrix();
+            }
+            if (!TomsTerminalCraftingOverlay.isModalActive() && relMouseX >= sx && relMouseX < sx + 16 && relMouseY >= sy && relMouseY < sy + 16) {
                 graphics.fill(sx, sy, sx + 16, sy + 16, 0x80FFFFFF);
                 hoveredIdx = i;
             }
-
-            graphics.pose().pushMatrix();
-            float scale = 0.5f;
-            graphics.pose().scale(scale, scale);
-            String label = formatBuckets(entry.amountMb());
-            int tx = (int) ((sx + 16) / scale) - Minecraft.getInstance().font.width(label);
-            int ty = (int) ((sy + 12) / scale);
-            graphics.text(Minecraft.getInstance().font, Component.literal(label), tx, ty, 0xFFFFFFFF, true);
-            graphics.pose().popMatrix();
+            if (entry.amountMb() > 0) {
+                graphics.pose().pushMatrix();
+                float scale = 0.5f;
+                graphics.pose().scale(scale, scale);
+                String label = formatBuckets(entry.amountMb());
+                int tx = (int) ((sx + 16) / scale) - Minecraft.getInstance().font.width(label);
+                int ty = (int) ((sy + 12) / scale);
+                graphics.text(Minecraft.getInstance().font, Component.literal(label), tx, ty, 0xFFFFFFFF, true);
+                graphics.pose().popMatrix();
+            }
         }
 
-        if (hoveredIdx >= 0) {
+        if (hoveredIdx >= 0 && !TomsTerminalCraftingOverlay.isModalActive()) {
             FluidNetworkSyncPayload.FluidEntryData entry = visibleFluids.get(hoveredIdx);
             Fluid fluid = BuiltInRegistries.FLUID.byId(entry.fluidId());
+            NetworkCraftingPayload.CraftablePatternData craftPattern = TomsTerminalCraftingOverlay.findFluidPattern(fluid);
             String fmtMb = NumberFormat.getNumberInstance(Locale.US).format(entry.amountMb());
-            graphics.setComponentTooltipForNextFrame(
-                Minecraft.getInstance().font,
-                List.of(
-                    fluid.getFluidType().getDescription(),
-                    Component.literal("Stored: " + fmtMb + " mB (" + formatBuckets(entry.amountMb()) + ")").withStyle(ChatFormatting.AQUA),
-                    Component.literal("Click with Bucket to fill/drain").withStyle(ChatFormatting.GRAY),
-                    Component.literal("Right-click empty hand to pull & fill Bucket").withStyle(ChatFormatting.DARK_AQUA)
-                    ),
-                    event.getMouseX(),
-                    event.getMouseY()
-                    );
-                    }
-                    }
-                    @SubscribeEvent
-                    public static void onScreenRenderPost(ScreenEvent.Render.Post event) {
-                    if (!(event.getScreen() instanceof AbstractStorageTerminalScreen<?> screen)) return;
-                    GuiGraphicsExtractor graphics = event.getGuiGraphics();
-                    TabRect tab = getTabBounds(screen);
-                    boolean hovered = tab.contains(event.getMouseX(), event.getMouseY());
-                    graphics.nextStratum();
-                    graphics.fill(tab.x(), tab.y(), tab.x() + tab.w(), tab.y() + tab.h(), 0xFF000000);
-                    graphics.fill(tab.x() + 1, tab.y() + 1, tab.x() + tab.w() - 1, tab.y() + tab.h() - 1, hovered ? 0xFF7E98C2 : 0xFF6B6B6B);
-                    graphics.fill(tab.x() + 1, tab.y() + 1, tab.x() + tab.w() - 2, tab.y() + 2, hovered ? 0xFFB8D0F8 : 0xFFA8A8A8);
-                    Component label = Component.literal(fluidMode ? "Items" : "Fluids");
-                    int textX = tab.x() + (tab.w() - Minecraft.getInstance().font.width(label)) / 2;
-                    int textY = tab.y() + (tab.h() - 8) / 2;
-                    graphics.text(Minecraft.getInstance().font, label, textX, textY, 0xFFFFFFFF, true);
-                    }
-                    @SubscribeEvent
-                    public static void onMouseClick(ScreenEvent.MouseButtonPressed.Pre event) {
-                    if (!(event.getScreen() instanceof AbstractStorageTerminalScreen<?> screen)) return;
-                    if (getTabBounds(screen).contains(event.getMouseX(), event.getMouseY())) {
-                    fluidMode = !fluidMode;
-                    if (fluidMode) {
-                    hideItemSlots(screen.getMenu());
-                    FluidNetworkSyncPayload.requestSync();
-                    } else {
-                    restoreItemSlots(screen.getMenu());
-                    }
-                    event.setCanceled(true);
-                    return;
-                    }
-                    if (!fluidMode) return;
-                    if (event.getButton() == 1 && Minecraft.getInstance().hasShiftDown()) {
-                    var hoveredSlot = screen.getSlotUnderMouse();
-                    if (hoveredSlot != null && hoveredSlot.hasItem()) {
-                    ItemStack stack = hoveredSlot.getItem();
-                    if (stack.is(net.minecraft.world.item.Items.MILK_BUCKET)
+            List<Component> tip = new ArrayList<>();
+            tip.add(fluid.getFluidType().getDescription());
+            tip.add(Component.literal("Stored: " + fmtMb + " mB (" + formatBuckets(entry.amountMb()) + ")").withStyle(ChatFormatting.AQUA));
+            if (craftPattern != null) {
+                tip.add(Component.literal("+ Craftable via Network Processor").withStyle(ChatFormatting.AQUA));
+                tip.add(Component.literal(entry.amountMb() == 0 ? "Click to request craft" : "Middle-Click (or Alt+Click) to request craft").withStyle(ChatFormatting.DARK_AQUA));
+            }
+            tip.add(Component.literal("Click with Bucket to fill/drain").withStyle(ChatFormatting.GRAY));
+            tip.add(Component.literal("Right-click empty hand to pull & fill Bucket").withStyle(ChatFormatting.DARK_AQUA));
+            graphics.setComponentTooltipForNextFrame(Minecraft.getInstance().font, tip, event.getMouseX(), event.getMouseY());
+        }
+    }
+
+    @SubscribeEvent
+    public static void onScreenRenderPost(ScreenEvent.Render.Post event) {
+        if (!(event.getScreen() instanceof AbstractStorageTerminalScreen<?> screen)) return;
+        GuiGraphicsExtractor graphics = event.getGuiGraphics();
+        TabRect tab = getTabBounds(screen);
+        boolean hovered = tab.contains(event.getMouseX(), event.getMouseY());
+        graphics.nextStratum();
+        graphics.fill(tab.x(), tab.y(), tab.x() + tab.w(), tab.y() + tab.h(), 0xFF000000);
+        graphics.fill(tab.x() + 1, tab.y() + 1, tab.x() + tab.w() - 1, tab.y() + tab.h() - 1, hovered ? 0xFF7E98C2 : 0xFF6B6B6B);
+        graphics.fill(tab.x() + 1, tab.y() + 1, tab.x() + tab.w() - 2, tab.y() + 2, hovered ? 0xFFB8D0F8 : 0xFFA8A8A8);
+        Component label = Component.literal(fluidMode ? "Items" : "Fluids");
+        int textX = tab.x() + (tab.w() - Minecraft.getInstance().font.width(label)) / 2;
+        int textY = tab.y() + (tab.h() - 8) / 2;
+        graphics.text(Minecraft.getInstance().font, label, textX, textY, 0xFFFFFFFF, true);
+    }
+
+    @SubscribeEvent
+    public static void onMouseClick(ScreenEvent.MouseButtonPressed.Pre event) {
+        if (!(event.getScreen() instanceof AbstractStorageTerminalScreen<?> screen)) return;
+        if (getTabBounds(screen).contains(event.getMouseX(), event.getMouseY())) {
+            fluidMode = !fluidMode;
+            if (fluidMode) {
+                hideItemSlots(screen.getMenu());
+                FluidNetworkSyncPayload.requestSync();
+            } else {
+                restoreItemSlots(screen.getMenu());
+            }
+            event.setCanceled(true);
+            return;
+        }
+        if (!fluidMode) return;
+        if (event.getButton() == 1 && Minecraft.getInstance().hasShiftDown()) {
+            var hoveredSlot = screen.getSlotUnderMouse();
+            if (hoveredSlot != null && hoveredSlot.hasItem()) {
+                ItemStack stack = hoveredSlot.getItem();
+                if (stack.is(net.minecraft.world.item.Items.MILK_BUCKET)
                     || (stack.getItem() instanceof net.minecraft.world.item.BucketItem b
-                    && b.content != Fluids.EMPTY)) {
+                        && b.content != Fluids.EMPTY)) {
                     FluidNetworkSyncPayload.drainInventorySlot(hoveredSlot.index);
                     event.setCanceled(true);
                     return;
-                    }
-                    }
-                    }
-                    int cols = 9;
-                    int rows = Math.max(1, screen.textureSlotCount);
-                    int startX = screen.getGuiLeft() + screen.slotStartX;
-                    int startY = screen.getGuiTop() + screen.slotStartY;
-                    int relX = (int) event.getMouseX() - startX;
-                    int relY = (int) event.getMouseY() - startY;
-                    if (relX >= 0 && relX < cols * 18 && relY >= 0 && relY < rows * 18) {
-                    List<FluidNetworkSyncPayload.FluidEntryData> visibleFluids = getFilteredFluids(screen);
-                    int idx = (relY / 18) * cols + (relX / 18);
-                    int targetFluidId = (idx >= 0 && idx < visibleFluids.size()) ? visibleFluids.get(idx).fluidId() : 0;
-                    FluidNetworkSyncPayload.clickFluid(targetFluidId, event.getButton());
+                }
+            }
+        }
+        int cols = 9;
+        int rows = Math.max(1, screen.textureSlotCount);
+        int startX = screen.getGuiLeft() + screen.slotStartX;
+        int startY = screen.getGuiTop() + screen.slotStartY;
+        int relX = (int) event.getMouseX() - startX;
+        int relY = (int) event.getMouseY() - startY;
+        if (relX >= 0 && relX < cols * 18 && relY >= 0 && relY < rows * 18) {
+            if (TomsTerminalCraftingOverlay.isModalActive()) return;
+            List<FluidNetworkSyncPayload.FluidEntryData> visibleFluids = getMergedAndFilteredFluids(screen);
+            int idx = (relY / 18) * cols + (relX / 18);
+            if (idx >= 0 && idx < visibleFluids.size()) {
+                FluidNetworkSyncPayload.FluidEntryData entry = visibleFluids.get(idx);
+                Fluid f = BuiltInRegistries.FLUID.byId(entry.fluidId());
+                NetworkCraftingPayload.CraftablePatternData craftPattern = TomsTerminalCraftingOverlay.findFluidPattern(f);
+                boolean triggerCraft = craftPattern != null && ((entry.amountMb() == 0 && event.getButton() == 0) || event.getButton() == 2 || (event.getButton() == 0 && Minecraft.getInstance().hasAltDown()));
+                if (triggerCraft) {
+                    TomsTerminalCraftingOverlay.openExternalCraftModal(craftPattern);
                     event.setCanceled(true);
-                    }
-                    }
+                    return;
+                }
+            }
+            int targetFluidId = (idx >= 0 && idx < visibleFluids.size()) ? visibleFluids.get(idx).fluidId() : 0;
+            FluidNetworkSyncPayload.clickFluid(targetFluidId, event.getButton());
+            event.setCanceled(true);
+        }
+    }
                     private static String formatBuckets(long mb) {
                     if (mb >= 1_000_000L) return String.format(Locale.US, "%.1fKB", mb / 1_000_000.0);
                     if (mb >= 1_000L) return (mb / 1_000L) + "B";

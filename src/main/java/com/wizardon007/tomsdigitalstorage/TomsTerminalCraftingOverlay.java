@@ -9,6 +9,11 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.world.level.material.Fluid;
+import net.minecraft.world.level.material.Fluids;
+import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -36,6 +41,16 @@ public class TomsTerminalCraftingOverlay {
     private static int ingredientScrollOffset = 0;
     private static boolean draggingScrollbar = false;
 
+    public static List<NetworkCraftingPayload.CraftablePatternData> getPatterns() { return patterns; }
+    public static NetworkCraftingPayload.CraftablePatternData findFluidPattern(Fluid fluid) {
+        if (fluid == null || fluid == Fluids.EMPTY) return null;
+        for (NetworkCraftingPayload.CraftablePatternData p : patterns) {
+            if (p.isFluidPattern() && p.fluidOutput().getFluid() == fluid) return p;
+        }
+        return null;
+    }
+    public static boolean isModalActive() { return activeModalPattern != null || monitorModalOpen; }
+    public static void openExternalCraftModal(NetworkCraftingPayload.CraftablePatternData pattern) { openCraftModal(pattern); }
     public static void updateNetworkData(
         List<NetworkCraftingPayload.CraftablePatternData> list,
         List<NetworkCraftingPayload.ActiveJobData> jobs
@@ -182,7 +197,7 @@ private static void openCraftModal(NetworkCraftingPayload.CraftablePatternData p
 ingredientScrollOffset = 0;
 draggingScrollbar = false;
 activeModalPattern = pattern;
-setCraftAmount(Math.max(1, pattern.output().getCount()));
+setCraftAmount(pattern.isFluidPattern() ? 1 : Math.max(1, pattern.output().getCount()));
 }
 
 private static void closeCraftModal() {
@@ -313,15 +328,24 @@ private static void renderMonitorModal(GuiGraphicsExtractor graphics, net.minecr
             }
 
             int curX = listX + 4;
-            String countPrefix = job.totalItems() + "x ";
+            boolean isFluidJob = job.output().isEmpty() && !job.fluidOutput().isEmpty();
+            String countPrefix = isFluidJob ? (job.totalItems() + "mB ") : (job.totalItems() + "x ");
             graphics.text(font, Component.literal(countPrefix), curX, rowY + 3, 0xFFFFFFFF, true);
             curX += font.width(countPrefix);
 
-            graphics.pose().pushMatrix();
-            float iconScale = 0.75f;
-            graphics.pose().scale(iconScale, iconScale);
-            graphics.item(job.output(), (int) (curX / iconScale), (int) ((rowY + 1) / iconScale));
-            graphics.pose().popMatrix();
+            if (isFluidJob) {
+                Fluid f = job.fluidOutput().getFluid();
+                var fluidModel = Minecraft.getInstance().getModelManager().getFluidStateModelSet().get(f.defaultFluidState());
+                TextureAtlasSprite sprite = fluidModel.stillMaterial().sprite();
+                int tint = f.isSame(Fluids.WATER) ? 0xFF3F76E4 : (fluidModel.tintSource() != null ? (0xFF000000 | fluidModel.tintSource().color(f.defaultFluidState().createLegacyBlock())) : 0xFFFFFFFF);
+                graphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, curX, rowY + 1, 12, 12, tint);
+            } else {
+                graphics.pose().pushMatrix();
+                float iconScale = 0.75f;
+                graphics.pose().scale(iconScale, iconScale);
+                graphics.item(job.output(), (int) (curX / iconScale), (int) ((rowY + 1) / iconScale));
+                graphics.pose().popMatrix();
+            }
             curX += 14;
 
             Rect cancelRect = new Rect(listX + listW - 16, rowY + 1, 13, 13);
@@ -334,7 +358,8 @@ private static void renderMonitorModal(GuiGraphicsExtractor graphics, net.minecr
 
             int availNameW = statusX - curX - 3;
             if (availNameW > 4) {
-                String nameStr = font.plainSubstrByWidth(job.output().getHoverName().getString(), availNameW);
+                String rawName = isFluidJob ? job.fluidOutput().getHoverName().getString() : job.output().getHoverName().getString();
+                String nameStr = font.plainSubstrByWidth(rawName, availNameW);
                 graphics.text(font, Component.literal(nameStr), curX, rowY + 3, 0xFFE8E8E8, true);
             }
         }
@@ -384,27 +409,34 @@ graphics.fill(m.x() + m.w() - 2, m.y() + 2, m.x() + m.w() - 1, m.y() + m.h() - 1
 graphics.text(font, Component.literal("Network Craft Request"),
 m.x() + 7, m.y() + 6, 0xFF404040, false);
 
-// Recessed vanilla item slot around output icon
+// Recessed vanilla slot around output icon (item or fluid)
 int slotX = m.x() + 7;
 int slotY = m.y() + 19;
 drawSunkenBox(graphics, slotX, slotY, 18, 18);
+boolean isFluid = activeModalPattern.isFluidPattern();
 ItemStack out = activeModalPattern.output();
-graphics.item(out, slotX + 1, slotY + 1);
-
-graphics.text(font, out.getHoverName(), m.x() + 29, m.y() + 20, 0xFF404040, false);
-int yield = Math.max(1, out.getCount());
-int batches = (int) Math.ceil((double) craftAmount / yield);
-graphics.text(font, Component.literal("Yield: " + yield + "/batch (" + batches + " batch" + (batches == 1 ? "" : "es") + ")"),
-m.x() + 29, m.y() + 30, 0xFF555555, false);
+FluidStack fOut = activeModalPattern.fluidOutput();
+int yield = isFluid ? Math.max(1, fOut.getAmount()) : Math.max(1, out.getCount());
+int batches = isFluid ? Math.max(1, craftAmount) : (int) Math.ceil((double) craftAmount / yield);
+if (isFluid) {
+    Fluid f = fOut.getFluid();
+    var fluidModel = Minecraft.getInstance().getModelManager().getFluidStateModelSet().get(f.defaultFluidState());
+    TextureAtlasSprite sprite = fluidModel.stillMaterial().sprite();
+    int tint = f.isSame(Fluids.WATER) ? 0xFF3F76E4 : (fluidModel.tintSource() != null ? (0xFF000000 | fluidModel.tintSource().color(f.defaultFluidState().createLegacyBlock())) : 0xFFFFFFFF);
+    graphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, slotX + 1, slotY + 1, 16, 16, tint);
+    graphics.text(font, fOut.getHoverName(), m.x() + 29, m.y() + 20, 0xFF404040, false);
+    graphics.text(font, Component.literal("Batches (" + yield + " mB/batch = " + (batches * yield) + " mB)"), m.x() + 29, m.y() + 30, 0xFF555555, false);
+} else {
+    graphics.item(out, slotX + 1, slotY + 1);
+    graphics.text(font, out.getHoverName(), m.x() + 29, m.y() + 20, 0xFF404040, false);
+    graphics.text(font, Component.literal("Yield: " + yield + "/batch (" + batches + " batch" + (batches == 1 ? "" : "es") + ")"), m.x() + 29, m.y() + 30, 0xFF555555, false);
+}
 
 // Editable recessed amount input box
 int amtY = m.y() + 43;
 int boxX = m.x() + 55;
 int boxW = m.w() - 110;
 drawSunkenBox(graphics, boxX, amtY, boxW, 15);
-// Subtle highlight border indicating active text input
-graphics.fill(boxX + 1, amtY + 1, boxX + boxW - 1, amtY + 2, 0xFF6088B0);
-graphics.fill(boxX + 1, amtY + 13, boxX + boxW - 1, amtY + 14, 0xFF6088B0);
 
 boolean blink = (System.currentTimeMillis() / 500L) % 2L == 0L;
 String displayAmt = amountInputText + (blink ? "_" : "");
@@ -420,8 +452,8 @@ CraftingPlanHelper.CraftPlan plan = computeModalPlan(screen.getMenu(), activeMod
 boolean canCraft = plan.canCraft();
 int btnY = m.y() + 63;
 drawButton(graphics, font, new Rect(m.x() + 7, btnY, 34, 16), "-64", mx, my, 0xFF9E9E9E, true);
-drawButton(graphics, font, new Rect(m.x() + 45, btnY, 74, 16), "Start Craft", mx, my, canCraft ? 0xFF8EA88E : 0xFF707070, canCraft);
-drawButton(graphics, font, new Rect(m.x() + 123, btnY, 44, 16), "Cancel", mx, my, 0xFFA88E8E, true);
+drawButton(graphics, font, new Rect(m.x() + 45, btnY, 74, 16), "Start Craft", mx, my, canCraft ? 0xFF9E9E9E : 0xFF707070, canCraft);
+drawButton(graphics, font, new Rect(m.x() + 123, btnY, 44, 16), "Cancel", mx, my, 0xFF9E9E9E, true);
 drawButton(graphics, font, new Rect(m.x() + 171, btnY, 34, 16), "+64", mx, my, 0xFF9E9E9E, true);
 
 // Scrollable breakdown showing Sub-Crafts (if any) + Raw Items Needed
@@ -550,7 +582,8 @@ graphics.text(font, Component.literal(label), tx, ty, labelColor, true);
 }
 private static void updateScrollFromMouseY(Rect m, double my) {
 if (activeModalPattern == null) return;
-int totalRows = buildDisplayRows(computeModalPlan(Minecraft.getInstance().player != null && Minecraft.getInstance().player.containerMenu instanceof StorageTerminalMenu termMenu ? termMenu : null, activeModalPattern, (int) Math.ceil((double) craftAmount / Math.max(1, activeModalPattern.output().getCount())))).size();
+int batchesCalc = activeModalPattern.isFluidPattern() ? Math.max(1, craftAmount) : (int) Math.ceil((double) craftAmount / Math.max(1, activeModalPattern.output().getCount()));
+int totalRows = buildDisplayRows(computeModalPlan(Minecraft.getInstance().player != null && Minecraft.getInstance().player.containerMenu instanceof StorageTerminalMenu termMenu ? termMenu : null, activeModalPattern, batchesCalc)).size();
 int visibleRows = 6;
 int maxScroll = Math.max(0, totalRows - visibleRows);
 if (maxScroll <= 0) {
@@ -588,7 +621,12 @@ if (idx >= activeJobs.size()) break;
 int rowY = listY + 3 + row * rowH;
 Rect cancelRect = new Rect(listX + listW - 16, rowY + 1, 13, 13);
 if (cancelRect.contains(mx, my)) {
-NetworkCraftingPayload.requestCancelJob(activeJobs.get(idx).output());
+                    NetworkCraftingPayload.ActiveJobData targetJob = activeJobs.get(idx);
+                    if (targetJob.output().isEmpty() && !targetJob.fluidOutput().isEmpty()) {
+                        NetworkCraftingPayload.requestCancelFluidJob(targetJob.fluidOutput());
+                    } else {
+                        NetworkCraftingPayload.requestCancelJob(targetJob.output());
+                    }
 event.setCanceled(true);
 return;
 }
@@ -629,10 +667,12 @@ setCraftAmount(craftAmount - 64);
 } else if (new Rect(m.x() + 171, btnY, 34, 16).contains(mx, my)) {
 setCraftAmount(craftAmount + 64);
 } else if (new Rect(m.x() + 45, btnY, 74, 16).contains(mx, my)) {
-int yield = Math.max(1, activeModalPattern.output().getCount());
-int batches = (int) Math.ceil((double) craftAmount / yield);
+boolean isFl = activeModalPattern.isFluidPattern();
+int yield = isFl ? Math.max(1, activeModalPattern.fluidOutput().getAmount()) : Math.max(1, activeModalPattern.output().getCount());
+int batches = isFl ? Math.max(1, craftAmount) : (int) Math.ceil((double) craftAmount / yield);
 if (hasAllRequiredItems(screen.getMenu(), activeModalPattern, batches)) {
-NetworkCraftingPayload.requestCraft(activeModalPattern.output(), craftAmount);
+if (isFl) { NetworkCraftingPayload.requestFluidCraft(activeModalPattern.fluidOutput(), batches); }
+else { NetworkCraftingPayload.requestCraft(activeModalPattern.output(), craftAmount); }
 closeCraftModal();
 }
 } else if (new Rect(m.x() + m.w() - 16, m.y() + 94, 10, 80).contains(mx, my)) {
@@ -724,10 +764,12 @@ event.setCanceled(true);
 return;
 }
 if (key == 257 || key == 335) { // GLFW_KEY_ENTER / GLFW_KEY_KP_ENTER
-int yield = Math.max(1, activeModalPattern.output().getCount());
-int batches = (int) Math.ceil((double) craftAmount / yield);
+boolean isFl = activeModalPattern.isFluidPattern();
+int yield = isFl ? Math.max(1, activeModalPattern.fluidOutput().getAmount()) : Math.max(1, activeModalPattern.output().getCount());
+int batches = isFl ? Math.max(1, craftAmount) : (int) Math.ceil((double) craftAmount / yield);
 if (hasAllRequiredItems(screen.getMenu(), activeModalPattern, batches)) {
-NetworkCraftingPayload.requestCraft(activeModalPattern.output(), craftAmount);
+if (isFl) { NetworkCraftingPayload.requestFluidCraft(activeModalPattern.fluidOutput(), batches); }
+else { NetworkCraftingPayload.requestCraft(activeModalPattern.output(), craftAmount); }
 closeCraftModal();
 }
 event.setCanceled(true);
@@ -749,7 +791,8 @@ return;
 }
 if (activeModalPattern == null) return;
 if (!(event.getScreen() instanceof AbstractStorageTerminalScreen<?>)) return;
-int totalRows = buildDisplayRows(computeModalPlan(Minecraft.getInstance().player != null && Minecraft.getInstance().player.containerMenu instanceof StorageTerminalMenu termMenu ? termMenu : null, activeModalPattern, (int) Math.ceil((double) craftAmount / Math.max(1, activeModalPattern.output().getCount())))).size();
+int batchesCalc = activeModalPattern.isFluidPattern() ? Math.max(1, craftAmount) : (int) Math.ceil((double) craftAmount / Math.max(1, activeModalPattern.output().getCount()));
+int totalRows = buildDisplayRows(computeModalPlan(Minecraft.getInstance().player != null && Minecraft.getInstance().player.containerMenu instanceof StorageTerminalMenu termMenu ? termMenu : null, activeModalPattern, batchesCalc)).size();
 int maxScroll = Math.max(0, totalRows - 6);
 if (event.getScrollDeltaY() < 0) {
 ingredientScrollOffset = Math.min(maxScroll, ingredientScrollOffset + 1);

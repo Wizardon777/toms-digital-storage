@@ -14,6 +14,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import org.jetbrains.annotations.NotNull;
 
@@ -23,6 +24,7 @@ import java.util.List;
 public record NetworkCraftingPayload(
     int action,
     ItemStack targetOutput,
+    FluidStack targetFluid,
     int requestedAmount,
     List<CraftablePatternData> patterns,
     List<ActiveJobData> activeJobs
@@ -34,9 +36,10 @@ public record NetworkCraftingPayload(
     public static final int ACTION_CANCEL_JOB = 3;
     public static final int ACTION_CANCEL_ALL = 4;
 
-    public record ActiveJobData(ItemStack output, int totalItems, int batchesRemaining, int statusCode) {
+    public record ActiveJobData(ItemStack output, FluidStack fluidOutput, int totalItems, int batchesRemaining, int statusCode) {
         public static final StreamCodec<RegistryFriendlyByteBuf, ActiveJobData> STREAM_CODEC = StreamCodec.composite(
             ItemStack.OPTIONAL_STREAM_CODEC, ActiveJobData::output,
+            FluidStack.OPTIONAL_STREAM_CODEC, ActiveJobData::fluidOutput,
             ByteBufCodecs.VAR_INT, ActiveJobData::totalItems,
             ByteBufCodecs.VAR_INT, ActiveJobData::batchesRemaining,
             ByteBufCodecs.VAR_INT, ActiveJobData::statusCode,
@@ -44,13 +47,25 @@ public record NetworkCraftingPayload(
         );
     }
 
-    public record CraftablePatternData(ItemStack output, List<ItemStack> inputs, boolean processing) {
+    public record CraftablePatternData(
+        ItemStack output,
+        List<ItemStack> inputs,
+        FluidStack fluidOutput,
+        List<FluidStack> fluidInputs,
+        boolean processing
+    ) {
         public static final StreamCodec<RegistryFriendlyByteBuf, CraftablePatternData> STREAM_CODEC = StreamCodec.composite(
             ItemStack.OPTIONAL_STREAM_CODEC, CraftablePatternData::output,
             ItemStack.OPTIONAL_STREAM_CODEC.apply(ByteBufCodecs.list()), CraftablePatternData::inputs,
+            FluidStack.OPTIONAL_STREAM_CODEC, CraftablePatternData::fluidOutput,
+            FluidStack.OPTIONAL_STREAM_CODEC.apply(ByteBufCodecs.list()), CraftablePatternData::fluidInputs,
             ByteBufCodecs.BOOL, CraftablePatternData::processing,
             CraftablePatternData::new
         );
+
+        public boolean isFluidPattern() {
+            return output.isEmpty() && !fluidOutput.isEmpty();
+        }
     }
 
     public static final Type<NetworkCraftingPayload> TYPE =
@@ -59,6 +74,7 @@ public record NetworkCraftingPayload(
     public static final StreamCodec<RegistryFriendlyByteBuf, NetworkCraftingPayload> STREAM_CODEC = StreamCodec.composite(
         ByteBufCodecs.VAR_INT, NetworkCraftingPayload::action,
         ItemStack.OPTIONAL_STREAM_CODEC, NetworkCraftingPayload::targetOutput,
+        FluidStack.OPTIONAL_STREAM_CODEC, NetworkCraftingPayload::targetFluid,
         ByteBufCodecs.VAR_INT, NetworkCraftingPayload::requestedAmount,
         CraftablePatternData.STREAM_CODEC.apply(ByteBufCodecs.list(256)), NetworkCraftingPayload::patterns,
         ActiveJobData.STREAM_CODEC.apply(ByteBufCodecs.list(256)), NetworkCraftingPayload::activeJobs,
@@ -66,21 +82,30 @@ public record NetworkCraftingPayload(
     );
 
     public static void requestSync() {
-        ClientPacketDistributor.sendToServer(new NetworkCraftingPayload(ACTION_REQUEST_SYNC, ItemStack.EMPTY, 0, List.of(), List.of()));
+        ClientPacketDistributor.sendToServer(new NetworkCraftingPayload(ACTION_REQUEST_SYNC, ItemStack.EMPTY, FluidStack.EMPTY, 0, List.of(), List.of()));
     }
 
     public static void requestCraft(ItemStack output, int amount) {
         if (output.isEmpty() || amount <= 0) return;
-        ClientPacketDistributor.sendToServer(new NetworkCraftingPayload(ACTION_START_CRAFT, output.copyWithCount(1), amount, List.of(), List.of()));
+        ClientPacketDistributor.sendToServer(new NetworkCraftingPayload(ACTION_START_CRAFT, output.copyWithCount(1), FluidStack.EMPTY, amount, List.of(), List.of()));
+    }
+
+    public static void requestFluidCraft(FluidStack fluidOutput, int batches) {
+        if (fluidOutput.isEmpty() || batches <= 0) return;
+        ClientPacketDistributor.sendToServer(new NetworkCraftingPayload(ACTION_START_CRAFT, ItemStack.EMPTY, fluidOutput.copyWithAmount(1), batches, List.of(), List.of()));
     }
 
     public static void requestCancelJob(ItemStack output) {
         if (output.isEmpty()) return;
-        ClientPacketDistributor.sendToServer(new NetworkCraftingPayload(ACTION_CANCEL_JOB, output.copyWithCount(1), 0, List.of(), List.of()));
+        ClientPacketDistributor.sendToServer(new NetworkCraftingPayload(ACTION_CANCEL_JOB, output.copyWithCount(1), FluidStack.EMPTY, 0, List.of(), List.of()));
     }
 
+    public static void requestCancelFluidJob(FluidStack fluidOutput) {
+        if (fluidOutput.isEmpty()) return;
+        ClientPacketDistributor.sendToServer(new NetworkCraftingPayload(ACTION_CANCEL_JOB, ItemStack.EMPTY, fluidOutput.copyWithAmount(1), 0, List.of(), List.of()));
+    }
     public static void requestCancelAll() {
-        ClientPacketDistributor.sendToServer(new NetworkCraftingPayload(ACTION_CANCEL_ALL, ItemStack.EMPTY, 0, List.of(), List.of()));
+        ClientPacketDistributor.sendToServer(new NetworkCraftingPayload(ACTION_CANCEL_ALL, ItemStack.EMPTY, FluidStack.EMPTY, 0, List.of(), List.of()));
     }
 
     @Override
@@ -99,11 +124,15 @@ public record NetworkCraftingPayload(
 
             List<ProcessorBlockEntity> processors = getConnectedProcessors(serverLevel, terminalPos);
 
-            if (payload.action == ACTION_START_CRAFT && !payload.targetOutput.isEmpty() && payload.requestedAmount > 0) {
-                dispatchCraftJob(serverLevel, player, processors, payload.targetOutput, payload.requestedAmount);
-            } else if (payload.action == ACTION_CANCEL_JOB && !payload.targetOutput.isEmpty()) {
+            if (payload.action == ACTION_START_CRAFT && payload.requestedAmount > 0
+                && (!payload.targetOutput.isEmpty() || !payload.targetFluid.isEmpty())) {
+                dispatchCraftJob(serverLevel, player, processors, payload.targetOutput, payload.targetFluid, payload.requestedAmount);
+            } else if (payload.action == ACTION_CANCEL_JOB && (!payload.targetOutput.isEmpty() || !payload.targetFluid.isEmpty())) {
                 for (ProcessorBlockEntity proc : processors) {
-                    if (proc.cancelMatchingJob(payload.targetOutput)) {
+                    boolean cancelled = !payload.targetOutput.isEmpty()
+                        ? proc.cancelMatchingJob(payload.targetOutput)
+                        : proc.cancelMatchingFluidJob(payload.targetFluid);
+                    if (cancelled) {
                         break;
                     }
                 }
@@ -115,7 +144,7 @@ public record NetworkCraftingPayload(
 
             List<CraftablePatternData> snapshot = collectPatterns(processors);
             List<ActiveJobData> jobSnapshot = collectActiveJobs(processors);
-            player.connection.send(new NetworkCraftingPayload(ACTION_SYNC_RESPONSE, ItemStack.EMPTY, 0, snapshot, jobSnapshot));
+            player.connection.send(new NetworkCraftingPayload(ACTION_SYNC_RESPONSE, ItemStack.EMPTY, FluidStack.EMPTY, 0, snapshot, jobSnapshot));
         });
     }
 
@@ -152,17 +181,25 @@ public record NetworkCraftingPayload(
         List<ActiveJobData> merged = new ArrayList<>();
         for (ProcessorBlockEntity proc : processors) {
             for (ProcessorBlockEntity.ActiveJobSnapshot snap : proc.getActiveJobSnapshots()) {
-                int items = Math.max(1, snap.output().getCount()) * snap.batchesRemaining();
+                boolean isFluid = snap.output().isEmpty() && !snap.fluidOutput().isEmpty();
+                int units = isFluid
+                    ? Math.max(1, snap.fluidOutput().getAmount()) * snap.batchesRemaining()
+                    : Math.max(1, snap.output().getCount()) * snap.batchesRemaining();
                 boolean found = false;
                 for (int i = 0; i < merged.size(); i++) {
                     ActiveJobData existing = merged.get(i);
-                    if (ItemStack.isSameItemSameComponents(existing.output(), snap.output())) {
+                    boolean sameItem = !isFluid && !existing.output().isEmpty()
+                        && ItemStack.isSameItemSameComponents(existing.output(), snap.output());
+                    boolean sameFluid = isFluid && existing.output().isEmpty() && !existing.fluidOutput().isEmpty()
+                        && FluidStack.isSameFluidSameComponents(existing.fluidOutput(), snap.fluidOutput());
+                    if (sameItem || sameFluid) {
                         int combinedStatus = (existing.statusCode() == ProcessorBlockEntity.STATUS_CRAFTING || snap.statusCode() == ProcessorBlockEntity.STATUS_CRAFTING)
                             ? ProcessorBlockEntity.STATUS_CRAFTING
                             : Math.max(existing.statusCode(), snap.statusCode());
                         merged.set(i, new ActiveJobData(
                             existing.output(),
-                            existing.totalItems() + items,
+                            existing.fluidOutput(),
+                            existing.totalItems() + units,
                             existing.batchesRemaining() + snap.batchesRemaining(),
                             combinedStatus
                         ));
@@ -171,135 +208,202 @@ public record NetworkCraftingPayload(
                     }
                 }
                 if (!found) {
-                    merged.add(new ActiveJobData(snap.output().copyWithCount(1), items, snap.batchesRemaining(), snap.statusCode()));
+                    ItemStack display = snap.output().isEmpty() ? ItemStack.EMPTY : snap.output().copyWithCount(1);
+                    FluidStack fDisplay = snap.fluidOutput().isEmpty() ? FluidStack.EMPTY : snap.fluidOutput().copyWithAmount(1);
+                    merged.add(new ActiveJobData(display, fDisplay, units, snap.batchesRemaining(), snap.statusCode()));
                 }
             }
         }
         return merged;
     }
-
-    private static List<CraftablePatternData> collectPatterns(List<ProcessorBlockEntity> processors) {
-        List<CraftablePatternData> result = new ArrayList<>();
-        for (ProcessorBlockEntity proc : processors) {
-            if (!proc.isEnabled()) continue;
-            for (PunchCardData card : proc.getEncodedCards()) {
-                if (!card.isEncoded() || card.output().isEmpty()) continue;
-                boolean exists = false;
-                for (CraftablePatternData existing : result) {
-                    if (ItemStack.isSameItemSameComponents(existing.output(), card.output())) {
-                        exists = true;
-                        break;
-                    }
-                }
-                if (!exists) {
-                    List<ItemStack> nonEmptyInputs = new ArrayList<>();
-                    for (ItemStack in : card.inputs()) {
-                        if (!in.isEmpty()) nonEmptyInputs.add(in.copy());
-                    }
-                    result.add(new CraftablePatternData(card.output().copy(), nonEmptyInputs, card.processing()));
-                }
-            }
-        }
-        return result;
-    }
-
-    private static ProcessorBlockEntity findBestProcessorFor(List<ProcessorBlockEntity> processors, ItemStack output) {
-        ProcessorBlockEntity bestProc = null;
-        int lowestQueue = Integer.MAX_VALUE;
-        for (ProcessorBlockEntity proc : processors) {
-            if (!proc.isEnabled()) continue;
-            for (PunchCardData card : proc.getEncodedCards()) {
-                if (card.isEncoded() && ItemStack.isSameItemSameComponents(card.output(), output)) {
-                    int q = proc.getQueuedBatchCount();
-                    if (q < lowestQueue) {
-                        lowestQueue = q;
-                        bestProc = proc;
-                    }
-                }
-            }
-        }
-        return bestProc;
-    }
-
-    private static PunchCardData findCardOnProcessor(ProcessorBlockEntity proc, ItemStack output) {
-        for (PunchCardData card : proc.getEncodedCards()) {
-            if (card.isEncoded() && ItemStack.isSameItemSameComponents(card.output(), output)) {
-                return card;
-            }
-        }
-        return null;
-    }
-
-    private static void dispatchCraftJob(ServerLevel serverLevel, ServerPlayer player, List<ProcessorBlockEntity> processors, ItemStack target, int requestedAmount) {
-        List<CraftablePatternData> allPatterns = collectPatterns(processors);
-        CraftablePatternData rootPattern = null;
-        for (CraftablePatternData p : allPatterns) {
-            if (ItemStack.isSameItemSameComponents(p.output(), target)) {
-                rootPattern = p;
-                break;
-            }
-        }
-
-        if (rootPattern == null || processors.isEmpty()) {
-            player.sendSystemMessage(
-                Component.literal("[Digital Storage] No enabled Processor found with a Punch Card for ")
-                    .append(target.getHoverName())
-                    .withStyle(ChatFormatting.RED)
-            );
-            return;
-        }
-
-        int yieldPerBatch = Math.max(1, rootPattern.output().getCount());
-        int batches = (int) Math.ceil((double) requestedAmount / yieldPerBatch);
-        int totalOutput = batches * yieldPerBatch;
-
-        ProcessorBlockEntity probeProc = processors.get(0);
-        CraftingPlanHelper.CraftPlan plan = CraftingPlanHelper.computePlan(
-            rootPattern,
-            batches,
-            allPatterns,
-            stack -> probeProc.countAvailableInNetwork(serverLevel, stack)
-        );
-
-        if (!plan.canCraft()) {
-            player.sendSystemMessage(
-                Component.literal("[Digital Storage] Missing base ingredients to craft ")
-                    .append(Component.literal(totalOutput + "x ").withStyle(ChatFormatting.WHITE))
-                    .append(rootPattern.output().getHoverName())
-                    .withStyle(ChatFormatting.RED)
-            );
-            return;
-        }
-
-        int subCraftCount = 0;
-        for (CraftingPlanHelper.CraftStep step : plan.steps()) {
-            ProcessorBlockEntity proc = findBestProcessorFor(processors, step.pattern().output());
-            PunchCardData card = proc != null ? findCardOnProcessor(proc, step.pattern().output()) : null;
-            if (proc == null || card == null) {
-                player.sendSystemMessage(
-                    Component.literal("[Digital Storage] Missing enabled Processor for sub-craft: ")
-                        .append(step.pattern().output().getHoverName())
-                        .withStyle(ChatFormatting.RED)
-                );
-                return;
-            }
-            if (step.isSubCraft()) {
-                proc.queueCraft(card, step.batches());
-            } else {
-                proc.queueCraft(card, step.batches(), player.getUUID(), totalOutput);
-            }
-            if (step.isSubCraft()) subCraftCount++;
-        }
-
-        Component msg = Component.literal("[Digital Storage] Queued ")
-            .append(Component.literal(totalOutput + "x ").withStyle(ChatFormatting.AQUA))
-            .append(rootPattern.output().getHoverName())
-            .append(Component.literal(" (" + batches + " batch" + (batches == 1 ? "" : "es") + ")").withStyle(ChatFormatting.GRAY));
-        if (subCraftCount > 0) {
-            msg = msg.copy().append(
-                Component.literal(" + " + subCraftCount + " sub-craft" + (subCraftCount == 1 ? "" : "s")).withStyle(ChatFormatting.YELLOW)
-            );
-        }
-        player.sendSystemMessage(msg.copy().withStyle(ChatFormatting.GREEN), true);
-    }
+private static List<CraftablePatternData> collectPatterns(List<ProcessorBlockEntity> processors) {
+List<CraftablePatternData> result = new ArrayList<>();
+for (ProcessorBlockEntity proc : processors) {
+if (!proc.isEnabled()) continue;
+for (PunchCardData card : proc.getEncodedCards()) {
+if (!card.isEncoded()) continue;
+boolean hasItemOut = !card.output().isEmpty();
+FluidStack primaryFluidOut = FluidStack.EMPTY;
+for (FluidStack fo : card.fluidOutputs()) {
+if (!fo.isEmpty()) { primaryFluidOut = fo.copy(); break; }
+}
+if (!hasItemOut && primaryFluidOut.isEmpty()) continue;
+boolean exists = false;
+for (CraftablePatternData existing : result) {
+if (hasItemOut && !existing.output().isEmpty() && ItemStack.isSameItemSameComponents(existing.output(), card.output())) {
+exists = true;
+break;
+}
+if (!hasItemOut && existing.output().isEmpty() && !existing.fluidOutput().isEmpty()
+&& FluidStack.isSameFluidSameComponents(existing.fluidOutput(), primaryFluidOut)) {
+exists = true;
+break;
+}
+}
+if (!exists) {
+List<ItemStack> nonEmptyInputs = new ArrayList<>();
+for (ItemStack in : card.inputs()) {
+if (!in.isEmpty()) nonEmptyInputs.add(in.copy());
+}
+List<FluidStack> nonEmptyFluidInputs = new ArrayList<>();
+for (FluidStack fi : card.fluidInputs()) {
+if (!fi.isEmpty()) nonEmptyFluidInputs.add(fi.copy());
+}
+result.add(new CraftablePatternData(
+hasItemOut ? card.output().copy() : ItemStack.EMPTY,
+nonEmptyInputs,
+primaryFluidOut,
+nonEmptyFluidInputs,
+card.processing()
+));
+}
+}
+}
+return result;
+}
+private static ProcessorBlockEntity findBestProcessorFor(List<ProcessorBlockEntity> processors, CraftablePatternData pattern) {
+ProcessorBlockEntity bestProc = null;
+int lowestQueue = Integer.MAX_VALUE;
+for (ProcessorBlockEntity proc : processors) {
+if (!proc.isEnabled()) continue;
+if (findCardOnProcessor(proc, pattern) != null) {
+int q = proc.getQueuedBatchCount();
+if (q < lowestQueue) {
+lowestQueue = q;
+bestProc = proc;
+}
+}
+}
+return bestProc;
+}
+private static PunchCardData findCardOnProcessor(ProcessorBlockEntity proc, CraftablePatternData pattern) {
+for (PunchCardData card : proc.getEncodedCards()) {
+if (!card.isEncoded()) continue;
+if (!pattern.output().isEmpty() && ItemStack.isSameItemSameComponents(card.output(), pattern.output())) {
+return card;
+}
+if (pattern.isFluidPattern() && card.output().isEmpty()) {
+for (FluidStack fo : card.fluidOutputs()) {
+if (!fo.isEmpty() && FluidStack.isSameFluidSameComponents(fo, pattern.fluidOutput())) {
+return card;
+}
+}
+}
+}
+return null;
+}
+private static void dispatchCraftJob(ServerLevel serverLevel, ServerPlayer player, List<ProcessorBlockEntity> processors,
+ItemStack target, FluidStack targetFluid, int requestedAmount) {
+List<CraftablePatternData> allPatterns = collectPatterns(processors);
+CraftablePatternData rootPattern = null;
+for (CraftablePatternData p : allPatterns) {
+if (!target.isEmpty() && !p.output().isEmpty() && ItemStack.isSameItemSameComponents(p.output(), target)) {
+rootPattern = p;
+break;
+}
+if (target.isEmpty() && !targetFluid.isEmpty() && p.isFluidPattern()
+&& FluidStack.isSameFluidSameComponents(p.fluidOutput(), targetFluid)) {
+rootPattern = p;
+break;
+}
+}
+Component targetName = !target.isEmpty() ? target.getHoverName() : targetFluid.getHoverName();
+if (rootPattern == null || processors.isEmpty()) {
+player.sendSystemMessage(
+Component.literal("[Digital Storage] No enabled Processor found with a Punch Card for ")
+.append(targetName)
+.withStyle(ChatFormatting.RED)
+);
+return;
+}
+if (rootPattern.isFluidPattern()) {
+int batches = Math.max(1, requestedAmount);
+int totalMb = rootPattern.fluidOutput().getAmount() * batches;
+ProcessorBlockEntity probeProc = processors.get(0);
+CraftingPlanHelper.CraftPlan plan = CraftingPlanHelper.computePlan(
+rootPattern,
+batches,
+allPatterns,
+stack -> probeProc.countAvailableInNetwork(serverLevel, stack)
+);
+if (!plan.canCraft()) {
+player.sendSystemMessage(
+Component.literal("[Digital Storage] Missing base ingredients to craft ")
+.append(Component.literal(totalMb + " mB ").withStyle(ChatFormatting.WHITE))
+.append(rootPattern.fluidOutput().getHoverName())
+.withStyle(ChatFormatting.RED)
+);
+return;
+}
+int subCraftCount = 0;
+for (CraftingPlanHelper.CraftStep step : plan.steps()) {
+ProcessorBlockEntity proc = findBestProcessorFor(processors, step.pattern());
+PunchCardData card = proc != null ? findCardOnProcessor(proc, step.pattern()) : null;
+if (proc == null || card == null) return;
+if (step.isSubCraft()) {
+proc.queueCraft(card, step.batches());
+subCraftCount++;
+} else {
+proc.queueCraft(card, step.batches(), player.getUUID(), totalMb);
+}
+}
+Component msg = Component.literal("[Digital Storage] Queued ")
+.append(Component.literal(totalMb + " mB ").withStyle(ChatFormatting.AQUA))
+.append(rootPattern.fluidOutput().getHoverName())
+.append(Component.literal(" (" + batches + " batch" + (batches == 1 ? "" : "es") + ")").withStyle(ChatFormatting.GRAY));
+if (subCraftCount > 0) {
+msg = msg.copy().append(Component.literal(" + " + subCraftCount + " sub-craft" + (subCraftCount == 1 ? "" : "s")).withStyle(ChatFormatting.YELLOW));
+}
+player.sendSystemMessage(msg.copy().withStyle(ChatFormatting.GREEN), true);
+return;
+}
+int yieldPerBatch = Math.max(1, rootPattern.output().getCount());
+int batches = (int) Math.ceil((double) requestedAmount / yieldPerBatch);
+int totalOutput = batches * yieldPerBatch;
+ProcessorBlockEntity probeProc = processors.get(0);
+CraftingPlanHelper.CraftPlan plan = CraftingPlanHelper.computePlan(
+rootPattern,
+batches,
+allPatterns,
+stack -> probeProc.countAvailableInNetwork(serverLevel, stack)
+);
+if (!plan.canCraft()) {
+player.sendSystemMessage(
+Component.literal("[Digital Storage] Missing base ingredients to craft ")
+.append(Component.literal(totalOutput + "x ").withStyle(ChatFormatting.WHITE))
+.append(rootPattern.output().getHoverName())
+.withStyle(ChatFormatting.RED)
+);
+return;
+}
+int subCraftCount = 0;
+for (CraftingPlanHelper.CraftStep step : plan.steps()) {
+ProcessorBlockEntity proc = findBestProcessorFor(processors, step.pattern());
+PunchCardData card = proc != null ? findCardOnProcessor(proc, step.pattern()) : null;
+if (proc == null || card == null) {
+player.sendSystemMessage(
+Component.literal("[Digital Storage] Missing enabled Processor for sub-craft: ")
+.append(step.pattern().output().getHoverName())
+.withStyle(ChatFormatting.RED)
+);
+return;
+}
+if (step.isSubCraft()) {
+proc.queueCraft(card, step.batches());
+} else {
+proc.queueCraft(card, step.batches(), player.getUUID(), totalOutput);
+}
+if (step.isSubCraft()) subCraftCount++;
+}
+Component msg = Component.literal("[Digital Storage] Queued ")
+.append(Component.literal(totalOutput + "x ").withStyle(ChatFormatting.AQUA))
+.append(rootPattern.output().getHoverName())
+.append(Component.literal(" (" + batches + " batch" + (batches == 1 ? "" : "es") + ")").withStyle(ChatFormatting.GRAY));
+if (subCraftCount > 0) {
+msg = msg.copy().append(
+Component.literal(" + " + subCraftCount + " sub-craft" + (subCraftCount == 1 ? "" : "s")).withStyle(ChatFormatting.YELLOW)
+);
+}
+player.sendSystemMessage(msg.copy().withStyle(ChatFormatting.GREEN), true);
+}
 }

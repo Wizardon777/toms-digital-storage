@@ -1,5 +1,6 @@
 package com.wizardon007.tomsdigitalstorage;
 
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
@@ -13,14 +14,23 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.level.material.Fluid;
+import net.minecraft.world.level.material.Fluids;
+import net.neoforged.neoforge.fluids.FluidStack;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 public class ProgrammerMenu extends AbstractContainerMenu {
+    public static final int INPUT_SLOTS = 18;
+    public static final int OUTPUT_SLOTS = 3;
+    public static final int FLUID_IN_SLOTS = 4;
+    public static final int FLUID_OUT_SLOTS = 2;
+
     private final int handheldSlotIndex;
-    private final SimpleContainer ghostContainer = new SimpleContainer(10); // 0..8 inputs, 9 output
+    private final SimpleContainer ghostContainer = new SimpleContainer(21); // 0..17 inputs, 18..20 outputs
     private final SimpleContainer cardContainer = new SimpleContainer(1) {
         @Override
         public void setChanged() {
@@ -29,8 +39,15 @@ public class ProgrammerMenu extends AbstractContainerMenu {
         }
     };
     private boolean processingMode = false;
+    private final int[] customInputCounts = new int[INPUT_SLOTS];
+    private final int[] customOutputCounts = new int[OUTPUT_SLOTS];
+    private final FluidStack[] fluidInputs = new FluidStack[FLUID_IN_SLOTS];
+    private final FluidStack[] fluidOutputs = new FluidStack[FLUID_OUT_SLOTS];
+    private final int[] syncedFInIds = new int[FLUID_IN_SLOTS];
+    private final int[] syncedFInAmts = new int[FLUID_IN_SLOTS];
+    private final int[] syncedFOutIds = new int[FLUID_OUT_SLOTS];
+    private final int[] syncedFOutAmts = new int[FLUID_OUT_SLOTS];
     private final Player player;
-
     public ProgrammerMenu(int containerId, Inventory playerInv, FriendlyByteBuf extraData) {
         this(containerId, playerInv, extraData.readInt());
     }
@@ -39,118 +56,234 @@ public class ProgrammerMenu extends AbstractContainerMenu {
         super(ModMenus.PROGRAMMER_MENU.get(), containerId);
         this.player = playerInv.player;
         this.handheldSlotIndex = handheldSlotIndex;
+        Arrays.fill(fluidInputs, FluidStack.EMPTY);
+        Arrays.fill(fluidOutputs, FluidStack.EMPTY);
+        Arrays.fill(syncedFInIds, -1);
+        Arrays.fill(syncedFOutIds, -1);
 
-        // 0..8: 3x3 Ghost Input Slots
-        for (int r = 0; r < 3; r++) {
-            for (int c = 0; c < 3; c++) {
-                int idx = c + r * 3;
-                this.addSlot(new GhostSlot(ghostContainer, idx, 26 + c * 18, 20 + r * 18));
-            }
+        // 0..17: Processing Input Ghost Slots (6x3 grid, active in Processing mode)
+        for (int i = 0; i < INPUT_SLOTS; i++) {
+            this.addSlot(new GhostSlot(ghostContainer, i, 8 + (i % 6) * 18, 22 + (i / 6) * 18, () -> processingMode));
         }
 
-        // 9: Ghost Output Slot
-        this.addSlot(new GhostSlot(ghostContainer, 9, 116, 38));
+        // 18..20: Processing Output Ghost Slots (active in Processing mode)
+        for (int i = 0; i < OUTPUT_SLOTS; i++) {
+            this.addSlot(new GhostSlot(ghostContainer, 18 + i, 132, 22 + i * 18, () -> processingMode));
+        }
 
-        // 10: Real Punch Card Slot
-        this.addSlot(new Slot(cardContainer, 0, 148, 38) {
-            @Override
-            public boolean mayPlace(@NotNull ItemStack stack) {
-                return stack.getItem() instanceof PunchCardItem;
-            }
-
-            @Override
-            public int getMaxStackSize() {
-                return 1;
-            }
+        // 21: Real Punch Card Slot
+        this.addSlot(new Slot(cardContainer, 0, 199, 20) {
+            @Override public boolean mayPlace(@NotNull ItemStack stack) { return stack.getItem() instanceof PunchCardItem; }
+            @Override public int getMaxStackSize() { return 1; }
         });
 
-        // Player Inventory (11..37)
+        // Player Inventory (22..48) & Hotbar (49..57)
         for (int r = 0; r < 3; r++) {
             for (int c = 0; c < 9; c++) {
-                this.addSlot(new Slot(playerInv, c + r * 9 + 9, 8 + c * 18, 94 + r * 18));
+                this.addSlot(new Slot(playerInv, c + r * 9 + 9, 32 + c * 18, 110 + r * 18));
             }
         }
-
-        // Player Hotbar (38..46) - Lock the Programmer item itself
         for (int c = 0; c < 9; c++) {
             final int slotIdx = c;
-            this.addSlot(new Slot(playerInv, c, 8 + c * 18, 152) {
-                @Override
-                public boolean mayPickup(@NotNull Player p) {
-                    return slotIdx != handheldSlotIndex;
-                }
+            this.addSlot(new Slot(playerInv, c, 32 + c * 18, 168) {
+                @Override public boolean mayPickup(@NotNull Player p) { return slotIdx != handheldSlotIndex; }
             });
         }
 
+        // 58..66: Assembly 3x3 Input Ghost Slots (active in Assembly mode, backed by ghostContainer 0..8)
+        for (int i = 0; i < 9; i++) {
+            this.addSlot(new GhostSlot(ghostContainer, i, 34 + (i % 3) * 18, 22 + (i / 3) * 18, () -> !processingMode));
+        }
+        // 67: Assembly Output Ghost Slot (active in Assembly mode, backed by ghostContainer 18)
+        this.addSlot(new GhostSlot(ghostContainer, 18, 122, 40, () -> !processingMode));
+        registerDataSlots();
+        updateSlotPositions();
+    }
+    private void registerDataSlots() {
         this.addDataSlot(new DataSlot() {
-            @Override
-            public int get() {
-                return processingMode ? 1 : 0;
-            }
-
-            @Override
-            public void set(int value) {
-                processingMode = (value == 1);
-            }
+            @Override public int get() { return processingMode ? 1 : 0; }
+            @Override public void set(int v) { processingMode = (v == 1); updateSlotPositions(); }
         });
+        for (int i = 0; i < INPUT_SLOTS; i++) {
+            final int idx = i;
+            this.addDataSlot(new DataSlot() {
+                @Override public int get() { return customInputCounts[idx]; }
+                @Override public void set(int v) { customInputCounts[idx] = v; }
+            });
+        }
+        for (int i = 0; i < OUTPUT_SLOTS; i++) {
+            final int idx = i;
+            this.addDataSlot(new DataSlot() {
+                @Override public int get() { return customOutputCounts[idx]; }
+                @Override public void set(int v) { customOutputCounts[idx] = v; }
+            });
+        }
+        for (int i = 0; i < FLUID_IN_SLOTS; i++) {
+            final int idx = i;
+            this.addDataSlot(new DataSlot() {
+                @Override public int get() { return fluidInputs[idx].isEmpty() ? -1 : BuiltInRegistries.FLUID.getId(fluidInputs[idx].getFluid()); }
+                @Override public void set(int v) { syncedFInIds[idx] = v; rebuildSyncedFluid(false, idx); }
+            });
+            this.addDataSlot(new DataSlot() {
+                @Override public int get() { return fluidInputs[idx].isEmpty() ? 0 : fluidInputs[idx].getAmount(); }
+                @Override public void set(int v) { syncedFInAmts[idx] = v; rebuildSyncedFluid(false, idx); }
+            });
+        }
+        for (int i = 0; i < FLUID_OUT_SLOTS; i++) {
+            final int idx = i;
+            this.addDataSlot(new DataSlot() {
+                @Override public int get() { return fluidOutputs[idx].isEmpty() ? -1 : BuiltInRegistries.FLUID.getId(fluidOutputs[idx].getFluid()); }
+                @Override public void set(int v) { syncedFOutIds[idx] = v; rebuildSyncedFluid(true, idx); }
+            });
+            this.addDataSlot(new DataSlot() {
+                @Override public int get() { return fluidOutputs[idx].isEmpty() ? 0 : fluidOutputs[idx].getAmount(); }
+                @Override public void set(int v) { syncedFOutAmts[idx] = v; rebuildSyncedFluid(true, idx); }
+            });
+        }
+    }
+    private void updateSlotPositions() {}
+    public void toggleProcessingMode() { setProcessingMode(!processingMode); }
+    public void encodeCard(Player p) { encodeCard(); }
+    public void applyPattern(List<ItemStack> inputs, ItemStack output) {
+        setFullPattern(processingMode, inputs, List.of(), output.isEmpty() ? List.of() : List.of(output), List.of(), List.of(), List.of());
     }
 
-    public boolean isProcessingMode() {
-        return processingMode;
+    private void rebuildSyncedFluid(boolean isOut, int idx) {
+        int id = isOut ? syncedFOutIds[idx] : syncedFInIds[idx];
+        int amt = isOut ? syncedFOutAmts[idx] : syncedFInAmts[idx];
+        FluidStack fs = FluidStack.EMPTY;
+        if (id >= 0 && amt > 0) {
+            Fluid f = BuiltInRegistries.FLUID.byId(id);
+            if (f != null && f != Fluids.EMPTY) fs = new FluidStack(f, amt);
+        }
+        if (isOut) fluidOutputs[idx] = fs;
+        else fluidInputs[idx] = fs;
     }
 
-    public void setProcessingMode(boolean processing) {
-        this.processingMode = processing;
-        if (!processing) {
-            recomputeAssemblyOutput();
+    public boolean isProcessingMode() { return processingMode; }
+    public int getDisplayInputCount(int idx) { return ghostContainer.getItem(idx).isEmpty() ? 0 : Math.max(1, customInputCounts[idx]); }
+    public int getDisplayOutputCount(int idx) { return ghostContainer.getItem(18 + idx).isEmpty() ? 0 : Math.max(1, customOutputCounts[idx]); }
+    public FluidStack getFluidInput(int idx) { return (idx >= 0 && idx < FLUID_IN_SLOTS) ? fluidInputs[idx] : FluidStack.EMPTY; }
+    public FluidStack getFluidOutput(int idx) { return (idx >= 0 && idx < FLUID_OUT_SLOTS) ? fluidOutputs[idx] : FluidStack.EMPTY; }
+    public FluidStack getFluidInput() { return fluidInputs[0]; }
+    public FluidStack getFluidOutput() { return fluidOutputs[0]; }
+    public void setCustomItemAmount(boolean isOutput, int slotIndex, int amount) {
+        int clamped = Math.max(1, Math.min(999999, amount));
+        if (isOutput && slotIndex >= 0 && slotIndex < OUTPUT_SLOTS) {
+            if (!ghostContainer.getItem(18 + slotIndex).isEmpty()) {
+                customOutputCounts[slotIndex] = clamped;
+                ghostContainer.getItem(18 + slotIndex).setCount(clamped > 64 ? 1 : clamped);
+            }
+        } else if (!isOutput && slotIndex >= 0 && slotIndex < INPUT_SLOTS) {
+            if (!ghostContainer.getItem(slotIndex).isEmpty()) {
+                customInputCounts[slotIndex] = clamped;
+                ghostContainer.getItem(slotIndex).setCount(clamped > 64 ? 1 : clamped);
+            }
         }
         broadcastFullState();
     }
 
-    public void setPattern(boolean processing, List<ItemStack> inputs, ItemStack output) {
+    public void setFluidInput(int index, FluidStack stack) {
+        if (index < 0 || index >= FLUID_IN_SLOTS) return;
+        fluidInputs[index] = (stack == null || stack.isEmpty()) ? FluidStack.EMPTY : stack.copy();
+        if (!fluidInputs[index].isEmpty()) { processingMode = true; updateSlotPositions(); }
+        broadcastFullState();
+    }
+
+    public void setFluidOutput(int index, FluidStack stack) {
+        if (index < 0 || index >= FLUID_OUT_SLOTS) return;
+        fluidOutputs[index] = (stack == null || stack.isEmpty()) ? FluidStack.EMPTY : stack.copy();
+        if (!fluidOutputs[index].isEmpty()) { processingMode = true; updateSlotPositions(); }
+        broadcastFullState();
+    }
+
+    public void setProcessingMode(boolean processing) {
         this.processingMode = processing;
-        for (int i = 0; i < 9; i++) {
-            ItemStack in = i < inputs.size() ? inputs.get(i).copy() : ItemStack.EMPTY;
-            if (!processing && !in.isEmpty()) {
-                in.setCount(1);
-            }
-            ghostContainer.setItem(i, in);
-        }
-        if (processing) {
-            ghostContainer.setItem(9, output.copy());
-        } else {
+        updateSlotPositions();
+        if (!processing) {
+            Arrays.fill(fluidInputs, FluidStack.EMPTY);
+            Arrays.fill(fluidOutputs, FluidStack.EMPTY);
+            for (int i = 9; i < INPUT_SLOTS; i++) { ghostContainer.setItem(i, ItemStack.EMPTY); customInputCounts[i] = 0; }
+            for (int i = 0; i < 9; i++) { if (!ghostContainer.getItem(i).isEmpty()) { ghostContainer.getItem(i).setCount(1); customInputCounts[i] = 1; } }
+            for (int i = 1; i < OUTPUT_SLOTS; i++) { ghostContainer.setItem(18 + i, ItemStack.EMPTY); customOutputCounts[i] = 0; }
             recomputeAssemblyOutput();
-            if (ghostContainer.getItem(9).isEmpty() && !output.isEmpty()) {
-                ghostContainer.setItem(9, output.copy());
+        }
+        broadcastFullState();
+    }
+    public void setFullPattern(boolean processing, List<ItemStack> inputs, List<Integer> inCounts, List<ItemStack> outputs, List<Integer> outCounts, List<FluidStack> fIns, List<FluidStack> fOuts) {
+        boolean hasFluids = (fIns != null && fIns.stream().anyMatch(s -> !s.isEmpty())) || (fOuts != null && fOuts.stream().anyMatch(s -> !s.isEmpty()));
+        this.processingMode = processing || hasFluids || inputs.size() > 9 || outputs.size() > 1;
+        updateSlotPositions();
+        for (int i = 0; i < INPUT_SLOTS; i++) {
+            ItemStack in = (i < inputs.size()) ? inputs.get(i).copy() : ItemStack.EMPTY;
+            int cnt = in.isEmpty() ? 0 : ((inCounts != null && i < inCounts.size() && inCounts.get(i) > 0) ? inCounts.get(i) : in.getCount());
+            if (!processingMode && !in.isEmpty()) cnt = 1;
+            customInputCounts[i] = cnt;
+            ghostContainer.setItem(i, in.isEmpty() ? ItemStack.EMPTY : in.copyWithCount(cnt > 64 ? 1 : cnt));
+        }
+        Arrays.fill(fluidInputs, FluidStack.EMPTY);
+        Arrays.fill(fluidOutputs, FluidStack.EMPTY);
+        if (processingMode) {
+            for (int i = 0; i < OUTPUT_SLOTS; i++) {
+                ItemStack out = (outputs != null && i < outputs.size()) ? outputs.get(i).copy() : ItemStack.EMPTY;
+                int cnt = out.isEmpty() ? 0 : ((outCounts != null && i < outCounts.size() && outCounts.get(i) > 0) ? outCounts.get(i) : out.getCount());
+                customOutputCounts[i] = cnt;
+                ghostContainer.setItem(18 + i, out.isEmpty() ? ItemStack.EMPTY : out.copyWithCount(cnt > 64 ? 1 : cnt));
+            }
+            if (fIns != null) for (int i = 0; i < Math.min(FLUID_IN_SLOTS, fIns.size()); i++) fluidInputs[i] = fIns.get(i).copy();
+            if (fOuts != null) for (int i = 0; i < Math.min(FLUID_OUT_SLOTS, fOuts.size()); i++) fluidOutputs[i] = fOuts.get(i).copy();
+        } else {
+            for (int i = 0; i < OUTPUT_SLOTS; i++) { ghostContainer.setItem(18 + i, ItemStack.EMPTY); customOutputCounts[i] = 0; }
+            recomputeAssemblyOutput();
+            if (ghostContainer.getItem(18).isEmpty() && outputs != null && !outputs.isEmpty() && !outputs.get(0).isEmpty()) {
+                ghostContainer.setItem(18, outputs.get(0).copy());
+                customOutputCounts[0] = Math.max(1, outputs.get(0).getCount());
             }
         }
         broadcastFullState();
     }
 
     public void clearPattern() {
-        for (int i = 0; i < 10; i++) {
-            ghostContainer.setItem(i, ItemStack.EMPTY);
-        }
+        for (int i = 0; i < 21; i++) ghostContainer.setItem(i, ItemStack.EMPTY);
+        Arrays.fill(customInputCounts, 0);
+        Arrays.fill(customOutputCounts, 0);
+        Arrays.fill(fluidInputs, FluidStack.EMPTY);
+        Arrays.fill(fluidOutputs, FluidStack.EMPTY);
         broadcastFullState();
     }
-
     public void encodeCard() {
         ItemStack card = cardContainer.getItem(0);
         if (!(card.getItem() instanceof PunchCardItem)) return;
-
-        ItemStack out = ghostContainer.getItem(9).copy();
-        if (out.isEmpty()) return;
-
-        List<ItemStack> ins = new ArrayList<>(9);
-        boolean hasAnyInput = false;
-        for (int i = 0; i < 9; i++) {
-            ItemStack s = ghostContainer.getItem(i).copy();
-            if (!s.isEmpty()) hasAnyInput = true;
-            ins.add(s);
+        List<ItemStack> ins = new ArrayList<>();
+        List<Integer> inCnts = new ArrayList<>();
+        int maxIn = processingMode ? INPUT_SLOTS : 9;
+        for (int i = 0; i < maxIn; i++) {
+            ItemStack s = ghostContainer.getItem(i);
+            ins.add(s.isEmpty() ? ItemStack.EMPTY : s.copyWithCount(Math.min(64, Math.max(1, customInputCounts[i]))));
+            inCnts.add(s.isEmpty() ? 0 : Math.max(1, customInputCounts[i]));
         }
-        if (!hasAnyInput) return;
+        List<FluidStack> fIns = new ArrayList<>();
+        if (processingMode) for (FluidStack fs : fluidInputs) if (!fs.isEmpty()) fIns.add(fs.copy());
+        if (ins.stream().allMatch(ItemStack::isEmpty) && fIns.isEmpty()) return;
 
-        card.set(ModDataComponents.PUNCH_CARD_DATA.get(), new PunchCardData(processingMode, ins, out));
+        ItemStack mainOut = ghostContainer.getItem(18);
+        int mainOutCnt = mainOut.isEmpty() ? 0 : Math.max(1, customOutputCounts[0]);
+        ItemStack encodedMainOut = mainOut.isEmpty() ? ItemStack.EMPTY : mainOut.copyWithCount(Math.min(64, mainOutCnt));
+        List<ItemStack> extraOuts = new ArrayList<>();
+        List<Integer> outCnts = new ArrayList<>();
+        outCnts.add(mainOutCnt);
+        if (processingMode) {
+            for (int i = 1; i < OUTPUT_SLOTS; i++) {
+                ItemStack ex = ghostContainer.getItem(18 + i);
+                int cnt = ex.isEmpty() ? 0 : Math.max(1, customOutputCounts[i]);
+                if (!ex.isEmpty()) { extraOuts.add(ex.copyWithCount(cnt > 64 ? 1 : cnt)); outCnts.add(cnt); }
+            }
+        }
+        List<FluidStack> fOuts = new ArrayList<>();
+        if (processingMode) for (FluidStack fs : fluidOutputs) if (!fs.isEmpty()) fOuts.add(fs.copy());
+        if (encodedMainOut.isEmpty() && extraOuts.isEmpty() && fOuts.isEmpty()) return;
+
+        card.set(ModDataComponents.PUNCH_CARD_DATA.get(), new PunchCardData(processingMode, ins, encodedMainOut, fIns, fOuts, inCnts, extraOuts, outCnts));
         cardContainer.setChanged();
         broadcastFullState();
     }
@@ -160,77 +293,50 @@ public class ProgrammerMenu extends AbstractContainerMenu {
         if (card.isEmpty()) return;
         PunchCardData data = card.get(ModDataComponents.PUNCH_CARD_DATA.get());
         if (data != null && data.isEncoded()) {
-            setPattern(data.processing(), data.inputs(), data.output());
+            List<ItemStack> outs = data.allOutputs();
+            List<Integer> outCnts = outs.stream().map(ItemStack::getCount).toList();
+            setFullPattern(data.processing(), data.inputs(), data.inputCounts(), outs, outCnts, data.fluidInputs(), data.fluidOutputs());
         }
     }
 
     private void recomputeAssemblyOutput() {
-        if (processingMode) return;
-        if (!(player.level() instanceof ServerLevel serverLevel)) return;
-
+        if (processingMode || !(player.level() instanceof ServerLevel sl)) return;
         List<ItemStack> grid = new ArrayList<>(9);
-        for (int i = 0; i < 9; i++) {
-            ItemStack s = ghostContainer.getItem(i);
-            grid.add(s.isEmpty() ? ItemStack.EMPTY : s.copyWithCount(1));
-        }
+        for (int i = 0; i < 9; i++) { ItemStack s = ghostContainer.getItem(i); grid.add(s.isEmpty() ? ItemStack.EMPTY : s.copyWithCount(1)); }
         CraftingInput input = CraftingInput.of(3, 3, grid);
-        var recipeOpt = serverLevel.recipeAccess().getRecipeFor(RecipeType.CRAFTING, input, serverLevel);
-        if (recipeOpt.isPresent()) {
-            ghostContainer.setItem(9, recipeOpt.get().value().assemble(input));
-        } else {
-            ghostContainer.setItem(9, ItemStack.EMPTY);
-        }
+        var opt = sl.recipeAccess().getRecipeFor(RecipeType.CRAFTING, input, sl);
+        ItemStack res = opt.isPresent() ? opt.get().value().assemble(input) : ItemStack.EMPTY;
+        ghostContainer.setItem(18, res);
+        customOutputCounts[0] = res.isEmpty() ? 0 : res.getCount();
     }
-
-    public void toggleProcessingMode() {
-        setProcessingMode(!this.processingMode);
-    }
-
-    public void applyPattern(List<ItemStack> inputs, ItemStack output) {
-        setPattern(this.processingMode, inputs, output);
-    }
-
-    public void encodeCard(Player p) {
-        encodeCard();
-    }
-
     @Override
     public void clicked(int slotId, int button, @NotNull ContainerInput clickType, @NotNull Player p) {
-        if (slotId >= 0 && slotId < 10) {
-            // Allow setting ghost slots cleanly; in Processing mode, Right-Click increments count or places 1, Left-Click sets carried stack
-            if (slotId == 9 && !processingMode) {
-                return; // Output is auto-computed in Assembly mode
-            }
+        if ((slotId >= 0 && slotId < 21) || (slotId >= 58 && slotId <= 67)) {
+            int mapped = (slotId >= 58 && slotId <= 66) ? (slotId - 58) : (slotId == 67 ? 18 : slotId);
+            if (mapped >= 18 && !processingMode) return;
+            if (mapped >= 9 && mapped < 18 && !processingMode) return;
+            boolean isOut = mapped >= 18;
+            int localIdx = isOut ? (mapped - 18) : mapped;
             ItemStack carried = getCarried();
             if (carried.isEmpty()) {
-                if (button == 1 && processingMode && !ghostContainer.getItem(slotId).isEmpty()) {
-                    ItemStack cur = ghostContainer.getItem(slotId);
-                    if (cur.getCount() > 1) {
-                        cur.shrink(1);
-                    } else {
-                        ghostContainer.setItem(slotId, ItemStack.EMPTY);
-                    }
+                if (button == 1 && processingMode) {
+                    int cur = isOut ? customOutputCounts[localIdx] : customInputCounts[localIdx];
+                    if (cur > 1) setCustomItemAmount(isOut, localIdx, cur - 1);
+                    else { ghostContainer.setItem(mapped, ItemStack.EMPTY); if (isOut) customOutputCounts[localIdx] = 0; else customInputCounts[localIdx] = 0; }
                 } else {
-                    ghostContainer.setItem(slotId, ItemStack.EMPTY);
+                    ghostContainer.setItem(mapped, ItemStack.EMPTY);
+                    if (isOut) customOutputCounts[localIdx] = 0; else customInputCounts[localIdx] = 0;
                 }
             } else {
-                ItemStack copy = carried.copy();
-                if (!processingMode) {
-                    copy.setCount(1);
-                } else if (button == 1) {
-                    ItemStack cur = ghostContainer.getItem(slotId);
-                    if (ItemStack.isSameItemSameComponents(cur, copy)) {
-                        cur.setCount(Math.min(64, cur.getCount() + 1));
-                        copy = cur;
-                    } else {
-                        copy.setCount(1);
-                    }
-                }
-                ghostContainer.setItem(slotId, copy);
+                int add = (button == 1) ? 1 : carried.getCount();
+                if (!processingMode) add = 1;
+                ItemStack existing = ghostContainer.getItem(mapped);
+                int cur = isOut ? customOutputCounts[localIdx] : customInputCounts[localIdx];
+                int next = (processingMode && !existing.isEmpty() && ItemStack.isSameItemSameComponents(existing, carried)) ? Math.min(999999, cur + add) : add;
+                ghostContainer.setItem(mapped, carried.copyWithCount(next > 64 ? 1 : next));
+                if (isOut) customOutputCounts[localIdx] = next; else customInputCounts[localIdx] = next;
             }
-            if (!processingMode && slotId < 9) {
-                recomputeAssemblyOutput();
-            }
+            if (!processingMode) recomputeAssemblyOutput();
             broadcastFullState();
             return;
         }
@@ -239,57 +345,41 @@ public class ProgrammerMenu extends AbstractContainerMenu {
 
     @Override
     public @NotNull ItemStack quickMoveStack(@NotNull Player p, int index) {
-        if (index < 10) return ItemStack.EMPTY;
         Slot slot = this.slots.get(index);
         if (!slot.hasItem()) return ItemStack.EMPTY;
         ItemStack stack = slot.getItem();
         ItemStack copy = stack.copy();
-
-        if (index == 10) {
-            if (!this.moveItemStackTo(stack, 11, 47, true)) {
-                return ItemStack.EMPTY;
-            }
-        } else if (stack.getItem() instanceof PunchCardItem) {
-            if (!this.moveItemStackTo(stack, 10, 11, false)) {
-                return ItemStack.EMPTY;
-            }
-        } else {
-            return ItemStack.EMPTY;
-        }
-
-        if (stack.isEmpty()) {
-            slot.set(ItemStack.EMPTY);
-        } else {
-            slot.setChanged();
-        }
+        if (index == 21) {
+            if (!this.moveItemStackTo(stack, 22, 58, true)) return ItemStack.EMPTY;
+        } else if (index >= 22) {
+            if (stack.getItem() instanceof PunchCardItem) {
+                if (!this.moveItemStackTo(stack, 21, 22, false)) return ItemStack.EMPTY;
+            } else return ItemStack.EMPTY;
+        } else return ItemStack.EMPTY;
+        if (stack.isEmpty()) slot.set(ItemStack.EMPTY); else slot.setChanged();
         return copy;
     }
 
     @Override
     public void removed(@NotNull Player p) {
         super.removed(p);
-        this.clearContainer(p, cardContainer);
+        this.clearContainer(p, this.cardContainer);
     }
 
     @Override
     public boolean stillValid(@NotNull Player p) {
-        ItemStack held = handheldSlotIndex == 40 ? p.getOffhandItem() : p.getInventory().getItem(handheldSlotIndex);
-        return held.getItem() instanceof ProgrammerItem;
+        return handheldSlotIndex < 0 || p.getInventory().getItem(handheldSlotIndex).getItem() instanceof ProgrammerItem;
     }
 
     private static class GhostSlot extends Slot {
-        public GhostSlot(Container container, int slot, int x, int y) {
+        private final java.util.function.BooleanSupplier activeSupplier;
+        public GhostSlot(Container container, int slot, int x, int y, java.util.function.BooleanSupplier activeSupplier) {
             super(container, slot, x, y);
+            this.activeSupplier = activeSupplier;
         }
-
-        @Override
-        public boolean mayPlace(@NotNull ItemStack stack) {
-            return false;
-        }
-
-        @Override
-        public boolean mayPickup(@NotNull Player player) {
-            return false;
-        }
+        @Override public boolean isActive() { return activeSupplier.getAsBoolean(); }
+        @Override public int getMaxStackSize() { return 999999; }
+        @Override public boolean mayPlace(@NotNull ItemStack stack) { return false; }
+        @Override public boolean mayPickup(@NotNull Player player) { return false; }
     }
 }

@@ -12,6 +12,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.level.Level;
+import net.neoforged.neoforge.fluids.FluidStack;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.LinkedHashMap;
@@ -58,20 +59,29 @@ public class PunchCardItem extends Item {
                 ? Component.literal("Processing").withStyle(ChatFormatting.GOLD)
                 : Component.literal("Assembly").withStyle(ChatFormatting.AQUA)));
 
-        tooltip.accept(Component.literal("Output: ").withStyle(ChatFormatting.GRAY)
-            .append(Component.literal(data.output().getCount() + "x ").withStyle(ChatFormatting.WHITE))
-            .append(data.output().getHoverName().copy().withStyle(ChatFormatting.GREEN)));
+        for (ItemStack out : data.condensedOutputs()) {
+            tooltip.accept(Component.literal("Output: ").withStyle(ChatFormatting.GRAY)
+                .append(Component.literal(out.getCount() + "x ").withStyle(ChatFormatting.WHITE))
+                .append(out.getHoverName().copy().withStyle(ChatFormatting.GREEN)));
+        }
+        for (FluidStack fOut : data.condensedFluidOutputs()) {
+            tooltip.accept(Component.literal("Fluid Out: ").withStyle(ChatFormatting.GRAY)
+                .append(Component.literal(fOut.getAmount() + " mB ").withStyle(ChatFormatting.WHITE))
+                .append(fOut.getHoverName().copy().withStyle(ChatFormatting.AQUA)));
+        }
 
         Map<String, Integer> counts = new LinkedHashMap<>();
-        for (ItemStack in : data.inputs()) {
-            if (!in.isEmpty()) {
-                counts.merge(in.getHoverName().getString(), in.getCount(), Integer::sum);
-            }
+        for (ItemStack in : data.condensedInputs()) {
+            counts.merge(in.getHoverName().getString(), in.getCount(), Integer::sum);
         }
-        if (!counts.isEmpty()) {
+        var fluidIns = data.condensedFluidInputs();
+        if (!counts.isEmpty() || !fluidIns.isEmpty()) {
             tooltip.accept(Component.literal("Inputs:").withStyle(ChatFormatting.GRAY));
             for (var entry : counts.entrySet()) {
                 tooltip.accept(Component.literal("  " + entry.getValue() + "x " + entry.getKey()).withStyle(ChatFormatting.DARK_AQUA));
+            }
+            for (FluidStack fIn : fluidIns) {
+                tooltip.accept(Component.literal("  " + fIn.getAmount() + " mB " + fIn.getHoverName().getString()).withStyle(ChatFormatting.BLUE));
             }
         }
         tooltip.accept(Component.literal("Shift + Right-Click to clear").withStyle(ChatFormatting.DARK_GRAY));

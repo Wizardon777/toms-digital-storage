@@ -43,6 +43,7 @@ import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemStackHandler;
 import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.fluid.FluidResource;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 import net.neoforged.neoforge.transfer.transaction.Transaction;
 
@@ -68,6 +69,8 @@ public class ProcessorBlockEntity extends BlockEntity implements MenuProvider {
     private boolean awaitingMachineOutput = false;
     private ItemStack pendingMachineOutput = ItemStack.EMPTY;
     private int pendingMachineCount = 0;
+    private FluidStack pendingMachineFluid = FluidStack.EMPTY;
+    private int pendingMachineFluidMb = 0;
     private final ArrayList<ItemStack> inFlightOutputs = new ArrayList<>();
     private final ArrayList<Long> inFlightBaselineCounts = new ArrayList<>();
 
@@ -213,6 +216,7 @@ public class ProcessorBlockEntity extends BlockEntity implements MenuProvider {
 
     public record ActiveJobSnapshot(
         ItemStack output,
+        FluidStack fluidOutput,
         int batchesRemaining,
         int statusCode
     ) {}
@@ -221,15 +225,48 @@ public class ProcessorBlockEntity extends BlockEntity implements MenuProvider {
         List<ActiveJobSnapshot> list = new ArrayList<>();
         for (ItemStack inflight : inFlightOutputs) {
             if (!inflight.isEmpty() && inflight.getCount() > 0) {
-                list.add(new ActiveJobSnapshot(inflight.copy(), 1, STATUS_CRAFTING));
+                list.add(new ActiveJobSnapshot(inflight.copy(), FluidStack.EMPTY, 1, STATUS_CRAFTING));
             }
+        }
+        if (awaitingMachineOutput && !pendingMachineFluid.isEmpty()) {
+            list.add(new ActiveJobSnapshot(ItemStack.EMPTY, pendingMachineFluid.copyWithAmount(Math.max(1, pendingMachineFluidMb)), 1, STATUS_CRAFTING));
         }
         for (int i = 0; i < jobQueue.size(); i++) {
             CraftJob job = jobQueue.get(i);
             int rowStatus = (i == 0 && !awaitingMachineOutput) ? statusCode : STATUS_IDLE;
-            list.add(new ActiveJobSnapshot(job.card().output().copy(), job.batchesRemaining(), rowStatus));
+            FluidStack fOut = (job.card().output().isEmpty() && !job.card().fluidOutputs().isEmpty())
+                ? job.card().fluidOutputs().get(0).copyWithAmount(Math.max(1, job.card().fluidOutputs().get(0).getAmount()))
+                : FluidStack.EMPTY;
+            list.add(new ActiveJobSnapshot(job.card().output().copy(), fOut, job.batchesRemaining(), rowStatus));
         }
         return list;
+    }
+
+    public boolean cancelMatchingFluidJob(FluidStack targetFluid) {
+        if (targetFluid.isEmpty()) return false;
+        if (awaitingMachineOutput && !pendingMachineFluid.isEmpty()
+            && FluidStack.isSameFluidSameComponents(pendingMachineFluid, targetFluid)) {
+            awaitingMachineOutput = false;
+            pendingMachineFluid = FluidStack.EMPTY;
+            pendingMachineFluidMb = 0;
+            progress = 0;
+            statusCode = STATUS_IDLE;
+            setChanged();
+            return true;
+        }
+        for (int i = 0; i < jobQueue.size(); i++) {
+            PunchCardData card = jobQueue.get(i).card();
+            if (card.output().isEmpty() && !card.fluidOutputs().isEmpty() && FluidStack.isSameFluidSameComponents(card.fluidOutputs().get(0), targetFluid)) {
+                jobQueue.remove(i);
+                if (i == 0) {
+                    progress = 0;
+                    statusCode = jobQueue.isEmpty() ? STATUS_IDLE : STATUS_CRAFTING;
+                }
+                setChanged();
+                return true;
+            }
+        }
+        return false;
     }
 
     public boolean cancelMatchingJob(ItemStack targetOutput) {
@@ -267,6 +304,8 @@ public class ProcessorBlockEntity extends BlockEntity implements MenuProvider {
         awaitingMachineOutput = false;
         pendingMachineOutput = ItemStack.EMPTY;
         pendingMachineCount = 0;
+        pendingMachineFluid = FluidStack.EMPTY;
+        pendingMachineFluidMb = 0;
         progress = 0;
         statusCode = STATUS_IDLE;
         setChanged();
@@ -384,13 +423,15 @@ public class ProcessorBlockEntity extends BlockEntity implements MenuProvider {
         reconcileInFlightOutputs(serverLevel, drives, connectors);
 
         // 1. If waiting on an external processing machine, pull finished outputs back into storage
-        if (awaitingMachineOutput && !pendingMachineOutput.isEmpty()) {
+        if (awaitingMachineOutput && (!pendingMachineOutput.isEmpty() || !pendingMachineFluid.isEmpty())) {
             setActiveLight(serverLevel, true);
             statusCode = STATUS_CRAFTING;
-            int pulled = pullFromAdjacentMachine(serverLevel, drives, connectors, pendingMachineOutput, pendingMachineCount);
+            int pulled = !pendingMachineOutput.isEmpty() ? pullFromAdjacentMachine(serverLevel, drives, connectors, pendingMachineOutput, pendingMachineCount) : 0;
+            int pulledMb = !pendingMachineFluid.isEmpty() ? pullFluidFromAdjacentMachine(serverLevel, drives, pendingMachineFluid, pendingMachineFluidMb) : 0;
+            if (pulledMb > 0) { pendingMachineFluidMb -= pulledMb; if (pendingMachineFluidMb <= 0) { pendingMachineFluid = FluidStack.EMPTY; pendingMachineFluidMb = 0; } setChanged(); }
             if (pulled > 0) {
                 pendingMachineCount -= pulled;
-                if (pendingMachineCount <= 0) {
+                if (pendingMachineCount <= 0 && pendingMachineFluidMb <= 0) {
                     awaitingMachineOutput = false;
                     pendingMachineOutput = ItemStack.EMPTY;
                     pendingMachineCount = 0;
@@ -418,7 +459,7 @@ public class ProcessorBlockEntity extends BlockEntity implements MenuProvider {
                 continue;
             }
             if (c.processing()) {
-                if (!hasAdjacentMachine(serverLevel) || !canInsertAllIntoMachine(serverLevel, c.condensedInputs())) {
+                if ((!c.condensedInputs().isEmpty() && !canInsertAllIntoMachine(serverLevel, c.condensedInputs())) || !canInsertAllFluidsIntoMachine(serverLevel, c.condensedFluidInputs())) {
                     if (i == 0) fallbackStatus = STATUS_NO_MACHINE;
                     continue;
                 }
@@ -473,7 +514,7 @@ public class ProcessorBlockEntity extends BlockEntity implements MenuProvider {
                 } else {
                 // PROCESSING MODE: Push inputs into adjacent machine and wait for output
                 ArrayList<ItemStack> condensed = targetCard.condensedInputs();
-                if (!canInsertAllIntoMachine(serverLevel, condensed)) {
+                if ((!condensed.isEmpty() && !canInsertAllIntoMachine(serverLevel, condensed)) || !canInsertAllFluidsIntoMachine(serverLevel, targetCard.condensedFluidInputs())) {
                 statusCode = STATUS_NO_MACHINE;
                 return;
                 }
@@ -484,11 +525,15 @@ public class ProcessorBlockEntity extends BlockEntity implements MenuProvider {
                 for (ItemStack req : condensed) {
                 insertIntoAdjacentMachine(serverLevel, req.copy());
                 }
-                addInFlightOutput(serverLevel, drives, connectors, targetCard.output().copy());
+                for (FluidStack fReq : targetCard.condensedFluidInputs()) {
+                insertFluidIntoAdjacentMachine(serverLevel, fReq.copy());
+                }
+                for (ItemStack cOut : targetCard.condensedOutputs()) addInFlightOutput(serverLevel, drives, connectors, cOut.copy());
                 if (waitForMachineOutput) {
                 awaitingMachineOutput = true;
                 pendingMachineOutput = targetCard.output().copyWithCount(1);
                 pendingMachineCount = targetCard.output().getCount();
+                if (!targetCard.condensedFluidOutputs().isEmpty()) { FluidStack fOut = targetCard.condensedFluidOutputs().get(0); pendingMachineFluid = fOut.copyWithAmount(1); pendingMachineFluidMb = fOut.getAmount(); }
                 } else {
                 awaitingMachineOutput = false;
                 pendingMachineOutput = ItemStack.EMPTY;
@@ -612,7 +657,104 @@ public class ProcessorBlockEntity extends BlockEntity implements MenuProvider {
                 }
                 return pulledTotal;
                 }
-                // --- Network Input Check & Extraction ---
+            
+    private boolean canInsertAllFluidsIntoMachine(ServerLevel level, ArrayList<FluidStack> fluids) {
+        if (fluids.isEmpty()) return true;
+        for (Direction dir : getMachineSearchOrder()) {
+            BlockPos adj = worldPosition.relative(dir);
+            if (isStorageCableOrConnector(level, adj)) continue;
+            ResourceHandler<FluidResource> rh = level.getCapability(Capabilities.Fluid.BLOCK, adj, dir.getOpposite());
+            if (rh != null) {
+                try (var tx = Transaction.openRoot()) {
+                    boolean allFit = true;
+                    for (FluidStack fs : fluids) {
+                        if (rh.insert(FluidResource.of(fs), fs.getAmount(), tx) < fs.getAmount()) { allFit = false; break; }
+                    }
+                    if (allFit) return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private void insertFluidIntoAdjacentMachine(ServerLevel level, FluidStack stack) {
+        int rem = stack.getAmount();
+        for (Direction dir : getMachineSearchOrder()) {
+            if (rem <= 0) return;
+            BlockPos adj = worldPosition.relative(dir);
+            if (isStorageCableOrConnector(level, adj)) continue;
+            ResourceHandler<FluidResource> rh = level.getCapability(Capabilities.Fluid.BLOCK, adj, dir.getOpposite());
+            if (rh != null) {
+                try (var tx = Transaction.openRoot()) {
+                    int ins = rh.insert(FluidResource.of(stack), rem, tx);
+                    if (ins > 0) { tx.commit(); rem -= ins; }
+                }
+            }
+        }
+    }
+
+    private int pullFluidFromAdjacentMachine(ServerLevel level, ArrayList<DiskDriveBlockEntity> drives, FluidStack target, int maxMb) {
+        int pulled = 0;
+        FluidResource res = FluidResource.of(target);
+        for (Direction dir : getMachineSearchOrder()) {
+            if (pulled >= maxMb) break;
+            BlockPos adj = worldPosition.relative(dir);
+            if (isStorageCableOrConnector(level, adj)) continue;
+            ResourceHandler<FluidResource> rh = level.getCapability(Capabilities.Fluid.BLOCK, adj, dir.getOpposite());
+            if (rh != null) {
+                try (var tx = Transaction.openRoot()) {
+                    int ext = rh.extract(res, maxMb - pulled, tx);
+                    if (ext > 0) {
+                        int stored = insertFluidIntoNetwork(level, drives, target, ext);
+                        if (stored > 0) {
+                            try (var tx2 = Transaction.openRoot()) {
+                                int actual = rh.extract(res, stored, tx2);
+                                if (actual > 0) { tx2.commit(); pulled += actual; }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return pulled;
+    }
+
+    private int insertFluidIntoNetwork(ServerLevel level, ArrayList<DiskDriveBlockEntity> drives, FluidStack resource, int amountMb) {
+        int rem = amountMb;
+        DiskStorageManager mgr = DiskStorageManager.get(level);
+        for (DiskDriveBlockEntity drive : drives) {
+            if (rem <= 0) break;
+            boolean changed = false;
+            IItemHandler disks = drive.getDiskInventory();
+            for (int i = 0; i < disks.getSlots() && rem > 0; i++) {
+                ItemStack ds = disks.getStackInSlot(i);
+                if (!(ds.getItem() instanceof FluidStorageDiskItem di)) continue;
+                UUID uuid = ds.get(ModDataComponents.DISK_UUID.get());
+                if (uuid == null) continue;
+                long free = di.getCapacityMb() == Long.MAX_VALUE ? Long.MAX_VALUE : di.getCapacityMb() - mgr.getTotalStoredMb(uuid);
+                if (free <= 0) continue;
+                boolean merged = false;
+                for (StoredFluidEntry e : mgr.getOrCreateFluidDisk(uuid)) {
+                    if (e.matches(resource)) {
+                        int step = (int) Math.min(rem, free);
+                        e.grow(step); rem -= step; merged = true; break;
+                    }
+                }
+                if (!merged && rem > 0) {
+                    int step = (int) Math.min(rem, free);
+                    mgr.getOrCreateFluidDisk(uuid).add(new StoredFluidEntry(resource, step));
+                    rem -= step;
+                }
+                ds.set(ModDataComponents.FLUID_DISK_STATS.get(), new FluidDiskStats(mgr.getTotalStoredMb(uuid), di.getCapacityMb()));
+                changed = true;
+            }
+            if (changed) { drive.setChanged(); drive.refreshLedStates(); }
+        }
+        if (amountMb - rem > 0) mgr.markUpdated();
+        return amountMb - rem;
+    }
+
+    // --- Network Input Check & Extraction ---
                 public long countAvailableInNetwork(ServerLevel serverLevel, ItemStack target) {
 if (target.isEmpty()) return 0L;
 ArrayList<DiskDriveBlockEntity> drives = getConnectedDrives(serverLevel);
@@ -629,6 +771,9 @@ return 0L;
 }
 
 public boolean hasInputsForBatches(ServerLevel serverLevel, PunchCardData card, int batches) {
+        for (FluidStack fReq : card.condensedFluidInputs()) {
+            if (countFluidInNetwork(serverLevel, getConnectedDrives(serverLevel), fReq) < (long) fReq.getAmount() * batches) return false;
+        }
 if (batches <= 0) return false;
 ArrayList<DiskDriveBlockEntity> drives = getConnectedDrives(serverLevel);
 ArrayList<IInventoryAccess> connectors = getConnectedConnectors(serverLevel);
@@ -651,6 +796,9 @@ return true;
 }
 
 private boolean hasInputsInNetwork(ServerLevel serverLevel, ArrayList<DiskDriveBlockEntity> drives, ArrayList<IInventoryAccess> connectors, PunchCardData card) {
+        for (FluidStack fReq : card.condensedFluidInputs()) {
+            if (countFluidInNetwork(serverLevel, drives, fReq) < fReq.getAmount()) return false;
+        }
                 long emptyBuckets = countInNetwork(drives, connectors, new ItemStack(Items.BUCKET));
                 for (ItemStack req : card.condensedInputs()) {
                 long have = countInNetwork(drives, connectors, req);
@@ -669,6 +817,9 @@ private boolean hasInputsInNetwork(ServerLevel serverLevel, ArrayList<DiskDriveB
                 }
                 private boolean consumeInputsFromNetwork(ServerLevel serverLevel, ArrayList<DiskDriveBlockEntity> drives, ArrayList<IInventoryAccess> connectors, PunchCardData card) {
                 if (!hasInputsInNetwork(serverLevel, drives, connectors, card)) return false;
+        for (FluidStack fReq : card.condensedFluidInputs()) {
+            extractFluidFromNetwork(serverLevel, drives, fReq, fReq.getAmount());
+        }
                 for (ItemStack req : card.condensedInputs()) {
                 long have = countInNetwork(drives, connectors, req);
                 if (have >= req.getCount()) {
