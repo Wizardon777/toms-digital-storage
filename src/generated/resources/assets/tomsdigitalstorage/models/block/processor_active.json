@@ -1,12 +1,12 @@
 {
   "parent": "minecraft:block/cube",
   "textures": {
-    "down": "tomsdigitalstorage:block/processor_side_s",
+    "down": "tomsdigitalstorage:block/processor_bottom_arrow",
     "east": "tomsdigitalstorage:block/processor_side_e",
     "north": "tomsdigitalstorage:block/processor_front_active",
     "particle": "tomsdigitalstorage:block/processor_top",
     "south": "tomsdigitalstorage:block/processor_top",
-    "up": "tomsdigitalstorage:block/processor_side_n",
+    "up": "tomsdigitalstorage:block/processor_top_arrow",
     "west": "tomsdigitalstorage:block/processor_side_w"
   }
 }

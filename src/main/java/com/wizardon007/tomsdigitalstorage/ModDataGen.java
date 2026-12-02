@@ -584,8 +584,8 @@ public class ModDataGen {
                 	 TextureMapping processorTex = new TextureMapping()
     .put(TextureSlot.NORTH, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/processor_front")))
     .put(TextureSlot.SOUTH, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/processor_top")))
-    .put(TextureSlot.UP, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/processor_side_n")))
-    .put(TextureSlot.DOWN, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/processor_side_s")))
+    .put(TextureSlot.UP, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/processor_top_arrow")))
+    .put(TextureSlot.DOWN, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/processor_bottom_arrow")))
     .put(TextureSlot.WEST, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/processor_side_w")))
     .put(TextureSlot.EAST, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/processor_side_e")))
     .put(TextureSlot.PARTICLE, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/processor_top")));
@@ -593,8 +593,8 @@ public class ModDataGen {
 TextureMapping processorActiveTex = new TextureMapping()
     .put(TextureSlot.NORTH, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/processor_front_active")))
     .put(TextureSlot.SOUTH, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/processor_top")))
-    .put(TextureSlot.UP, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/processor_side_n")))
-    .put(TextureSlot.DOWN, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/processor_side_s")))
+    .put(TextureSlot.UP, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/processor_top_arrow")))
+    .put(TextureSlot.DOWN, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/processor_bottom_arrow")))
     .put(TextureSlot.WEST, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/processor_side_w")))
     .put(TextureSlot.EAST, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/processor_side_e")))
     .put(TextureSlot.PARTICLE, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/processor_top")));

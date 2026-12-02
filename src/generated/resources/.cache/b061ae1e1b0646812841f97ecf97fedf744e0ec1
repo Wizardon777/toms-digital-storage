@@ -1,4 +1,4 @@
-// 26.1.2	2026-12-01T22:22:14.83720138	Model Definitions - tomsdigitalstorage
+// 26.1.2	2026-12-02T10:45:07.139775353	Model Definitions - tomsdigitalstorage
 b91ce39165568704b4b3ebfb3784a3e20c450902 assets/tomsdigitalstorage/blockstates/advanced_inventory_hopper.json
 675d165d897b3692d6df7560b9ad529b44d97f87 assets/tomsdigitalstorage/blockstates/autocrafter.json
 43bbc7af714d88a62dbe409ae0cfe12b70c50bc4 assets/tomsdigitalstorage/blockstates/disk_drive.json
@@ -61,8 +61,8 @@ c30308bc1a66405d4c7513db3739e500e4d5d447 assets/tomsdigitalstorage/models/block/
 30909444cdaf08570bea2dcdcfe6e9c9b92d6f95 assets/tomsdigitalstorage/models/block/disk_workbench.json
 9e4e8b9b6678fa7d172208f6e132687305ccd93d assets/tomsdigitalstorage/models/block/fluid_inventory_connector.json
 1bbd9caa2bb2fef1c52326a1b51ba569d38bd4cd assets/tomsdigitalstorage/models/block/fluid_storage_terminal.json
-7284721812a6291f296781489775b3aa01227a52 assets/tomsdigitalstorage/models/block/processor.json
-3fcacdbcd71aa320665c77ed7e6d11a0d98146a7 assets/tomsdigitalstorage/models/block/processor_active.json
+c2716729121186050059cda7e6b2d3a09b95a402 assets/tomsdigitalstorage/models/block/processor.json
+db0ec6ca6270fc31c15fd2ebc63b3856f5918b7b assets/tomsdigitalstorage/models/block/processor_active.json
 843013275281ad31a8ee113b83f820e1f69d8dee assets/tomsdigitalstorage/models/block/wireless_connector.json
 f5b2fb539bb5afc094ebd8ab1d2135c123621aec assets/tomsdigitalstorage/models/block/wireless_connector_active.json
 543e1aa53103f5a9fe25ee5df9b783f85498d521 assets/tomsdigitalstorage/models/item/1024k_fluid_storage_disk.json
