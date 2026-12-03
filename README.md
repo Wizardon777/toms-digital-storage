@@ -28,6 +28,12 @@ A digital item and fluid storage addon for **Tom's Simple Storage Mod** on **Min
 * **Fluid Terminals & Storage Tab:** Access, fill, and drain stored fluids from either the dedicated **Fluid Storage Terminal** or the **Fluids** tab inside Tom's Storage Terminals.
 * **Tank Connectors:** Connect external tanks and multi-block tank structures to your cable network using the **Fluid Inventory Connector** and **Fluid Inventory Cable Connector**.
 
+### XP Storage Unit & Liquid XP
+
+- **High-Capacity XP Tank:** Stores up to **1,000,000 XP** (**20,000,000 mB** of **Liquid XP**) with direct GUI buttons to deposit or withdraw **1 level**, **10 levels**, or **all levels**, plus a live tank fill level bar.
+- **Network & Bucket Support:** Integrates directly with your **Tom's Simple Storage** fluid network, supports **Liquid XP Buckets**, and exposes standard NeoForge fluid handler capabilities.
+- **Auto-Pickup Upgrade:** Installing an **Auto-Pickup Upgrade** automatically collects nearby XP orbs in a **5×5×5** area around the unit.
+
 ### Autocrafter & On-Demand Processing
 * **Autocrafter:** Automates 3×3 crafting recipes (including fluid bucket recipes drawn straight from digital fluid disks) with **Keep Stock**, **Continuous**, and **Redstone** modes plus an **ON / OFF** power toggle.
 * **Processor & Punch Cards:** Encode 3×3 assembly or machine processing recipes onto **Punch Cards** with the **Handheld Programmer**, install up to 8 cards in a **Processor** (with Overclock Upgrade support), and request crafts directly from your Storage Terminal while tracking progress on the **Crafting Monitor**.
@@ -35,7 +41,7 @@ A digital item and fluid storage addon for **Tom's Simple Storage Mod** on **Min
 ### Sign Links, Wireless Connector & Portable Terminal
 * **Item & Fluid Sign Links:** Compact cable- or wall-mounted display panels showing live network stock with quick deposit and withdrawal interactions.
 * **Wireless Connector:** Bridges remote networks using a bound Wireless or Advanced Wireless Terminal, with optional **Interdimensional Upgrade** support for unlimited cross-dimensional range.
-* **Portable Terminal:** Wearable Curios backpack (or handheld item) giving you wireless access to your inserted Storage Disks anywhere, with an optional **Auto-Pickup Upgrade**.
+* **Portable Terminal:** Wearable Curios backpack (or handheld item) giving you wireless access to your inserted Storage Disks anywhere, with an optional **Auto-Pickup Upgrade** (also compatible with the **XP Storage Unit**).
 
 ### Disk Utilities
 * **Disk Workbench:** Partition disks with up to 18 Whitelist or Blacklist ghost filters and toggle **Void Overflow** protection.
