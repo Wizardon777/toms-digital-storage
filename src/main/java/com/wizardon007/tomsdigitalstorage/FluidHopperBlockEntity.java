@@ -197,7 +197,8 @@ public class FluidHopperBlockEntity extends BlockEntity implements MenuProvider 
             || state.getBlock() instanceof InventoryConnectorBlock
             || state.getBlock() instanceof AbstractStorageTerminalBlock
             || level.getBlockEntity(pos) instanceof IInventoryConnector
-            || level.getBlockEntity(pos) instanceof DiskDriveBlockEntity;
+            || level.getBlockEntity(pos) instanceof DiskDriveBlockEntity
+            || level.getBlockEntity(pos) instanceof XpStorageUnitBlockEntity;
     }
 
     public void serverTick() {
@@ -220,7 +221,8 @@ public class FluidHopperBlockEntity extends BlockEntity implements MenuProvider 
         if (externalTank == null) return;
 
         List<DiskDriveBlockEntity> drives = getConnectedDrives(serverLevel);
-        if (drives.isEmpty()) return;
+        List<XpStorageUnitBlockEntity> xpUnits = getConnectedXpUnits(serverLevel);
+        if (drives.isEmpty() && xpUnits.isEmpty()) return;
 
         DiskStorageManager manager = DiskStorageManager.get(serverLevel);
         int budget = getTransferPerCycleMb();
@@ -239,7 +241,7 @@ public class FluidHopperBlockEntity extends BlockEntity implements MenuProvider 
                 try (var tx = Transaction.openRoot()) {
                     int pulled = externalTank.extract(slot, res, toPull, tx);
                     if (pulled > 0) {
-                        int inserted = insertIntoDrives(drives, manager, res.toStack(pulled), pulled);
+                        int inserted = insertIntoNetwork(xpUnits, drives, manager, res.toStack(pulled), pulled, tx);
                         if (inserted == pulled) {
                             tx.commit();
                             budget -= inserted;
@@ -250,6 +252,26 @@ public class FluidHopperBlockEntity extends BlockEntity implements MenuProvider 
         } else {
             // EXPORT: Fluid Storage Disks -> External Tank
             if (!blacklistMode && getActiveFilterCount() == 0) return;
+
+            for (XpStorageUnitBlockEntity unit : xpUnits) {
+                if (budget <= 0) break;
+                long availMb = unit.getStoredMb();
+                if (availMb <= 0L) continue;
+                Fluid xpFluid = ModFluids.LIQUID_XP_SOURCE.get();
+                if (!matchesFilter(xpFluid)) continue;
+                int toPush = (int) Math.min(budget, availMb);
+                FluidResource res = FluidResource.of(xpFluid);
+                try (var tx = Transaction.openRoot()) {
+                    int accepted = externalTank.insert(res, toPush, tx);
+                    if (accepted > 0) {
+                        int taken = unit.getFluidHandler().extract(0, res, accepted, tx);
+                        if (taken == accepted) {
+                            tx.commit();
+                            budget -= accepted;
+                        }
+                    }
+                }
+            }
 
             for (DiskDriveBlockEntity drive : drives) {
                 if (budget <= 0) break;
@@ -282,6 +304,34 @@ budget -= accepted;
 }
 }
 }
+private java.util.List<XpStorageUnitBlockEntity> getConnectedXpUnits(ServerLevel serverLevel) {
+    var units = new java.util.ArrayList<XpStorageUnitBlockEntity>();
+    for (BlockPos nodePos : StorageNetworkHelper.getAllConnectedPositions(serverLevel, worldPosition)) {
+        if (serverLevel.getBlockEntity(nodePos) instanceof XpStorageUnitBlockEntity unit) {
+            units.add(unit);
+        }
+    }
+    return units;
+}
+
+private static int insertIntoNetwork(java.util.List<XpStorageUnitBlockEntity> xpUnits, java.util.List<DiskDriveBlockEntity> drives, DiskStorageManager manager, FluidStack resource, int amountMb, net.neoforged.neoforge.transfer.transaction.TransactionContext tx) {
+    int remaining = amountMb;
+    if (!resource.isEmpty() && (resource.is(ModFluids.LIQUID_XP_SOURCE.get()) || resource.is(ModFluids.LIQUID_XP_FLOWING.get()))) {
+        FluidResource res = FluidResource.of(ModFluids.LIQUID_XP_SOURCE.get());
+        for (XpStorageUnitBlockEntity unit : xpUnits) {
+            if (remaining <= 0) break;
+            int accepted = unit.getFluidHandler().insert(0, res, remaining, tx);
+            if (accepted > 0) {
+                remaining -= accepted;
+            }
+        }
+    }
+    if (remaining > 0) {
+        remaining -= insertIntoDrives(drives, manager, resource, remaining);
+    }
+    return amountMb - remaining;
+}
+
 private java.util.List<DiskDriveBlockEntity> getConnectedDrives(ServerLevel serverLevel) {
 var drives = new java.util.ArrayList<DiskDriveBlockEntity>();
 for (BlockPos nodePos : StorageNetworkHelper.getAllConnectedPositions(serverLevel, worldPosition)) {
@@ -293,6 +343,7 @@ drives.sort(Comparator.comparingInt((DiskDriveBlockEntity d) -> d.getPriority().
 return drives;
 }
 private static int insertIntoDrives(java.util.List<DiskDriveBlockEntity> drives, DiskStorageManager manager, FluidStack resource, int amountMb) {
+if (XpHelper.isLiquidXp(resource)) return 0;
 int remaining = amountMb;
 for (DiskDriveBlockEntity drive : drives) {
 if (remaining <= 0) break;

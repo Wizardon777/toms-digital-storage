@@ -52,7 +52,8 @@ public class FluidConnectorBlockEntity extends BlockEntity {
             BlockPos neighbor = worldPosition.relative(dir);
             if (serverLevel.getBlockEntity(neighbor) instanceof DiskDriveBlockEntity
                 || serverLevel.getBlockEntity(neighbor) instanceof FluidConnectorBlockEntity
-                || serverLevel.getBlockEntity(neighbor) instanceof FluidHopperBlockEntity) {
+                || serverLevel.getBlockEntity(neighbor) instanceof FluidHopperBlockEntity
+                || serverLevel.getBlockEntity(neighbor) instanceof XpStorageUnitBlockEntity) {
                 continue;
             }
             ResourceHandler<FluidResource> handler = queryTank(serverLevel, neighbor, dir.getOpposite());

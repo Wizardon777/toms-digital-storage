@@ -23,6 +23,8 @@ public class ModCreativeTabs {
                 output.accept(ModItems.WIRELESS_CONNECTOR_ITEM.get());
                 output.accept(ModItems.FLUID_CONNECTOR_ITEM.get());
                 output.accept(ModBlocks.PROCESSOR.get());
+                output.accept(ModItems.XP_STORAGE_UNIT_ITEM.get());
+                output.accept(ModFluids.LIQUID_XP_BUCKET.get());
                 output.accept(ModItems.FLUID_HOPPER_ITEM.get()); output.accept(ModItems.ADVANCED_HOPPER_ITEM.get());
                 output.accept(ModItems.FLUID_CABLE_CONNECTOR_ITEM.get());
                 output.accept(ModItems.ITEM_SIGN_ITEM.get());

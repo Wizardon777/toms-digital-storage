@@ -424,6 +424,18 @@ public class ModDataGen {
         .unlockedBy("has_punch_card", has(ModItems.PUNCH_CARD.get()))
         .save(output);
 
+        shaped(RecipeCategory.MISC, ModBlocks.XP_STORAGE_UNIT.get())
+            .pattern("IEI")
+            .pattern("GBG")
+            .pattern("IQI")
+            .define('I', Items.IRON_INGOT)
+            .define('E', Items.EMERALD)
+            .define('G', Tags.Items.GLASS_BLOCKS)
+            .define('B', Items.EXPERIENCE_BOTTLE)
+            .define('Q', Items.QUARTZ)
+            .unlockedBy("has_experience_bottle", has(Items.EXPERIENCE_BOTTLE))
+            .save(output);
+
         shaped(RecipeCategory.MISC, ModBlocks.PROCESSOR.get())
         .pattern("ICI")
         .pattern("SPS")
@@ -435,6 +447,8 @@ public class ModDataGen {
         .define('R', Items.REDSTONE_BLOCK)
         .unlockedBy("has_punch_card", has(ModItems.PUNCH_CARD.get()))
         .save(output);
+
+
         
         }
 
@@ -526,6 +540,25 @@ public class ModDataGen {
             );
             itemModels.generateFlatItem(ModItems.OVERCLOCK_UPGRADE.get(), ModelTemplates.FLAT_ITEM);
             itemModels.generateFlatItem(ModItems.PROGRAMMER.get(), ModelTemplates.FLAT_ITEM);
+            itemModels.generateFlatItem(ModFluids.LIQUID_XP_BUCKET.get(), ModelTemplates.FLAT_ITEM);
+
+            TextureMapping xpUnitTex = new TextureMapping()
+                .put(TextureSlot.FRONT, TextureMapping.getBlockTexture(ModBlocks.XP_STORAGE_UNIT.get(), "_front"))
+                .put(TextureSlot.SIDE, TextureMapping.getBlockTexture(ModBlocks.XP_STORAGE_UNIT.get(), "_side"))
+                .put(TextureSlot.TOP, TextureMapping.getBlockTexture(ModBlocks.XP_STORAGE_UNIT.get(), "_top"));
+            Identifier xpUnitModel = ModelTemplates.CUBE_ORIENTABLE.create(
+                ModBlocks.XP_STORAGE_UNIT.get(), xpUnitTex, blockModels.modelOutput
+            );
+            blockModels.blockStateOutput.accept(
+                BlockModelGenerators.createSimpleBlock(ModBlocks.XP_STORAGE_UNIT.get(), BlockModelGenerators.plainVariant(xpUnitModel))
+                    .with(BlockModelGenerators.ROTATION_HORIZONTAL_FACING)
+            );
+            blockModels.blockStateOutput.accept(
+                BlockModelGenerators.createSimpleBlock(
+                    ModFluids.LIQUID_XP_BLOCK.get(),
+                    BlockModelGenerators.plainVariant(Identifier.withDefaultNamespace("block/water"))
+                )
+            );
 
             Identifier itemSignModel = Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/item_sign");
             blockModels.blockStateOutput.accept(
@@ -865,6 +898,10 @@ Identifier processorActiveModel = ModelTemplates.CUBE.createWithSuffix(
                     addItem(ModItems.OVERCLOCK_UPGRADE, "Overclock Upgrade");
                     addItem(ModItems.PROGRAMMER, "Programmer");
                     addBlock(ModBlocks.PROCESSOR, "Processor");
+                    addBlock(ModBlocks.XP_STORAGE_UNIT, "XP Storage Unit");
+                    addItem(ModFluids.LIQUID_XP_BUCKET, "Liquid XP Bucket");
+                    add("fluid.tomsdigitalstorage.liquid_xp", "Liquid XP");
+                    add("fluid_type.tomsdigitalstorage.liquid_xp", "Liquid XP");
 
                     }
             		}
@@ -887,10 +924,16 @@ Identifier processorActiveModel = ModelTemplates.CUBE.createWithSuffix(
             		dropSelf(ModBlocks.ITEM_SIGN.get());
             		dropSelf(ModBlocks.FLUID_SIGN.get());
             		dropSelf(ModBlocks.PROCESSOR.get());
+            		add(ModBlocks.XP_STORAGE_UNIT.get(), block -> net.minecraft.world.level.storage.loot.LootTable.lootTable().withPool(
+            		    this.applyExplosionCondition(block, net.minecraft.world.level.storage.loot.LootPool.lootPool()
+            		        .setRolls(net.minecraft.world.level.storage.loot.providers.number.ConstantValue.exactly(1.0F))
+            		        .add(net.minecraft.world.level.storage.loot.entries.LootItem.lootTableItem(block)
+            		            .apply(net.minecraft.world.level.storage.loot.functions.CopyComponentsFunction.copyComponentsFromBlockEntity(net.minecraft.world.level.storage.loot.parameters.LootContextParams.BLOCK_ENTITY)
+            		                .include(ModDataComponents.STORED_XP.get()))))));
            		}
             		@Override
             		protected Iterable<Block> getKnownBlocks() {
-            		return ModBlocks.BLOCKS.getEntries().stream().map(Holder::value)::iterator;
+            		return ModBlocks.BLOCKS.getEntries().stream().map(Holder::value).filter(b -> b != ModFluids.LIQUID_XP_BLOCK.get())::iterator;
             		}
             		}
             	    static class ModBlockTagsProvider extends BlockTagsProvider {
@@ -914,6 +957,7 @@ Identifier processorActiveModel = ModelTemplates.CUBE.createWithSuffix(
             	            .add(ModBlocks.ITEM_SIGN.get())
             	            .add(ModBlocks.FLUID_SIGN.get())
             	            .add(ModBlocks.PROCESSOR.get())
+            	            .add(ModBlocks.XP_STORAGE_UNIT.get())
             	        ;
 
             	        tag(BlockTags.NEEDS_STONE_TOOL)
@@ -930,6 +974,7 @@ Identifier processorActiveModel = ModelTemplates.CUBE.createWithSuffix(
             	            .add(ModBlocks.ITEM_SIGN.get())
             	            .add(ModBlocks.FLUID_SIGN.get())
             	            .add(ModBlocks.PROCESSOR.get())
+            	            .add(ModBlocks.XP_STORAGE_UNIT.get())
            	        ;
            	        }
             	    }

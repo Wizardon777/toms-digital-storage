@@ -42,4 +42,7 @@ public class ModMenus {
     public static final DeferredHolder<MenuType<?>, MenuType<ProcessorMenu>> PROCESSOR_MENU =
     	    MENUS.register("processor", () -> IMenuTypeExtension.create(ProcessorMenu::new));
 
+
+    public static final DeferredHolder<MenuType<?>, MenuType<XpStorageUnitMenu>> XP_STORAGE_UNIT_MENU =
+        MENUS.register("xp_storage_unit", () -> IMenuTypeExtension.create(XpStorageUnitMenu::new));
 }

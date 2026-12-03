@@ -1,4 +1,4 @@
-// 26.1.2	2026-12-01T22:38:04.74505861	Tom's Digital Storage Recipes
+// 26.1.2	2026-12-03T11:00:27.910537647	Tom's Digital Storage Recipes
 5d11645436a8d9e6e17be86c33e95731ca60c06b data/minecraft/advancement/recipes/misc/disassemble_1024k_disk.json
 847be2a7e2069cd14bb8d90612c56d85505e0ffb data/minecraft/advancement/recipes/misc/disassemble_1024k_fluid_storage_disk.json
 227c0b206e2180c74c70cb541bd97cdf18656535 data/minecraft/advancement/recipes/misc/disassemble_16k_disk.json
@@ -65,6 +65,7 @@ d17930e4d5928e541151b3198b70979ee9c3fa1f data/tomsdigitalstorage/advancement/rec
 209e7ad6e364d023564aca9c6b7636667c7f9224 data/tomsdigitalstorage/advancement/recipes/misc/storage_part_1024k.json
 dbe15ef52eb7a6cbf705539c0e5ab2d0325fadeb data/tomsdigitalstorage/advancement/recipes/misc/storage_part_256k.json
 c96f71cb7d54c64a706eddf9d0c6203b70ca2a34 data/tomsdigitalstorage/advancement/recipes/misc/wireless_connector.json
+47b4627d550edebde42a38208a1466a6d8acb4fa data/tomsdigitalstorage/advancement/recipes/misc/xp_storage_unit.json
 9f4d6f24a7e586f732cc8028efe802cdc08fa0f4 data/tomsdigitalstorage/advancement/recipes/tools/portable_disk_terminal.json
 1ba8063b6cf1caee1bc0045b3d7239c72255918c data/tomsdigitalstorage/recipe/1024k_fluid_storage_disk.json
 cf1b7d761235f56e97d9fe11c4272a683eb9f28c data/tomsdigitalstorage/recipe/16k_fluid_storage_disk.json
@@ -105,3 +106,4 @@ ab2ea7e7aa79bc23e600f58cfc1deda33d8677b0 data/tomsdigitalstorage/recipe/storage_
 91564bfb1d50d3b43a8df21ff008912867c02a58 data/tomsdigitalstorage/recipe/storage_part_1024k.json
 8741bac44747b4a29e8e66ae59c33329439fbf1f data/tomsdigitalstorage/recipe/storage_part_256k.json
 10e908de8b2f615199f8daf7567bfb17cc5aa5b6 data/tomsdigitalstorage/recipe/wireless_connector.json
+f9fc895af769c90ca1464e7f0289e6811dda6f83 data/tomsdigitalstorage/recipe/xp_storage_unit.json

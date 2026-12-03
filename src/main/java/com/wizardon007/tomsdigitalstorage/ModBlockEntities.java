@@ -77,4 +77,10 @@ public class ModBlockEntities {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<FluidCableConnectorBlockEntity>> FLUID_CABLE_CONNECTOR =
     	    BLOCK_ENTITIES.register("fluid_inventory_cable_connector",
     	        () -> new BlockEntityType<>(FluidCableConnectorBlockEntity::new, ModBlocks.FLUID_CABLE_CONNECTOR.get()));
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<XpStorageUnitBlockEntity>> XP_STORAGE_UNIT =
+        BLOCK_ENTITIES.register("xp_storage_unit", () -> new BlockEntityType<>(
+            XpStorageUnitBlockEntity::new,
+            Set.of(ModBlocks.XP_STORAGE_UNIT.get())
+        ));
 }

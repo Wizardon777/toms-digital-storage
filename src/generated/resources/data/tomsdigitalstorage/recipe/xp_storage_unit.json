@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "B": "minecraft:experience_bottle",
+    "E": "minecraft:emerald",
+    "G": "#c:glass_blocks",
+    "I": "minecraft:iron_ingot",
+    "Q": "minecraft:quartz"
+  },
+  "pattern": [
+    "IEI",
+    "GBG",
+    "IQI"
+  ],
+  "result": {
+    "id": "tomsdigitalstorage:xp_storage_unit"
+  }
+}

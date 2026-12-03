@@ -135,6 +135,7 @@ public class DiskFluidHandler implements ResourceHandler<FluidResource> {
     }
 
     private int insertInternal(ServerLevel serverLevel, FluidResource resource, int amount) {
+        if (XpHelper.isLiquidXp(resource)) return 0;
         DiskStorageManager manager = DiskStorageManager.get(serverLevel);
         IItemHandler disks = drive.getDiskInventory();
         int remaining = amount;

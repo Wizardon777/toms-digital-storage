@@ -156,10 +156,30 @@ public class TomsTerminalFluidOverlay {
         }
     }
 
+    private static void drawTabButton(GuiGraphicsExtractor graphics, AbstractStorageTerminalScreen<?> screen, int relMouseX, int relMouseY) {
+        TabRect tab = getTabBounds(screen);
+        int tx = tab.x() - screen.getGuiLeft();
+        int ty = tab.y() - screen.getGuiTop();
+        boolean hovered = relMouseX >= tx && relMouseX < tx + tab.w() && relMouseY >= ty && relMouseY < ty + tab.h();
+        graphics.fill(tx, ty, tx + tab.w(), ty + tab.h(), 0xFF000000);
+        graphics.fill(tx + 1, ty + 1, tx + tab.w() - 1, ty + tab.h() - 1, hovered ? 0xFF7E98C2 : 0xFF6B6B6B);
+        graphics.fill(tx + 1, ty + 1, tx + tab.w() - 2, ty + 2, hovered ? 0xFFB8D0F8 : 0xFFA8A8A8);
+        Component label = Component.literal(fluidMode ? "Items" : "Fluids");
+        int textX = tx + (tab.w() - Minecraft.getInstance().font.width(label)) / 2;
+        int textY = ty + (tab.h() - 8) / 2;
+        graphics.text(Minecraft.getInstance().font, label, textX, textY, 0xFFFFFFFF, true);
+    }
+
     @SubscribeEvent
     public static void onForegroundRender(ContainerScreenEvent.Render.Foreground event) {
-        if (!fluidMode || !(event.getContainerScreen() instanceof AbstractStorageTerminalScreen<?> screen)) return;
-        if (screen.getMenu() == null) return;
+        if (!(event.getContainerScreen() instanceof AbstractStorageTerminalScreen<?> screen)) return;
+        GuiGraphicsExtractor graphics = event.getGuiGraphics();
+        int relMouseX = event.getMouseX() - screen.getGuiLeft();
+        int relMouseY = event.getMouseY() - screen.getGuiTop();
+
+        drawTabButton(graphics, screen, relMouseX, relMouseY);
+
+        if (!fluidMode || screen.getMenu() == null) return;
 
         hideItemSlots(screen.getMenu());
 
@@ -168,10 +188,6 @@ public class TomsTerminalFluidOverlay {
             lastSyncMs = now;
             FluidNetworkSyncPayload.requestSync();
         }
-
-        GuiGraphicsExtractor graphics = event.getGuiGraphics();
-        int relMouseX = event.getMouseX() - screen.getGuiLeft();
-        int relMouseY = event.getMouseY() - screen.getGuiTop();
 
         int cols = 9;
         int rows = Math.max(1, screen.textureSlotCount);
@@ -256,22 +272,6 @@ public class TomsTerminalFluidOverlay {
             tip.add(Component.literal("Right-click empty hand to pull & fill Bucket").withStyle(ChatFormatting.DARK_AQUA));
             graphics.setComponentTooltipForNextFrame(Minecraft.getInstance().font, tip, event.getMouseX(), event.getMouseY());
         }
-    }
-
-    @SubscribeEvent
-    public static void onScreenRenderPost(ScreenEvent.Render.Post event) {
-        if (!(event.getScreen() instanceof AbstractStorageTerminalScreen<?> screen)) return;
-        GuiGraphicsExtractor graphics = event.getGuiGraphics();
-        TabRect tab = getTabBounds(screen);
-        boolean hovered = tab.contains(event.getMouseX(), event.getMouseY());
-        graphics.nextStratum();
-        graphics.fill(tab.x(), tab.y(), tab.x() + tab.w(), tab.y() + tab.h(), 0xFF000000);
-        graphics.fill(tab.x() + 1, tab.y() + 1, tab.x() + tab.w() - 1, tab.y() + tab.h() - 1, hovered ? 0xFF7E98C2 : 0xFF6B6B6B);
-        graphics.fill(tab.x() + 1, tab.y() + 1, tab.x() + tab.w() - 2, tab.y() + 2, hovered ? 0xFFB8D0F8 : 0xFFA8A8A8);
-        Component label = Component.literal(fluidMode ? "Items" : "Fluids");
-        int textX = tab.x() + (tab.w() - Minecraft.getInstance().font.width(label)) / 2;
-        int textY = tab.y() + (tab.h() - 8) / 2;
-        graphics.text(Minecraft.getInstance().font, label, textX, textY, 0xFFFFFFFF, true);
     }
 
     @SubscribeEvent

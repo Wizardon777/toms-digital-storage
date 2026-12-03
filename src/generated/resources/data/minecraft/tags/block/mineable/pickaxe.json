@@ -12,6 +12,7 @@
     "tomsdigitalstorage:wireless_connector",
     "tomsdigitalstorage:item_sign",
     "tomsdigitalstorage:fluid_sign",
-    "tomsdigitalstorage:processor"
+    "tomsdigitalstorage:processor",
+    "tomsdigitalstorage:xp_storage_unit"
   ]
 }

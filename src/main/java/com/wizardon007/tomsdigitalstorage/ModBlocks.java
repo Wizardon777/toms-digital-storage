@@ -108,4 +108,13 @@ public class ModBlocks {
     	    FluidCableConnectorBlock::new,
     	    () -> BlockBehaviour.Properties.of().mapColor(MapColor.WOOD).strength(2.5f).sound(SoundType.WOOD)
     	);
+
+    public static final DeferredBlock<XpStorageUnitBlock> XP_STORAGE_UNIT = BLOCKS.registerBlock(
+        "xp_storage_unit",
+        props -> new XpStorageUnitBlock(props
+            .mapColor(MapColor.METAL)
+            .sound(SoundType.METAL)
+            .strength(3.5f, 6.0f)
+            .requiresCorrectToolForDrops())
+    );
 }

@@ -149,12 +149,19 @@ injectVirtualCraftables(screen);
 @SubscribeEvent
 public static void onForegroundRender(ContainerScreenEvent.Render.Foreground event) {
 if (!(event.getContainerScreen() instanceof AbstractStorageTerminalScreen<?> screen)) return;
-StorageTerminalMenu menu = screen.getMenu();
-if (menu == null || menu.storageSlotList == null || patterns.isEmpty()) return;
 GuiGraphicsExtractor graphics = event.getGuiGraphics();
 var font = Minecraft.getInstance().font;
 int relMouseX = event.getMouseX() - screen.getGuiLeft();
 int relMouseY = event.getMouseY() - screen.getGuiTop();
+
+Rect jobsBtn = getMonitorButtonBounds(screen);
+Rect relJobsBtn = new Rect(jobsBtn.x() - screen.getGuiLeft(), jobsBtn.y() - screen.getGuiTop(), jobsBtn.w(), jobsBtn.h());
+String jobsLabel = activeJobs.isEmpty() ? "Jobs" : ("Jobs (" + activeJobs.size() + ")");
+int jobsTint = activeJobs.isEmpty() ? 0xFF9E9E9E : 0xFF7EA8B8;
+drawButton(graphics, font, relJobsBtn, jobsLabel, relMouseX, relMouseY, jobsTint, true);
+
+StorageTerminalMenu menu = screen.getMenu();
+if (menu == null || menu.storageSlotList == null || patterns.isEmpty()) return;
 for (StorageTerminalMenu.SlotStorage slot : menu.storageSlotList) {
 if (slot == null || slot.stack == null || slot.stack.getStack().isEmpty()) continue;
 NetworkCraftingPayload.CraftablePatternData pattern = findPattern(slot.stack.getStack());
@@ -378,12 +385,6 @@ GuiGraphicsExtractor graphics = event.getGuiGraphics();
 var font = Minecraft.getInstance().font;
 double mx = event.getMouseX();
 double my = event.getMouseY();
-
-// Render "Jobs" button on the top-right edge of the terminal
-Rect jobsBtn = getMonitorButtonBounds(screen);
-String jobsLabel = activeJobs.isEmpty() ? "Jobs" : ("Jobs (" + activeJobs.size() + ")");
-int jobsTint = activeJobs.isEmpty() ? 0xFF9E9E9E : 0xFF7EA8B8;
-drawButton(graphics, font, jobsBtn, jobsLabel, mx, my, jobsTint, true);
 
 if (monitorModalOpen) {
 renderMonitorModal(graphics, font, screen, mx, my);

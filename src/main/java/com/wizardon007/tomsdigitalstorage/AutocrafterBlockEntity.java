@@ -607,6 +607,10 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider 
                 if (serverLevel.getBlockEntity(pos) instanceof FluidConnectorBlockEntity fc) {
                 totalMb += fc.countFluidInAttachedTank(serverLevel, target);
                 }
+                if ((target.is(ModFluids.LIQUID_XP_SOURCE.get()) || target.is(ModFluids.LIQUID_XP_FLOWING.get()))
+                        && serverLevel.getBlockEntity(pos) instanceof XpStorageUnitBlockEntity unit) {
+                    totalMb += unit.getStoredMb();
+                }
                 }
                 return totalMb;
                 }
@@ -651,6 +655,17 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider 
                 if (remaining <= 0) break;
                 if (serverLevel.getBlockEntity(pos) instanceof FluidConnectorBlockEntity fc) {
                 remaining -= fc.extractFluidFromAttachedTank(serverLevel, target, remaining);
+                }
+                if (remaining > 0 && (target.is(ModFluids.LIQUID_XP_SOURCE.get()) || target.is(ModFluids.LIQUID_XP_FLOWING.get()))
+                        && serverLevel.getBlockEntity(pos) instanceof XpStorageUnitBlockEntity unit) {
+                    var res = net.neoforged.neoforge.transfer.fluid.FluidResource.of(ModFluids.LIQUID_XP_SOURCE.get());
+                    try (var tx = net.neoforged.neoforge.transfer.transaction.Transaction.openRoot()) {
+                        int taken = unit.getFluidHandler().extract(0, res, remaining, tx);
+                        if (taken > 0) {
+                            tx.commit();
+                            remaining -= taken;
+                        }
+                    }
                 }
                 }
                 return amountMb - remaining;

@@ -238,10 +238,32 @@ public class FluidSignBlockEntity extends BlockEntity {
                     for (FluidConnectorBlockEntity fc : findConnectedFluidConnectors(serverLevel)) {
                     totalMb += fc.countFluidInAttachedTank(serverLevel, target);
                     }
+                    if (target.is(ModFluids.LIQUID_XP_SOURCE.get()) || target.is(ModFluids.LIQUID_XP_FLOWING.get())) {
+                        for (BlockPos pos : StorageNetworkHelper.getAllConnectedPositions(serverLevel, worldPosition)) {
+                            if (serverLevel.getBlockEntity(pos) instanceof XpStorageUnitBlockEntity unit) {
+                                totalMb += unit.getStoredMb();
+                            }
+                        }
+                    }
                     return totalMb;
                     }
                     private int insertFluidIntoNetwork(ServerLevel serverLevel, FluidStack resource, int amountMb) {
                     int remaining = amountMb;
+                    if (resource.is(ModFluids.LIQUID_XP_SOURCE.get()) || resource.is(ModFluids.LIQUID_XP_FLOWING.get())) {
+                        var res = net.neoforged.neoforge.transfer.fluid.FluidResource.of(ModFluids.LIQUID_XP_SOURCE.get());
+                        for (BlockPos pos : StorageNetworkHelper.getAllConnectedPositions(serverLevel, worldPosition)) {
+                            if (remaining <= 0) break;
+                            if (serverLevel.getBlockEntity(pos) instanceof XpStorageUnitBlockEntity unit) {
+                                try (var tx = net.neoforged.neoforge.transfer.transaction.Transaction.openRoot()) {
+                                    int accepted = unit.getFluidHandler().insert(0, res, remaining, tx);
+                                    if (accepted > 0) {
+                                        tx.commit();
+                                        remaining -= accepted;
+                                    }
+                                }
+                            }
+                        }
+                    }
                     DiskStorageManager manager = DiskStorageManager.get(serverLevel);
                     for (DiskDriveBlockEntity drive : findConnectedDrives(serverLevel)) {
                     if (remaining <= 0) break;
@@ -331,6 +353,21 @@ public class FluidSignBlockEntity extends BlockEntity {
                     for (FluidConnectorBlockEntity fc : findConnectedFluidConnectors(serverLevel)) {
                     if (remaining <= 0) break;
                     remaining -= fc.extractFluidFromAttachedTank(serverLevel, target, remaining);
+                    }
+                    if (remaining > 0 && (target.is(ModFluids.LIQUID_XP_SOURCE.get()) || target.is(ModFluids.LIQUID_XP_FLOWING.get()))) {
+                        var res = net.neoforged.neoforge.transfer.fluid.FluidResource.of(ModFluids.LIQUID_XP_SOURCE.get());
+                        for (BlockPos pos : StorageNetworkHelper.getAllConnectedPositions(serverLevel, worldPosition)) {
+                            if (remaining <= 0) break;
+                            if (serverLevel.getBlockEntity(pos) instanceof XpStorageUnitBlockEntity unit) {
+                                try (var tx = net.neoforged.neoforge.transfer.transaction.Transaction.openRoot()) {
+                                    int taken = unit.getFluidHandler().extract(0, res, remaining, tx);
+                                    if (taken > 0) {
+                                        tx.commit();
+                                        remaining -= taken;
+                                    }
+                                }
+                            }
+                        }
                     }
                     return amountMb - remaining;
                     }

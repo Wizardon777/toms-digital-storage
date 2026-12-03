@@ -80,15 +80,16 @@ public record FluidNetworkSyncPayload(int action, int fluidId, int button, List<
 
             List<DiskDriveBlockEntity> drives = getConnectedDrives(serverLevel, terminalPos);
             List<FluidConnectorBlockEntity> connectors = getConnectedFluidConnectors(serverLevel, terminalPos);
+            List<XpStorageUnitBlockEntity> xpUnits = getConnectedXpUnits(serverLevel, terminalPos);
             DiskStorageManager manager = DiskStorageManager.get(serverLevel);
 
             if (payload.action == 1) {
-                handleBucketInteraction(player, menu, serverLevel, terminalPos, drives, connectors, manager, payload.fluidId, payload.button);
+                handleBucketInteraction(player, menu, serverLevel, terminalPos, drives, connectors, xpUnits, manager, payload.fluidId, payload.button);
             } else if (payload.action == 3) {
-                handleDrainInventorySlot(player, menu, serverLevel, drives, connectors, manager, payload.fluidId);
+                handleDrainInventorySlot(player, menu, serverLevel, drives, connectors, xpUnits, manager, payload.fluidId);
             }
 
-            List<FluidEntryData> snapshot = collectFluids(serverLevel, drives, connectors, manager);
+            List<FluidEntryData> snapshot = collectFluids(serverLevel, drives, connectors, xpUnits, manager);
             player.connection.send(new FluidNetworkSyncPayload(2, 0, 0, snapshot));
         });
     }
@@ -137,6 +138,55 @@ public record FluidNetworkSyncPayload(int action, int fluidId, int button, List<
         return connectors;
     }
 
+    private static List<XpStorageUnitBlockEntity> getConnectedXpUnits(ServerLevel serverLevel, BlockPos origin) {
+        List<XpStorageUnitBlockEntity> units = new ArrayList<>();
+        for (BlockPos pos : getAllNetworkPositions(serverLevel, origin)) {
+            if (serverLevel.getBlockEntity(pos) instanceof XpStorageUnitBlockEntity unit) {
+                units.add(unit);
+            }
+        }
+        return units;
+    }
+
+    private static boolean isLiquidXpFluid(FluidStack resource) {
+        return !resource.isEmpty()
+            && (resource.is(ModFluids.LIQUID_XP_SOURCE.get()) || resource.is(ModFluids.LIQUID_XP_FLOWING.get()));
+    }
+
+    private static int insertIntoXpUnits(List<XpStorageUnitBlockEntity> xpUnits, FluidStack resource, int amountMb) {
+        if (!isLiquidXpFluid(resource) || amountMb <= 0) return 0;
+        int remaining = amountMb;
+        var res = net.neoforged.neoforge.transfer.fluid.FluidResource.of(ModFluids.LIQUID_XP_SOURCE.get());
+        for (XpStorageUnitBlockEntity unit : xpUnits) {
+            if (remaining <= 0) break;
+            try (var tx = Transaction.openRoot()) {
+                int accepted = unit.getFluidHandler().insert(0, res, remaining, tx);
+                if (accepted > 0) {
+                    tx.commit();
+                    remaining -= accepted;
+                }
+            }
+        }
+        return amountMb - remaining;
+    }
+
+    private static int extractFromXpUnits(List<XpStorageUnitBlockEntity> xpUnits, FluidStack resource, int amountMb) {
+        if (!isLiquidXpFluid(resource) || amountMb <= 0) return 0;
+        int remaining = amountMb;
+        var res = net.neoforged.neoforge.transfer.fluid.FluidResource.of(ModFluids.LIQUID_XP_SOURCE.get());
+        for (XpStorageUnitBlockEntity unit : xpUnits) {
+            if (remaining <= 0) break;
+            try (var tx = Transaction.openRoot()) {
+                int taken = unit.getFluidHandler().extract(0, res, remaining, tx);
+                if (taken > 0) {
+                    tx.commit();
+                    remaining -= taken;
+                }
+            }
+        }
+        return amountMb - remaining;
+    }
+
     private static void mergeFluidEntry(List<StoredFluidEntry> merged, StoredFluidEntry entry) {
         if (entry.getAmount() <= 0) return;
         for (StoredFluidEntry ex : merged) {
@@ -149,7 +199,7 @@ public record FluidNetworkSyncPayload(int action, int fluidId, int button, List<
     }
 
     private static List<FluidEntryData> collectFluids(ServerLevel serverLevel, List<DiskDriveBlockEntity> drives,
-                                                      List<FluidConnectorBlockEntity> connectors, DiskStorageManager manager) {
+                                                      List<FluidConnectorBlockEntity> connectors, List<XpStorageUnitBlockEntity> xpUnits, DiskStorageManager manager) {
         List<StoredFluidEntry> merged = new ArrayList<>();
 
         // 1. Collect from Fluid Storage Disks
@@ -173,6 +223,14 @@ public record FluidNetworkSyncPayload(int action, int fluidId, int button, List<
             }
         }
 
+        // 3. Collect Liquid XP from XP Storage Units
+        for (XpStorageUnitBlockEntity unit : xpUnits) {
+            long mb = unit.getStoredMb();
+            if (mb > 0L) {
+                mergeFluidEntry(merged, new StoredFluidEntry(new FluidStack(ModFluids.LIQUID_XP_SOURCE.get(), 1), mb));
+            }
+        }
+
         List<FluidEntryData> out = new ArrayList<>(merged.size());
         for (StoredFluidEntry e : merged) {
             out.add(new FluidEntryData(BuiltInRegistries.FLUID.getId(e.getTemplate().getFluid()), e.getAmount()));
@@ -181,32 +239,40 @@ public record FluidNetworkSyncPayload(int action, int fluidId, int button, List<
     }
 
     private static int insertIntoNetwork(ServerLevel serverLevel, List<DiskDriveBlockEntity> drives,
-    		List<FluidConnectorBlockEntity> connectors, DiskStorageManager manager,
-    		FluidStack resource, int amountMb) {
-    		int inserted = insertIntoDrives(drives, manager, resource, amountMb);
-    		int remaining = amountMb - inserted;
-    		if (remaining > 0) {
-    		for (FluidConnectorBlockEntity connector : connectors) {
-    		if (remaining <= 0) break;
-    		remaining -= connector.insertIntoTanks(serverLevel, resource, remaining);
-    		}
-    		}
-    		return amountMb - remaining;
-    		}
-    		private static int extractFromNetwork(ServerLevel serverLevel, List<DiskDriveBlockEntity> drives,
-    		List<FluidConnectorBlockEntity> connectors, DiskStorageManager manager,
-    		FluidStack resource, int amountMb) {
-    		int extracted = extractFromDrives(drives, manager, resource, amountMb);
-    		int remaining = amountMb - extracted;
-    		if (remaining > 0) {
-    		for (FluidConnectorBlockEntity connector : connectors) {
-    		if (remaining <= 0) break;
-    		remaining -= connector.extractFromTanks(serverLevel, resource, remaining);
-    		}
-    		}
-    		return amountMb - remaining;
-    		}
-    		private static FluidStack getBucketFluid(ItemStack stack) {
+                List<FluidConnectorBlockEntity> connectors, List<XpStorageUnitBlockEntity> xpUnits, DiskStorageManager manager,
+                FluidStack resource, int amountMb) {
+        int remaining = amountMb;
+        remaining -= insertIntoXpUnits(xpUnits, resource, remaining);
+        if (remaining > 0) {
+            remaining -= insertIntoDrives(drives, manager, resource, remaining);
+        }
+        if (remaining > 0) {
+            for (FluidConnectorBlockEntity connector : connectors) {
+                if (remaining <= 0) break;
+                remaining -= connector.insertIntoTanks(serverLevel, resource, remaining);
+            }
+        }
+        return amountMb - remaining;
+    }
+
+    private static int extractFromNetwork(ServerLevel serverLevel, List<DiskDriveBlockEntity> drives,
+                List<FluidConnectorBlockEntity> connectors, List<XpStorageUnitBlockEntity> xpUnits, DiskStorageManager manager,
+                FluidStack resource, int amountMb) {
+        int remaining = amountMb;
+        remaining -= extractFromXpUnits(xpUnits, resource, remaining);
+        if (remaining > 0) {
+            remaining -= extractFromDrives(drives, manager, resource, remaining);
+        }
+        if (remaining > 0) {
+            for (FluidConnectorBlockEntity connector : connectors) {
+                if (remaining <= 0) break;
+                remaining -= connector.extractFromTanks(serverLevel, resource, remaining);
+            }
+        }
+        return amountMb - remaining;
+    }
+
+    private static FluidStack getBucketFluid(ItemStack stack) {
     		if (stack.is(Items.MILK_BUCKET) && NeoForgeMod.MILK.isBound()) {
     		return new FluidStack(NeoForgeMod.MILK.get(), 1000);
     		}
@@ -217,14 +283,14 @@ public record FluidNetworkSyncPayload(int action, int fluidId, int button, List<
     		}
     		private static void handleDrainInventorySlot(ServerPlayer player, StorageTerminalMenu menu, ServerLevel serverLevel,
     		List<DiskDriveBlockEntity> drives, List<FluidConnectorBlockEntity> connectors,
-    		DiskStorageManager manager, int slotIndex) {
+    		List<XpStorageUnitBlockEntity> xpUnits, DiskStorageManager manager, int slotIndex) {
     		if (slotIndex < 0 || slotIndex >= menu.slots.size()) return;
     		var slot = menu.slots.get(slotIndex);
     		ItemStack stack = slot.getItem();
     		if (stack.isEmpty()) return;
     		FluidStack toInsert = getBucketFluid(stack);
     		if (toInsert.isEmpty()) return;
-    		int inserted = insertIntoNetwork(serverLevel, drives, connectors, manager, toInsert, 1000);
+    		int inserted = insertIntoNetwork(serverLevel, drives, connectors, xpUnits, manager, toInsert, 1000);
     		if (inserted == 1000) {
     		if (stack.getCount() == 1) {
     		slot.set(new ItemStack(Items.BUCKET));
@@ -241,12 +307,12 @@ public record FluidNetworkSyncPayload(int action, int fluidId, int button, List<
     		private static void handleBucketInteraction(ServerPlayer player, StorageTerminalMenu menu, ServerLevel serverLevel,
     		BlockPos terminalPos, List<DiskDriveBlockEntity> drives,
     		List<FluidConnectorBlockEntity> connectors,
-    		DiskStorageManager manager, int clickedFluidId, int button) {
+    		List<XpStorageUnitBlockEntity> xpUnits, DiskStorageManager manager, int clickedFluidId, int button) {
     		ItemStack carried = menu.getCarried();
     		// 1. Holding a filled bucket -> drain 1000 mB into disks or connected tanks
     		FluidStack toInsert = getBucketFluid(carried);
     		if (!toInsert.isEmpty()) {
-    		int inserted = insertIntoNetwork(serverLevel, drives, connectors, manager, toInsert, 1000);
+    		int inserted = insertIntoNetwork(serverLevel, drives, connectors, xpUnits, manager, toInsert, 1000);
     		if (inserted == 1000) {
     		if (carried.getCount() == 1) {
     		menu.setCarried(new ItemStack(Items.BUCKET));
@@ -267,7 +333,7 @@ public record FluidNetworkSyncPayload(int action, int fluidId, int button, List<
     		if (target != Fluids.EMPTY) {
     		ItemStack filledBucket = new ItemStack(target.getBucket());
     		if (!filledBucket.isEmpty()) {
-    		int extracted = extractFromNetwork(serverLevel, drives, connectors, manager, new FluidStack(target, 1000), 1000);
+    		int extracted = extractFromNetwork(serverLevel, drives, connectors, xpUnits, manager, new FluidStack(target, 1000), 1000);
     		if (extracted == 1000) {
     		if (carried.getCount() == 1) {
     		menu.setCarried(filledBucket);
@@ -298,7 +364,7 @@ public record FluidNetworkSyncPayload(int action, int fluidId, int button, List<
     		if (target != Fluids.EMPTY) {
     		ItemStack filledBucket = new ItemStack(target.getBucket());
     		if (!filledBucket.isEmpty() && extractEmptyBucketFromNetwork(serverLevel, terminalPos, drives)) {
-    		int extracted = extractFromNetwork(serverLevel, drives, connectors, manager, new FluidStack(target, 1000), 1000);
+    		int extracted = extractFromNetwork(serverLevel, drives, connectors, xpUnits, manager, new FluidStack(target, 1000), 1000);
     		if (extracted == 1000) {
     		menu.setCarried(filledBucket);
     		menu.broadcastChanges();

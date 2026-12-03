@@ -55,4 +55,10 @@ public class ModDataComponents {
                 .networkSynchronized(PunchCardData.STREAM_CODEC)
             );
 
+
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Long>> STORED_XP =
+        DATA_COMPONENTS.registerComponentType("stored_xp", builder -> builder
+            .persistent(com.mojang.serialization.Codec.LONG)
+            .networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.VAR_LONG)
+        );
 }

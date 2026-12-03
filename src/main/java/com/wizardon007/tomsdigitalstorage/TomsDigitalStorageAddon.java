@@ -23,6 +23,8 @@ public class TomsDigitalStorageAddon {
         ModMenus.MENUS.register(modEventBus);
         ModDataComponents.DATA_COMPONENTS.register(modEventBus);
         ModCreativeTabs.CREATIVE_MODE_TABS.register(modEventBus);
+        ModFluids.FLUID_TYPES.register(modEventBus);
+        ModFluids.FLUIDS.register(modEventBus);
         ModRecipes.RECIPE_SERIALIZERS.register(modEventBus);
 
         // Register Block Capabilities & Data Generation
@@ -60,6 +62,11 @@ public class TomsDigitalStorageAddon {
             	    ProcessorActionPayload.STREAM_CODEC,
             	    ProcessorActionPayload::handleServer
             	);
+            registrar.playToServer(
+                    XpStorageActionPayload.TYPE,
+                    XpStorageActionPayload.STREAM_CODEC,
+                    XpStorageActionPayload::handleServer
+                );
             registrar.playBidirectional(
                     NetworkCraftingPayload.TYPE,
                     NetworkCraftingPayload.STREAM_CODEC,
@@ -84,6 +91,11 @@ public class TomsDigitalStorageAddon {
         	Capabilities.Fluid.BLOCK,
         	ModBlockEntities.DISK_DRIVE.get(),
         	(drive, _) -> drive.getCombinedFluidHandler()
+        );
+        event.registerBlockEntity(
+                Capabilities.Fluid.BLOCK,
+                ModBlockEntities.XP_STORAGE_UNIT.get(),
+                (unit, _) -> unit.getFluidHandler()
         );
         event.registerBlockEntity(
         	Capabilities.Item.BLOCK,
@@ -118,6 +130,7 @@ public class TomsDigitalStorageAddon {
             event.register(ModMenus.WIRELESS_CONNECTOR_MENU.get(), WirelessConnectorScreen::new);
             event.register(ModMenus.PROGRAMMER_MENU.get(), ProgrammerScreen::new);
             event.register(ModMenus.PROCESSOR_MENU.get(), ProcessorScreen::new);
+            event.register(ModMenus.XP_STORAGE_UNIT_MENU.get(), XpStorageUnitScreen::new);
        }
 
         @SubscribeEvent
@@ -125,6 +138,17 @@ public class TomsDigitalStorageAddon {
             event.registerBlockEntityRenderer(ModBlockEntities.DISK_DRIVE.get(), DiskDriveRenderer::new);
             event.registerBlockEntityRenderer(ModBlockEntities.ITEM_SIGN.get(), ItemSignRenderer::new);
             event.registerBlockEntityRenderer(ModBlockEntities.FLUID_SIGN.get(), FluidSignRenderer::new);
+            event.registerBlockEntityRenderer(ModBlockEntities.XP_STORAGE_UNIT.get(), XpStorageUnitRenderer::new);
+        }
+
+        @SubscribeEvent
+        public static void registerClientExtensions(net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent event) {
+            ModFluids.registerClientExtensions(event);
+        }
+
+        @SubscribeEvent
+        public static void registerFluidModels(net.neoforged.neoforge.client.event.RegisterFluidModelsEvent event) {
+            ModFluids.registerFluidModels(event);
         }
 
         @SubscribeEvent

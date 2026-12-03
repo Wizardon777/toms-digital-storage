@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "IEI",
+    "GBG",
+    "IQI"
+  ],
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "E": "minecraft:emerald",
+    "G": "minecraft:glass",
+    "B": "minecraft:experience_bottle",
+    "Q": "minecraft:quartz"
+  },
+  "result": {
+    "id": "tomsdigitalstorage:xp_storage_unit",
+    "count": 1
+  }
+}
