@@ -35,7 +35,7 @@ A digital item and fluid storage addon for **Tom's Simple Storage Mod** on **Min
 - **Auto-Pickup Upgrade:** Installing an **Auto-Pickup Upgrade** automatically collects nearby XP orbs in a **5×5×5** area around the unit.
 
 ### Stock Keeper & On-Demand Processing
-* **Stock Keeper:** Automatically maintains target stock levels for up to **18 items or fluids** across your network by dispatching crafting and processing jobs to connected **Processors**, with per-slot target amounts, configurable batch sizes, an **ON / OFF** toggle, and live status/missing-ingredient diagnostics.
+* **Stock Keeper:** Automatically maintains target stock levels for up to **9 items or fluids** across your network by dispatching crafting and processing jobs to connected **Processors**, with per-slot target amounts, configurable batch sizes, an **ON / OFF** toggle, and live status/missing-ingredient diagnostics.
 * **Processor & Punch Cards:** Encode 3×3 assembly or machine processing recipes onto **Punch Cards** with the **Handheld Programmer**, install up to 8 cards in a **Processor** (with Overclock Upgrade support), and request crafts directly from your Storage Terminal while tracking progress on the **Crafting Monitor**.
 
 ### Sign Links, Wireless Connector & Portable Terminal

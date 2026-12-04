@@ -4,7 +4,7 @@ All notable changes to **Tom's Digital Storage** are documented in this file.
 
 ## - 2026-12-04
 ### Added
-- **Stock Keeper:** Replaced the Autocrafter with a dedicated network stock maintainer supporting up to 18 item or fluid ghost slots, configurable target stock counts, batch sizes, per-slot enable/disable toggles, JEI ghost drag-and-drop, and Jade HUD tooltips.
+- **Stock Keeper:** Replaced the Autocrafter with a dedicated network stock maintainer supporting up to 9 item or fluid ghost slots, configurable target stock counts, batch sizes, per-slot enable/disable toggles, JEI ghost drag-and-drop, and Jade HUD tooltips.
 - **Live Stock Diagnostics:** Displays real-time status badges (`Stock Reached`, `Processing`, `Missing Items`, `Offline`) and detailed missing-ingredient breakdowns right in the configuration popup.
 
 ### Changed
