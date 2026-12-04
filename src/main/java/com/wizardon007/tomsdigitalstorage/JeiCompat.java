@@ -39,23 +39,6 @@ public class JeiCompat implements IModPlugin {
 
     @Override
     public void registerRecipeTransferHandlers(@NotNull IRecipeTransferRegistration registration) {
-        registration.addRecipeTransferHandler(new IRecipeTransferHandler<AutocrafterMenu, RecipeHolder<CraftingRecipe>>() {
-            @Override public @NotNull Class<? extends AutocrafterMenu> getContainerClass() { return AutocrafterMenu.class; }
-            @Override public @NotNull Optional<MenuType<AutocrafterMenu>> getMenuType() { return Optional.of(ModMenus.AUTOCRAFTER_MENU.get()); }
-            @Override public @NotNull IRecipeType<RecipeHolder<CraftingRecipe>> getRecipeType() { return RecipeTypes.CRAFTING; }
-            @Override
-            public @Nullable IRecipeTransferError transferRecipe(@NotNull AutocrafterMenu c, @NotNull RecipeHolder<CraftingRecipe> r, @NotNull IRecipeSlotsView slots, @NotNull Player p, boolean max, boolean doTransfer) {
-                if (!doTransfer) return null;
-                List<IRecipeSlotView> in = slots.getSlotViews(RecipeIngredientRole.INPUT);
-                List<ItemStack> grid = new ArrayList<>(9);
-                for (int i = 0; i < 9; i++) {
-                    ItemStack s = (i < in.size()) ? in.get(i).getDisplayedItemStack().orElse(ItemStack.EMPTY) : ItemStack.EMPTY;
-                    grid.add(s.isEmpty() ? ItemStack.EMPTY : s.copyWithCount(1));
-                }
-                SetAutocrafterPatternPayload.sendToServer(grid);
-                return null;
-            }
-        }, RecipeTypes.CRAFTING);
         registration.addUniversalRecipeTransferHandler(new mezz.jei.api.recipe.transfer.IUniversalRecipeTransferHandler<ProgrammerMenu>() {
             @Override public @NotNull Class<? extends ProgrammerMenu> getContainerClass() { return ProgrammerMenu.class; }
             @Override public @NotNull Optional<MenuType<ProgrammerMenu>> getMenuType() { return Optional.of(ModMenus.PROGRAMMER_MENU.get()); }
@@ -99,10 +82,35 @@ public class JeiCompat implements IModPlugin {
     public void registerRecipeCatalysts(@NotNull mezz.jei.api.registration.IRecipeCatalystRegistration registration) {
         registration.addCraftingStation(RecipeTypes.CRAFTING, ModBlocks.PROCESSOR.get().asItem().getDefaultInstance());
         registration.addCraftingStation(RecipeTypes.CRAFTING, ModItems.PROGRAMMER.get().getDefaultInstance());
-        registration.addCraftingStation(RecipeTypes.CRAFTING, ModBlocks.AUTOCRAFTER.get().asItem().getDefaultInstance());
     }
     @Override
     public void registerGuiHandlers(@NotNull IGuiHandlerRegistration registration) {
+        registration.addGhostIngredientHandler(StockKeeperScreen.class, new IGhostIngredientHandler<StockKeeperScreen>() {
+            @Override
+            public <I> @NotNull List<Target<I>> getTargetsTyped(@NotNull StockKeeperScreen gui, @NotNull ITypedIngredient<I> ingredient, boolean doStart) {
+                List<Target<I>> targets = new ArrayList<>();
+                Optional<FluidStack> optFluid = ingredient.getIngredient(NeoForgeTypes.FLUID_STACK);
+                Optional<ItemStack> optStack = ingredient.getIngredient(VanillaTypes.ITEM_STACK);
+                if (optFluid.isEmpty() && optStack.isEmpty()) return targets;
+                int left = gui.getGuiLeft(), top = gui.getGuiTop();
+                for (int i = 0; i < StockKeeperBlockEntity.SLOT_COUNT; i++) {
+                    final int slotIdx = i;
+                    Rect2i area = new Rect2i(left + StockKeeperScreen.SLOT_X0 + i * 18, top + StockKeeperScreen.SLOT_Y0, 18, 18);
+                    targets.add(new Target<>() {
+                        @Override public @NotNull Rect2i getArea() { return area; }
+                        @Override public void accept(@NotNull I ing) {
+                            if (optFluid.isPresent() && !optFluid.get().isEmpty()) {
+                                StockKeeperSlotPayload.sendSetFluid(slotIdx, optFluid.get());
+                            } else if (optStack.isPresent() && !optStack.get().isEmpty()) {
+                                StockKeeperSlotPayload.sendSetItem(slotIdx, optStack.get());
+                            }
+                        }
+                    });
+                }
+                return targets;
+            }
+            @Override public void onComplete() {}
+        });
         registration.addGhostIngredientHandler(ProgrammerScreen.class, new IGhostIngredientHandler<ProgrammerScreen>() {
             @Override
             public <I> @NotNull List<Target<I>> getTargetsTyped(@NotNull ProgrammerScreen gui, @NotNull ITypedIngredient<I> ingredient, boolean doStart) {

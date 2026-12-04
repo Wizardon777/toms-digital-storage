@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipe": "tomsdigitalstorage:autocrafter"
+        "recipe": "tomsdigitalstorage:stock_keeper"
       },
       "trigger": "minecraft:recipe_unlocked"
     }
@@ -26,7 +26,7 @@
   ],
   "rewards": {
     "recipes": [
-      "tomsdigitalstorage:autocrafter"
+      "tomsdigitalstorage:stock_keeper"
     ]
   }
 }

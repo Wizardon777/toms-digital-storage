@@ -37,6 +37,7 @@ import net.minecraft.data.advancements.AdvancementProvider;
 import net.minecraft.data.advancements.AdvancementSubProvider;
 import net.minecraft.network.chat.Component;
 import java.util.function.Consumer;
+import net.minecraft.data.tags.FluidTagsProvider;
 import net.minecraft.tags.ItemTags;
 import net.neoforged.neoforge.common.data.ItemTagsProvider;
 
@@ -66,6 +67,7 @@ public class ModDataGen {
         ), lookupProvider));
         generator.addProvider(true, new AdvancementProvider(output, lookupProvider, List.of(new ModAdvancements())));
         event.createProvider(ModItemTagProvider::new);
+        generator.addProvider(true, new ModFluidTagsProvider(output, lookupProvider));
     }
 
     static class ModRecipeProvider extends RecipeProvider {
@@ -229,7 +231,7 @@ public class ModDataGen {
                 .unlockedBy("has_silicon", has(ModItems.SILICON.get()))
                 .save(output);
 
-            shaped(RecipeCategory.MISC, ModBlocks.AUTOCRAFTER.get())
+            shaped(RecipeCategory.MISC, ModBlocks.STOCK_KEEPER.get())
             	.pattern("ICI")
             	.pattern("SWS")
             	.pattern("IRI")
@@ -588,15 +590,15 @@ public class ModDataGen {
                     .put(TextureSlot.SIDE, TextureMapping.getBlockTexture(ModBlocks.DISK_WORKBENCH.get(), "_side"))
                     .put(TextureSlot.TOP, TextureMapping.getBlockTexture(ModBlocks.DISK_WORKBENCH.get(), "_top"));
 
-            TextureMapping autocrafterTex = new TextureMapping()
-                    .put(TextureSlot.FRONT, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/autocrafter_front")))
-                    .put(TextureSlot.SIDE, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/autocrafter_side")))
-                    .put(TextureSlot.TOP, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/autocrafter_top")));
+            TextureMapping stockKeeperTex = new TextureMapping()
+                    .put(TextureSlot.FRONT, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/stock_keeper_front")))
+                    .put(TextureSlot.SIDE, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/stock_keeper_side")))
+                    .put(TextureSlot.TOP, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/stock_keeper_top")));
 
-                TextureMapping autocrafterActiveTex = new TextureMapping()
-                    .put(TextureSlot.FRONT, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/autocrafter_front_active")))
-                    .put(TextureSlot.SIDE, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/autocrafter_side")))
-                    .put(TextureSlot.TOP, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/autocrafter_top")));
+                TextureMapping stockKeeperActiveTex = new TextureMapping()
+                    .put(TextureSlot.FRONT, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/stock_keeper_front_active")))
+                    .put(TextureSlot.SIDE, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/stock_keeper_side")))
+                    .put(TextureSlot.TOP, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/stock_keeper_top")));
 
                 TextureMapping wcTex = new TextureMapping()
                 	     .put(TextureSlot.FRONT, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/wireless_connector_front")))
@@ -672,22 +674,22 @@ Identifier processorActiveModel = ModelTemplates.CUBE.createWithSuffix(
                 	     net.minecraft.client.data.models.model.ItemModelUtils.plainModel(fluidSignModel)
                 	 );
 
-                	 Identifier autocrafterModel = ModelTemplates.CUBE_ORIENTABLE.create(
-                             ModBlocks.AUTOCRAFTER.get(), autocrafterTex, blockModels.modelOutput
+                	 Identifier stockKeeperModel = ModelTemplates.CUBE_ORIENTABLE.create(
+                             ModBlocks.STOCK_KEEPER.get(), stockKeeperTex, blockModels.modelOutput
                          );
-                         Identifier autocrafterActiveModel = ModelTemplates.CUBE_ORIENTABLE.createWithSuffix(
-                             ModBlocks.AUTOCRAFTER.get(), "_active", autocrafterActiveTex, blockModels.modelOutput
+                         Identifier stockKeeperActiveModel = ModelTemplates.CUBE_ORIENTABLE.createWithSuffix(
+                             ModBlocks.STOCK_KEEPER.get(), "_active", stockKeeperActiveTex, blockModels.modelOutput
                          );
                          blockModels.blockStateOutput.accept(
-                             net.minecraft.client.data.models.blockstates.MultiVariantGenerator.dispatch(ModBlocks.AUTOCRAFTER.get())
-                                 .with(net.minecraft.client.data.models.blockstates.PropertyDispatch.initial(AutocrafterBlock.ACTIVE)
-                                     .select(false, BlockModelGenerators.plainVariant(autocrafterModel))
-                                     .select(true, BlockModelGenerators.plainVariant(autocrafterActiveModel)))
+                             net.minecraft.client.data.models.blockstates.MultiVariantGenerator.dispatch(ModBlocks.STOCK_KEEPER.get())
+                                 .with(net.minecraft.client.data.models.blockstates.PropertyDispatch.initial(StockKeeperBlock.ACTIVE)
+                                     .select(false, BlockModelGenerators.plainVariant(stockKeeperModel))
+                                     .select(true, BlockModelGenerators.plainVariant(stockKeeperActiveModel)))
                                  .with(BlockModelGenerators.ROTATION_HORIZONTAL_FACING)
                          );
                          itemModels.itemModelOutput.accept(
-                             ModItems.AUTOCRAFTER_ITEM.get(),
-                             net.minecraft.client.data.models.model.ItemModelUtils.plainModel(autocrafterModel)
+                             ModItems.STOCK_KEEPER_ITEM.get(),
+                             net.minecraft.client.data.models.model.ItemModelUtils.plainModel(stockKeeperModel)
                          );
                 
             	Identifier wbModel = ModelTemplates.CUBE_ORIENTABLE.create(
@@ -850,8 +852,8 @@ Identifier processorActiveModel = ModelTemplates.CUBE.createWithSuffix(
             		add("advancement.tomsdigitalstorage.disk_manager.desc", "Craft a Disk Manager to transfer items between disks");
             		add("advancement.tomsdigitalstorage.disk_workbench.title", "Partitioned Perfection");
             		add("advancement.tomsdigitalstorage.disk_workbench.desc", "Craft a Disk Workbench to filter and partition disks");
-                    add("advancement.tomsdigitalstorage.autocrafter.title", "Automated Assembly");
-                    add("advancement.tomsdigitalstorage.autocrafter.desc", "Craft an Autocrafter to automatically keep items and fluids in stock");
+                    add("advancement.tomsdigitalstorage.stock_keeper.title", "Automated Stock Control");
+                    add("advancement.tomsdigitalstorage.stock_keeper.desc", "Craft a Stock Keeper to automatically maintain item and fluid levels across your network");
                     add("advancement.tomsdigitalstorage.wireless_connector.title", "Remote Storage Link");
                     add("advancement.tomsdigitalstorage.wireless_connector.desc", "Craft a Wireless Connector to link remote machines to your storage network");
                     add("advancement.tomsdigitalstorage.interdimensional_upgrade.title", "Quantum Storage Bridge");
@@ -882,8 +884,8 @@ Identifier processorActiveModel = ModelTemplates.CUBE.createWithSuffix(
                     addBlock(ModBlocks.ADVANCED_HOPPER, "Advanced Inventory Hopper");
                     addBlock(ModBlocks.FLUID_CONNECTOR, "Fluid Inventory Connector");
                     addBlock(ModBlocks.FLUID_CABLE_CONNECTOR, "Fluid Inventory Cable Connector");
-                    addBlock(ModBlocks.AUTOCRAFTER, "Autocrafter");
-                    add("config.jade.plugin_tomsdigitalstorage.autocrafter", "Autocrafter");
+                    addBlock(ModBlocks.STOCK_KEEPER, "Stock Keeper");
+                    add("config.jade.plugin_tomsdigitalstorage.stock_keeper", "Stock Keeper");
                     add("config.jade.plugin_tomsdigitalstorage.processor", "Processor");
                     addBlock(ModBlocks.WIRELESS_CONNECTOR, "Wireless Connector");
                     add("config.jade.plugin_tomsdigitalstorage.wireless_connector", "Wireless Connector");
@@ -919,7 +921,7 @@ Identifier processorActiveModel = ModelTemplates.CUBE.createWithSuffix(
                     dropSelf(ModBlocks.ADVANCED_HOPPER.get());
             		dropSelf(ModBlocks.FLUID_CONNECTOR.get());
             		dropSelf(ModBlocks.FLUID_CABLE_CONNECTOR.get());
-            		dropSelf(ModBlocks.AUTOCRAFTER.get());
+            		dropSelf(ModBlocks.STOCK_KEEPER.get());
             		dropSelf(ModBlocks.WIRELESS_CONNECTOR.get());
             		dropSelf(ModBlocks.ITEM_SIGN.get());
             		dropSelf(ModBlocks.FLUID_SIGN.get());
@@ -952,7 +954,7 @@ Identifier processorActiveModel = ModelTemplates.CUBE.createWithSuffix(
             .add(ModBlocks.ADVANCED_HOPPER.get())
             	            .add(ModBlocks.FLUID_CONNECTOR.get())
             	            .add(ModBlocks.FLUID_CABLE_CONNECTOR.get())
-            	            .add(ModBlocks.AUTOCRAFTER.get())
+            	            .add(ModBlocks.STOCK_KEEPER.get())
             	            .add(ModBlocks.WIRELESS_CONNECTOR.get())
             	            .add(ModBlocks.ITEM_SIGN.get())
             	            .add(ModBlocks.FLUID_SIGN.get())
@@ -969,7 +971,7 @@ Identifier processorActiveModel = ModelTemplates.CUBE.createWithSuffix(
             .add(ModBlocks.ADVANCED_HOPPER.get())
             	            .add(ModBlocks.FLUID_CONNECTOR.get())
             	            .add(ModBlocks.FLUID_CABLE_CONNECTOR.get())       
-            	            .add(ModBlocks.AUTOCRAFTER.get())
+            	            .add(ModBlocks.STOCK_KEEPER.get())
             	            .add(ModBlocks.WIRELESS_CONNECTOR.get())
             	            .add(ModBlocks.ITEM_SIGN.get())
             	            .add(ModBlocks.FLUID_SIGN.get())
@@ -1152,7 +1154,7 @@ Identifier processorActiveModel = ModelTemplates.CUBE.createWithSuffix(
             	            Advancement.Builder.advancement()
             	                .parent(drive)
             	                .display(
-            	                    ModBlocks.AUTOCRAFTER.get(),
+            	                    ModBlocks.STOCK_KEEPER.get(),
             	                    Component.translatable("advancement.tomsdigitalstorage.autocrafter.title"),
             	                    Component.translatable("advancement.tomsdigitalstorage.autocrafter.desc"),
             	                    null,
@@ -1161,7 +1163,7 @@ Identifier processorActiveModel = ModelTemplates.CUBE.createWithSuffix(
             	                    true,
             	                    false
             	                )
-            	                .addCriterion("has_autocrafter", InventoryChangeTrigger.TriggerInstance.hasItems(ModBlocks.AUTOCRAFTER.get()))
+            	                .addCriterion("has_autocrafter", InventoryChangeTrigger.TriggerInstance.hasItems(ModBlocks.STOCK_KEEPER.get()))
             	                .save(saver, Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "autocrafter"));
 
             	            Advancement.Builder.advancement()
@@ -1231,6 +1233,21 @@ Identifier processorActiveModel = ModelTemplates.CUBE.createWithSuffix(
             	                .add(ModItems.PORTABLE_TERMINAL.get());
             	            tag(ItemTags.create(Identifier.fromNamespaceAndPath("curios", "charm")))
             	                .add(ModItems.PORTABLE_TERMINAL.get());
+            	            tag(ItemTags.create(Identifier.fromNamespaceAndPath("c", "silicon")))
+            	                .add(ModItems.SILICON.get());
+            	        }
+            	    }
+
+            	    public static class ModFluidTagsProvider extends FluidTagsProvider {
+            	        public ModFluidTagsProvider(PackOutput output, CompletableFuture<HolderLookup.Provider> lookupProvider) {
+            	            super(output, lookupProvider);
+            	        }
+
+            	        @Override
+            	        protected void addTags(HolderLookup.Provider provider) {
+            	            tag(Tags.Fluids.EXPERIENCE)
+            	                .add(ModFluids.LIQUID_XP_SOURCE.get())
+            	                .add(ModFluids.LIQUID_XP_FLOWING.get());
             	        }
             	    }
 

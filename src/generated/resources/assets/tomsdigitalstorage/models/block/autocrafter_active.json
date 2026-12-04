@@ -1,8 +1,0 @@
-{
-  "parent": "minecraft:block/orientable",
-  "textures": {
-    "front": "tomsdigitalstorage:block/autocrafter_front_active",
-    "side": "tomsdigitalstorage:block/autocrafter_side",
-    "top": "tomsdigitalstorage:block/autocrafter_top"
-  }
-}

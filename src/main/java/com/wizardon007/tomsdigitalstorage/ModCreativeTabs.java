@@ -19,7 +19,7 @@ public class ModCreativeTabs {
                 output.accept(ModBlocks.DISK_DRIVE.get());
                 output.accept(ModBlocks.DISK_MANAGER.get());
                 output.accept(ModBlocks.DISK_WORKBENCH.get());
-                output.accept(ModItems.AUTOCRAFTER_ITEM.get());
+                output.accept(ModItems.STOCK_KEEPER_ITEM.get());
                 output.accept(ModItems.WIRELESS_CONNECTOR_ITEM.get());
                 output.accept(ModItems.FLUID_CONNECTOR_ITEM.get());
                 output.accept(ModBlocks.PROCESSOR.get());

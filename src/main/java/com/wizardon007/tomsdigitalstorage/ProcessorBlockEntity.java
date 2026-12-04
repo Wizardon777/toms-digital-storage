@@ -582,7 +582,7 @@ public class ProcessorBlockEntity extends BlockEntity implements MenuProvider {
                 || st.getBlock() instanceof AbstractStorageTerminalBlock
                 || level.getBlockEntity(pos) instanceof DiskDriveBlockEntity
                 || level.getBlockEntity(pos) instanceof ProcessorBlockEntity
-                || level.getBlockEntity(pos) instanceof AutocrafterBlockEntity;
+                || level.getBlockEntity(pos) instanceof StockKeeperBlockEntity;
                 }
                 private boolean hasAdjacentMachine(ServerLevel level) {
                 for (Direction dir : getMachineSearchOrder()) {

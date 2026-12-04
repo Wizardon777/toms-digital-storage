@@ -5,7 +5,7 @@
       "conditions": {
         "items": [
           {
-            "items": "tomsdigitalstorage:autocrafter"
+            "items": "tomsdigitalstorage:stock_keeper"
           }
         ]
       },
@@ -17,7 +17,7 @@
       "translate": "advancement.tomsdigitalstorage.autocrafter.desc"
     },
     "icon": {
-      "id": "tomsdigitalstorage:autocrafter"
+      "id": "tomsdigitalstorage:stock_keeper"
     },
     "title": {
       "translate": "advancement.tomsdigitalstorage.autocrafter.title"

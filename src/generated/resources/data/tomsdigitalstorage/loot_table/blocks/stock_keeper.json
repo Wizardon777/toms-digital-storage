@@ -11,11 +11,11 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "tomsdigitalstorage:autocrafter"
+          "name": "tomsdigitalstorage:stock_keeper"
         }
       ],
       "rolls": 1.0
     }
   ],
-  "random_sequence": "tomsdigitalstorage:blocks/autocrafter"
+  "random_sequence": "tomsdigitalstorage:blocks/stock_keeper"
 }

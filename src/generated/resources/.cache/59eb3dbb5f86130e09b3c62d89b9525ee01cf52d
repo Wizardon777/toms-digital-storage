@@ -1,6 +1,5 @@
-// 26.1.2	2026-12-03T11:00:27.911027144	Loot Tables
+// 26.1.2	2026-12-04T11:16:49.785709538	Loot Tables
 cda24f21391f260c9ded205140b847419dea7675 data/tomsdigitalstorage/loot_table/blocks/advanced_inventory_hopper.json
-d52140df43012460a03d2b7413efcf4750b67909 data/tomsdigitalstorage/loot_table/blocks/autocrafter.json
 35313d589bc47720f497a367068ff6d37849ea7f data/tomsdigitalstorage/loot_table/blocks/disk_drive.json
 932439b4dda3df64521dead3a283fca5a5890090 data/tomsdigitalstorage/loot_table/blocks/disk_manager.json
 0ce6a369edf31981beefc65a386d351e731e15f2 data/tomsdigitalstorage/loot_table/blocks/disk_workbench.json
@@ -11,5 +10,6 @@ aa4b72ecfafc9569e816791b3c230e7b9321129d data/tomsdigitalstorage/loot_table/bloc
 e43ee2a1119d8c75c8b64459b57ab6b4a829b214 data/tomsdigitalstorage/loot_table/blocks/fluid_storage_terminal.json
 16d68a6d4dd29ca7c570925efb264f1bf3ed920f data/tomsdigitalstorage/loot_table/blocks/item_sign.json
 1e4e1b5436c7ad6dc3207e2a87906a25be2a516d data/tomsdigitalstorage/loot_table/blocks/processor.json
+c514a1bb5dea792dcee336e54a69e06c19cf7fb5 data/tomsdigitalstorage/loot_table/blocks/stock_keeper.json
 cb1feb5cb75601962a10333afc3aa00434ba0e86 data/tomsdigitalstorage/loot_table/blocks/wireless_connector.json
 f0b034c5965b7fa95107f9b470889cdd1a2a94ba data/tomsdigitalstorage/loot_table/blocks/xp_storage_unit.json

@@ -37,9 +37,9 @@ public class ModBlocks {
                 .requiresCorrectToolForDrops())
         );
 
-    public static final DeferredBlock<AutocrafterBlock> AUTOCRAFTER = BLOCKS.registerBlock(
-    	    "autocrafter",
-    	    props -> new AutocrafterBlock(props
+    public static final DeferredBlock<StockKeeperBlock> STOCK_KEEPER = BLOCKS.registerBlock(
+        "stock_keeper",
+        props -> new StockKeeperBlock(props
     	        .mapColor(MapColor.METAL)
     	        .sound(SoundType.METAL)
     	        .strength(3.5f, 6.0f)

@@ -48,10 +48,15 @@ public class TomsDigitalStorageAddon {
             	    FluidNetworkSyncPayload::handleServer
             	);
             registrar.playToServer(
-            	    SetAutocrafterPatternPayload.TYPE,
-            	    SetAutocrafterPatternPayload.STREAM_CODEC,
-            	    SetAutocrafterPatternPayload::handleServer
-            	);
+                StockKeeperSlotPayload.TYPE,
+                StockKeeperSlotPayload.STREAM_CODEC,
+                StockKeeperSlotPayload::handleServer
+            );
+            registrar.playToClient(
+                StockKeeperSyncPayload.TYPE,
+                StockKeeperSyncPayload.STREAM_CODEC,
+                StockKeeperSyncPayload::handleClient
+            );
             registrar.playToServer(
             	    ProgrammerActionPayload.TYPE,
             	    ProgrammerActionPayload.STREAM_CODEC,
@@ -121,7 +126,7 @@ public class TomsDigitalStorageAddon {
         public static void registerScreens(RegisterMenuScreensEvent event) {
             event.register(ModMenus.DISK_DRIVE_MENU.get(), DiskDriveScreen::new);
             event.register(ModMenus.DISK_MANAGER_MENU.get(), DiskManagerScreen::new);
-            event.register(ModMenus.AUTOCRAFTER_MENU.get(), AutocrafterScreen::new);
+            event.register(ModMenus.STOCK_KEEPER_MENU.get(), StockKeeperScreen::new);
             event.register(ModMenus.DISK_WORKBENCH_MENU.get(), DiskWorkbenchScreen::new);
             event.register(ModMenus.PORTABLE_TERMINAL.get(), PortableTerminalScreen::new);
             event.register(ModMenus.FLUID_TERMINAL_MENU.get(), FluidTerminalScreen::new);

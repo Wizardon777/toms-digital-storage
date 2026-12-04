@@ -23,8 +23,8 @@ public class ModJadePlugin implements IWailaPlugin {
         Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "disk_drive");
     public static final Identifier DISK_MANAGER_UID =
         Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "disk_manager");
-    public static final Identifier AUTOCRAFTER_UID =
-        Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "autocrafter");
+    public static final Identifier STOCK_KEEPER_UID =
+        Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "stock_keeper");
     public static final Identifier PROCESSOR_UID =
         Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "processor");
     public static final Identifier ITEM_SIGN_UID =
@@ -35,7 +35,7 @@ public class ModJadePlugin implements IWailaPlugin {
     public void register(IWailaCommonRegistration registration) {
         registration.registerBlockDataProvider(DiskDriveDataProvider.INSTANCE, DiskDriveBlockEntity.class);
         registration.registerBlockDataProvider(DiskManagerDataProvider.INSTANCE, DiskManagerBlockEntity.class);
-        registration.registerBlockDataProvider(AutocrafterDataProvider.INSTANCE, AutocrafterBlockEntity.class);
+        registration.registerBlockDataProvider(StockKeeperDataProvider.INSTANCE, StockKeeperBlockEntity.class);
         registration.registerBlockDataProvider(ProcessorDataProvider.INSTANCE, ProcessorBlockEntity.class);
         registration.registerBlockDataProvider(WirelessConnectorDataProvider.INSTANCE, WirelessConnectorBlockEntity.class);
         registration.registerBlockDataProvider(ItemSignDataProvider.INSTANCE, ItemSignBlockEntity.class);
@@ -46,7 +46,7 @@ public class ModJadePlugin implements IWailaPlugin {
     public void registerClient(IWailaClientRegistration registration) {
         registration.registerBlockComponent(DiskDriveComponentProvider.INSTANCE, DiskDriveBlock.class);
         registration.registerBlockComponent(DiskManagerComponentProvider.INSTANCE, DiskManagerBlock.class);
-        registration.registerBlockComponent(AutocrafterComponentProvider.INSTANCE, AutocrafterBlock.class);
+        registration.registerBlockComponent(StockKeeperComponentProvider.INSTANCE, StockKeeperBlock.class);
         registration.registerBlockComponent(ProcessorComponentProvider.INSTANCE, ProcessorBlock.class);
         registration.registerBlockComponent(WirelessConnectorComponentProvider.INSTANCE, WirelessConnectorBlock.class);
         registration.registerBlockComponent(ItemSignComponentProvider.INSTANCE, ItemSignBlock.class);
@@ -127,29 +127,33 @@ public class ModJadePlugin implements IWailaPlugin {
         }
     }
 
-    public enum AutocrafterDataProvider implements IServerDataProvider<BlockAccessor> {
+    public enum StockKeeperDataProvider implements IServerDataProvider<BlockAccessor> {
         INSTANCE;
 
         @Override
         public void appendServerData(CompoundTag data, BlockAccessor accessor) {
-            if (accessor.getBlockEntity() instanceof AutocrafterBlockEntity crafter) {
-                data.putBoolean("Online", crafter.isOnline());
-                data.putBoolean("Enabled", crafter.isEnabled());
-                data.putInt("Mode", crafter.getMode());
-                data.putInt("StockTarget", crafter.getStockTarget());
-                data.putInt("Progress", crafter.getProgress());
-                data.putInt("StatusCode", crafter.getStatusCode());
-                ItemStack result = crafter.getCachedResult();
-                if (!result.isEmpty()) {
-                    data.putString("ResultName", result.getHoverName().getString());
-                    data.putInt("ResultCount", result.getCount());
+            if (accessor.getBlockEntity() instanceof StockKeeperBlockEntity keeper) {
+                data.putBoolean("Online", keeper.isOnline());
+                int activeSlots = 0;
+                int processingSlots = 0;
+                int missingSlots = 0;
+                for (int i = 0; i < StockKeeperBlockEntity.SLOT_COUNT; i++) {
+                    StockKeeperBlockEntity.StockEntry e = keeper.getEntry(i);
+                    if (!e.isEmpty() && e.enabled) {
+                        activeSlots++;
+                        if (e.status == StockKeeperBlockEntity.STATUS_PROCESSING) processingSlots++;
+                        else if (e.status == StockKeeperBlockEntity.STATUS_MISSING_ITEMS) missingSlots++;
+                    }
                 }
+                data.putInt("ActiveSlots", activeSlots);
+                data.putInt("ProcessingSlots", processingSlots);
+                data.putInt("MissingSlots", missingSlots);
             }
         }
 
         @Override
         public Identifier getUid() {
-            return AUTOCRAFTER_UID;
+            return STOCK_KEEPER_UID;
         }
     }
 
@@ -275,60 +279,26 @@ public class ModJadePlugin implements IWailaPlugin {
         }
     }
 
-    public enum AutocrafterComponentProvider implements IBlockComponentProvider {
+    public enum StockKeeperComponentProvider implements IBlockComponentProvider {
         INSTANCE;
 
         @Override
         public void appendTooltip(ITooltip tooltip, BlockAccessor accessor, IPluginConfig config) {
             CompoundTag data = accessor.getServerData();
-            if (!data.contains("Mode")) return;
-
+            if (!data.contains("Online")) return;
             boolean online = data.getBoolean("Online").orElse(false);
-            boolean enabled = data.getBoolean("Enabled").orElse(false);
-            int mode = data.getInt("Mode").orElse(0);
-            int stockTarget = data.getInt("StockTarget").orElse(64);
-            int progress = data.getInt("Progress").orElse(0);
-            int statusCode = data.getInt("StatusCode").orElse(AutocrafterBlockEntity.STATUS_IDLE);
-            String resultName = data.getString("ResultName").orElse("");
-            int resultCount = data.getInt("ResultCount").orElse(1);
-
-            if (resultName.isEmpty()) {
-                tooltip.add(Component.literal("Pattern: None"));
-            } else {
-                String prefix = resultCount > 1 ? resultCount + "x " : "";
-                tooltip.add(Component.literal("Crafting: " + prefix + resultName));
-            }
-
-            String modeText = switch (mode) {
-                case AutocrafterBlockEntity.MODE_CONTINUOUS -> "Mode: Continuous";
-                case AutocrafterBlockEntity.MODE_REDSTONE -> "Mode: Redstone";
-                default -> "Mode: Keep Stock (" + String.format("%,d", stockTarget) + ")";
-            };
-            tooltip.add(Component.literal(modeText));
-
-            if (!online || statusCode == AutocrafterBlockEntity.STATUS_OFFLINE) {
-                tooltip.add(Component.literal("Status: Offline"));
-            } else if (!enabled || statusCode == AutocrafterBlockEntity.STATUS_PAUSED) {
-                tooltip.add(Component.literal("Status: Paused"));
-            } else if (statusCode == AutocrafterBlockEntity.STATUS_STOCK_FULL) {
-                tooltip.add(Component.literal("Status: Stock Full"));
-            } else if (statusCode == AutocrafterBlockEntity.STATUS_MISSING_ITEMS) {
-                tooltip.add(Component.literal("Status: Missing Items"));
-            } else if (statusCode == AutocrafterBlockEntity.STATUS_STORAGE_FULL) {
-                tooltip.add(Component.literal("Status: Storage Full"));
-            } else if (statusCode == AutocrafterBlockEntity.STATUS_NO_REDSTONE) {
-                tooltip.add(Component.literal("Status: No Signal"));
-            } else if (progress > 0) {
-                int pct = Math.min(100, (progress * 100) / AutocrafterBlockEntity.CRAFT_TICKS);
-                tooltip.add(Component.literal("Status: Crafting (" + pct + "%)"));
-            } else {
-                tooltip.add(Component.literal("Status: Ready"));
-            }
+            int active = data.getInt("ActiveSlots").orElse(0);
+            int proc = data.getInt("ProcessingSlots").orElse(0);
+            int missing = data.getInt("MissingSlots").orElse(0);
+            tooltip.add(Component.literal(online ? "Status: Online" : "Status: Offline"));
+            tooltip.add(Component.literal("Active Rules: " + active + " / 9"));
+            if (proc > 0) tooltip.add(Component.literal("Processing: " + proc));
+            if (missing > 0) tooltip.add(Component.literal("Missing Items: " + missing));
         }
 
         @Override
         public Identifier getUid() {
-            return AUTOCRAFTER_UID;
+            return STOCK_KEEPER_UID;
         }
     }
 

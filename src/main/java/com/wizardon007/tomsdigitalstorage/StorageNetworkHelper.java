@@ -75,14 +75,13 @@ public final class StorageNetworkHelper {
             || block instanceof DiskDriveBlock
             || block instanceof DiskManagerBlock
             || block instanceof DiskWorkbenchBlock
-            || block instanceof AutocrafterBlock
+            || block instanceof StockKeeperBlock
             || block instanceof WirelessConnectorBlock
             || block instanceof ItemSignBlock
             || block instanceof FluidSignBlock
             || block instanceof FluidConnectorBlock
             || block instanceof FluidHopperBlock || block instanceof AdvancedHopperBlock
             || block instanceof FluidTerminalBlock
-            || block instanceof XpStorageUnitBlock
             ;
     }
 
@@ -97,11 +96,10 @@ public final class StorageNetworkHelper {
                 && !(block instanceof DiskDriveBlock)
                 && !(block instanceof DiskManagerBlock)
                 && !(block instanceof DiskWorkbenchBlock)
-                && !(block instanceof AutocrafterBlock)
+                && !(block instanceof StockKeeperBlock)
                 && !(block instanceof WirelessConnectorBlock)
                 && !(block instanceof ItemSignBlock))
             	&& !(block instanceof FluidSignBlock)
-                && !(block instanceof XpStorageUnitBlock)
             	;
     }
 }

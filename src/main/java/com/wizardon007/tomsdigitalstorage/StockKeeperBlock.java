@@ -22,11 +22,11 @@ import net.minecraft.world.phys.BlockHitResult;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-public class AutocrafterBlock extends HorizontalDirectionalBlock implements EntityBlock, IInventoryCable {
-    public static final MapCodec<AutocrafterBlock> CODEC = simpleCodec(AutocrafterBlock::new);
+public class StockKeeperBlock extends HorizontalDirectionalBlock implements EntityBlock, IInventoryCable {
+    public static final MapCodec<StockKeeperBlock> CODEC = simpleCodec(StockKeeperBlock::new);
     public static final BooleanProperty ACTIVE = BooleanProperty.create("active");
 
-    public AutocrafterBlock(Properties properties) {
+    public StockKeeperBlock(Properties properties) {
         super(properties);
         this.registerDefaultState(this.stateDefinition.any()
             .setValue(FACING, Direction.NORTH)
@@ -54,24 +54,24 @@ public class AutocrafterBlock extends HorizontalDirectionalBlock implements Enti
     @Nullable
     @Override
     public BlockEntity newBlockEntity(@NotNull BlockPos pos, @NotNull BlockState state) {
-        return new AutocrafterBlockEntity(pos, state);
+        return new StockKeeperBlockEntity(pos, state);
     }
 
     @Nullable
     @Override
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
-        if (level.isClientSide() || type != ModBlockEntities.AUTOCRAFTER.get()) return null;
+        if (level.isClientSide() || type != ModBlockEntities.STOCK_KEEPER.get()) return null;
         return (lvl, _, _, be) -> {
-            if (lvl instanceof ServerLevel serverLevel && be instanceof AutocrafterBlockEntity crafter) {
-                crafter.serverTick(serverLevel);
+            if (lvl instanceof ServerLevel serverLevel && be instanceof StockKeeperBlockEntity keeper) {
+                keeper.serverTick(serverLevel);
             }
         };
     }
 
     @Override
     protected @NotNull InteractionResult useWithoutItem(@NotNull BlockState state, @NotNull Level level, @NotNull BlockPos pos, @NotNull Player player, @NotNull BlockHitResult hit) {
-        if (!level.isClientSide() && level.getBlockEntity(pos) instanceof AutocrafterBlockEntity crafter) {
-            player.openMenu(crafter, pos);
+        if (!level.isClientSide() && level.getBlockEntity(pos) instanceof StockKeeperBlockEntity keeper) {
+            player.openMenu(keeper, pos);
         }
         return InteractionResult.SUCCESS;
     }

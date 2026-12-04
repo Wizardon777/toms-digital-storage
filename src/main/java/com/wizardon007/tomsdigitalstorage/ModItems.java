@@ -23,8 +23,7 @@ public class ModItems {
     	ITEMS.registerSimpleBlockItem("fluid_inventory_connector",ModBlocks.FLUID_CONNECTOR);
     public static final DeferredItem<BlockItem> FLUID_CABLE_CONNECTOR_ITEM =
     	ITEMS.registerSimpleBlockItem("fluid_inventory_cable_connector",ModBlocks.FLUID_CABLE_CONNECTOR);
-    public static final DeferredItem<BlockItem> AUTOCRAFTER_ITEM =
-    	ITEMS.registerSimpleBlockItem("autocrafter",ModBlocks.AUTOCRAFTER);
+    public static final DeferredItem<BlockItem> STOCK_KEEPER_ITEM = ITEMS.registerSimpleBlockItem("stock_keeper", ModBlocks.STOCK_KEEPER);
     public static final DeferredItem<BlockItem> WIRELESS_CONNECTOR_ITEM =
     	ITEMS.registerSimpleBlockItem("wireless_connector",ModBlocks.WIRELESS_CONNECTOR);
     public static final DeferredItem<InterdimensionalUpgradeItem> INTERDIMENSIONAL_UPGRADE = 

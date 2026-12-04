@@ -29,11 +29,11 @@ public class ModBlockEntities {
                 Set.of(ModBlocks.DISK_WORKBENCH.get())
             ));
 
-    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<AutocrafterBlockEntity>> AUTOCRAFTER =
-    	    BLOCK_ENTITIES.register("autocrafter", () -> new BlockEntityType<>(
-    	        AutocrafterBlockEntity::new,
-    	        Set.of(ModBlocks.AUTOCRAFTER.get())
-    	    ));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<StockKeeperBlockEntity>> STOCK_KEEPER =
+        BLOCK_ENTITIES.register("stock_keeper", () -> new BlockEntityType<>(
+            StockKeeperBlockEntity::new,
+            Set.of(ModBlocks.STOCK_KEEPER.get())
+        ));
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<WirelessConnectorBlockEntity>> WIRELESS_CONNECTOR =
             BLOCK_ENTITIES.register("wireless_connector", () -> new BlockEntityType<>(
