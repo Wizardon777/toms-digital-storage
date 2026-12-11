@@ -119,14 +119,16 @@ public record NetworkCraftingPayload(
             if (!(player.containerMenu instanceof StorageTerminalMenu menu)) return;
             if (!(player.level() instanceof ServerLevel serverLevel)) return;
 
-            BlockPos terminalPos = getTerminalPos(menu);
-            if (terminalPos == null) return;
+            StorageTerminalBlockEntity terminal = getTerminal(menu);
+            if (terminal == null || !(terminal.getLevel() instanceof ServerLevel terminalLevel)) return;
+            BlockPos terminalPos = terminal.getBlockPos();
 
-            List<ProcessorBlockEntity> processors = getConnectedProcessors(serverLevel, terminalPos);
+            List<ProcessorBlockEntity> processors = getConnectedProcessors(terminalLevel, terminalPos);
 
             if (payload.action == ACTION_START_CRAFT && payload.requestedAmount > 0
                 && (!payload.targetOutput.isEmpty() || !payload.targetFluid.isEmpty())) {
-                dispatchCraftJob(serverLevel, player, processors, payload.targetOutput, payload.targetFluid, payload.requestedAmount);
+                ServerLevel craftLevel = (!processors.isEmpty() && processors.get(0).getLevel() instanceof ServerLevel pl) ? pl : terminalLevel;
+                dispatchCraftJob(craftLevel, player, processors, payload.targetOutput, payload.targetFluid, payload.requestedAmount);
             } else if (payload.action == ACTION_CANCEL_JOB && (!payload.targetOutput.isEmpty() || !payload.targetFluid.isEmpty())) {
                 for (ProcessorBlockEntity proc : processors) {
                     boolean cancelled = !payload.targetOutput.isEmpty()
@@ -156,24 +158,20 @@ public record NetworkCraftingPayload(
         });
     }
 
-    private static BlockPos getTerminalPos(StorageTerminalMenu menu) {
+    private static StorageTerminalBlockEntity getTerminal(StorageTerminalMenu menu) {
         try {
             var field = StorageTerminalMenu.class.getDeclaredField("te");
             field.setAccessible(true);
-            if (field.get(menu) instanceof StorageTerminalBlockEntity te) {
-                return te.getBlockPos();
-            }
+            if (field.get(menu) instanceof StorageTerminalBlockEntity te) return te;
         } catch (ReflectiveOperationException ignored) {}
         return null;
     }
 
     private static List<ProcessorBlockEntity> getConnectedProcessors(ServerLevel serverLevel, BlockPos origin) {
         List<ProcessorBlockEntity> list = new ArrayList<>();
-        for (BlockPos pos : StorageNetworkHelper.getAllConnectedPositions(serverLevel, origin)) {
-            if (serverLevel.getBlockEntity(pos) instanceof ProcessorBlockEntity proc && proc.isOnline()) {
-                list.add(proc);
-            }
-        }
+        StorageNetworkHelper.forEachConnectedBlockEntity(serverLevel, origin, (lvl, be) -> {
+            if (be instanceof ProcessorBlockEntity proc && proc.isOnline()) list.add(proc);
+        });
         return list;
     }
 

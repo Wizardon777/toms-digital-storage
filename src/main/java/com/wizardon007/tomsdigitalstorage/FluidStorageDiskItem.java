@@ -5,14 +5,14 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.TooltipDisplay;
 import org.jetbrains.annotations.NotNull;
 
+import java.text.DecimalFormat;
 import java.text.NumberFormat;
 import java.util.Locale;
 import java.util.function.Consumer;
 
-public class FluidStorageDiskItem extends Item {
+public class FluidStorageDiskItem extends Item implements ModTooltipProvider {
     private final long capacityMb;
 
     public FluidStorageDiskItem(Properties properties, long capacityMb) {
@@ -24,21 +24,31 @@ public class FluidStorageDiskItem extends Item {
         return capacityMb;
     }
 
+    public static String formatBuckets(long mb) {
+        if (mb % 1000L == 0L) {
+            return NumberFormat.getNumberInstance(Locale.US).format(mb / 1000L);
+        }
+        DecimalFormat df = (DecimalFormat) NumberFormat.getNumberInstance(Locale.US);
+        df.applyPattern("#,##0.###");
+        return df.format(mb / 1000.0);
+    }
+
     @Override
-    public void appendHoverText(@NotNull ItemStack stack, @NotNull TooltipContext context, @NotNull TooltipDisplay display, @NotNull Consumer<Component> tooltip, @NotNull TooltipFlag flag) {
+    public void addModTooltip(@NotNull ItemStack stack, @NotNull TooltipContext context, @NotNull Consumer<Component> tooltip, @NotNull TooltipFlag flag) {
         FluidDiskStats stats = stack.getOrDefault(
             ModDataComponents.FLUID_DISK_STATS.get(),
             new FluidDiskStats(0L, capacityMb)
         );
 
+        NumberFormat fmt = NumberFormat.getNumberInstance(Locale.US);
         if (capacityMb == Long.MAX_VALUE) {
-            tooltip.accept(Component.literal("Stored: Infinite").withStyle(ChatFormatting.LIGHT_PURPLE));
-        } else {
-            NumberFormat fmt = NumberFormat.getNumberInstance(Locale.US);
-            String storedBuckets = fmt.format(stats.storedMb() / 1000L);
-            String capBuckets = fmt.format(capacityMb / 1000L);
             tooltip.accept(
-                Component.literal("Stored: " + storedBuckets + " / " + capBuckets + " B (" + fmt.format(stats.storedMb()) + " mB)")
+                Component.literal("Stored: " + formatBuckets(stats.storedMb()) + " / ∞ Buckets (" + fmt.format(stats.storedMb()) + " mB)")
+                    .withStyle(ChatFormatting.LIGHT_PURPLE)
+            );
+        } else {
+            tooltip.accept(
+                Component.literal("Stored: " + formatBuckets(stats.storedMb()) + " / " + formatBuckets(capacityMb) + " Buckets (" + fmt.format(stats.storedMb()) + " mB)")
                     .withStyle(ChatFormatting.AQUA)
             );
         }
@@ -47,6 +57,11 @@ public class FluidStorageDiskItem extends Item {
         if (filter != null && (!filter.items().isEmpty() || filter.voidOverflow())) {
             String mode = filter.blacklist() ? "Blacklist" : "Whitelist";
             tooltip.accept(Component.literal("Filter: " + mode + " (" + filter.items().size() + " fluids)").withStyle(ChatFormatting.YELLOW));
+        }
+
+        if (flag.hasShiftDown() && stack.has(ModDataComponents.DISK_UUID.get())) {
+            tooltip.accept(Component.literal("ID: " + stack.get(ModDataComponents.DISK_UUID.get()))
+                .withStyle(ChatFormatting.DARK_GRAY));
         }
     }
 

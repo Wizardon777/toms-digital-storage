@@ -9,7 +9,6 @@ import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.items.IItemHandler;
 import org.jetbrains.annotations.NotNull;
 
 public class DiskManagerMenu extends AbstractContainerMenu {
@@ -20,7 +19,7 @@ public class DiskManagerMenu extends AbstractContainerMenu {
     public DiskManagerMenu(int containerId, Inventory playerInv, FriendlyByteBuf extraData) {
         this(containerId, playerInv,
             (DiskManagerBlockEntity) playerInv.player.level().getBlockEntity(extraData.readBlockPos()),
-            new SimpleContainerData(4));
+            new SimpleContainerData(5));
     }
 
     public DiskManagerMenu(int containerId, Inventory playerInv, DiskManagerBlockEntity blockEntity) {
@@ -33,7 +32,7 @@ public class DiskManagerMenu extends AbstractContainerMenu {
         this.access = ContainerLevelAccess.create(blockEntity.getLevel(), blockEntity.getBlockPos());
         this.data = data;
 
-        IItemHandler handler = blockEntity.getInventory();
+        ModItemStackHandler handler = blockEntity.getInventory();
         // Slot 0: Source Disk (left) | Slot 1: Destination Disk (right)
         this.addSlot(new DiskSlot(handler, 0, 44, 35));
         this.addSlot(new DiskSlot(handler, 1, 116, 35));
@@ -77,9 +76,8 @@ public class DiskManagerMenu extends AbstractContainerMenu {
         return this.data.get(2) == 1;
     }
 
-    public boolean isDumpToNetwork() {
-        return this.data.get(3) == 1;
-    }
+    public boolean isDumpToNetwork() { return this.data.get(3) == 1; }
+    public boolean isUnableToTransfer() { return this.data.get(4) == 1; }
 
     @Override
     public boolean clickMenuButton(@NotNull Player player, int id) {

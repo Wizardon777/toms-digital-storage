@@ -20,7 +20,6 @@ import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import net.neoforged.neoforge.common.NeoForgeMod;
 import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 import net.neoforged.neoforge.transfer.transaction.Transaction;
@@ -75,21 +74,22 @@ public record FluidNetworkSyncPayload(int action, int fluidId, int button, List<
             if (!(player.containerMenu instanceof StorageTerminalMenu menu)) return;
             if (!(player.level() instanceof ServerLevel serverLevel)) return;
 
-            BlockPos terminalPos = getTerminalPos(menu);
-            if (terminalPos == null) return;
+            StorageTerminalBlockEntity terminal = getTerminal(menu);
+            if (terminal == null || !(terminal.getLevel() instanceof ServerLevel terminalLevel)) return;
+            BlockPos terminalPos = terminal.getBlockPos();
 
-            List<DiskDriveBlockEntity> drives = getConnectedDrives(serverLevel, terminalPos);
-            List<FluidConnectorBlockEntity> connectors = getConnectedFluidConnectors(serverLevel, terminalPos);
-            List<XpStorageUnitBlockEntity> xpUnits = getConnectedXpUnits(serverLevel, terminalPos);
-            DiskStorageManager manager = DiskStorageManager.get(serverLevel);
+            List<DiskDriveBlockEntity> drives = getConnectedDrives(terminalLevel, terminalPos);
+            List<FluidConnectorBlockEntity> connectors = getConnectedFluidConnectors(terminalLevel, terminalPos);
+            List<XpStorageUnitBlockEntity> xpUnits = getConnectedXpUnits(terminalLevel, terminalPos);
+            DiskStorageManager manager = DiskStorageManager.get(terminalLevel);
 
             if (payload.action == 1) {
-                handleBucketInteraction(player, menu, serverLevel, terminalPos, drives, connectors, xpUnits, manager, payload.fluidId, payload.button);
+                handleBucketInteraction(player, menu, terminalLevel, terminalPos, drives, connectors, xpUnits, manager, payload.fluidId, payload.button);
             } else if (payload.action == 3) {
-                handleDrainInventorySlot(player, menu, serverLevel, drives, connectors, xpUnits, manager, payload.fluidId);
+                handleDrainInventorySlot(player, menu, terminalLevel, drives, connectors, xpUnits, manager, payload.fluidId);
             }
 
-            List<FluidEntryData> snapshot = collectFluids(serverLevel, drives, connectors, xpUnits, manager);
+            List<FluidEntryData> snapshot = collectFluids(terminalLevel, drives, connectors, xpUnits, manager);
             player.connection.send(new FluidNetworkSyncPayload(2, 0, 0, snapshot));
         });
     }
@@ -102,49 +102,37 @@ public record FluidNetworkSyncPayload(int action, int fluidId, int button, List<
         });
     }
 
-    private static BlockPos getTerminalPos(StorageTerminalMenu menu) {
+    private static StorageTerminalBlockEntity getTerminal(StorageTerminalMenu menu) {
         try {
             var field = StorageTerminalMenu.class.getDeclaredField("te");
             field.setAccessible(true);
-            if (field.get(menu) instanceof StorageTerminalBlockEntity te) {
-                return te.getBlockPos();
-            }
+            if (field.get(menu) instanceof StorageTerminalBlockEntity te) return te;
         } catch (ReflectiveOperationException ignored) {}
         return null;
     }
 
-    private static Set<BlockPos> getAllNetworkPositions(ServerLevel serverLevel, BlockPos origin) {
-        return StorageNetworkHelper.getAllConnectedPositions(serverLevel, origin);
-    }
-
     private static List<DiskDriveBlockEntity> getConnectedDrives(ServerLevel serverLevel, BlockPos origin) {
         List<DiskDriveBlockEntity> drives = new ArrayList<>();
-        for (BlockPos pos : getAllNetworkPositions(serverLevel, origin)) {
-            if (serverLevel.getBlockEntity(pos) instanceof DiskDriveBlockEntity drive && drive.isOnline()) {
-                drives.add(drive);
-            }
-        }
+        StorageNetworkHelper.forEachConnectedBlockEntity(serverLevel, origin, (lvl, be) -> {
+            if (be instanceof DiskDriveBlockEntity drive && drive.isOnline()) drives.add(drive);
+        });
         drives.sort(Comparator.comparingInt((DiskDriveBlockEntity d) -> d.getPriority().getSorting()).reversed());
         return drives;
     }
 
     private static List<FluidConnectorBlockEntity> getConnectedFluidConnectors(ServerLevel serverLevel, BlockPos origin) {
         List<FluidConnectorBlockEntity> connectors = new ArrayList<>();
-        for (BlockPos pos : getAllNetworkPositions(serverLevel, origin)) {
-            if (serverLevel.getBlockEntity(pos) instanceof FluidConnectorBlockEntity connector && connector.isOnline()) {
-                connectors.add(connector);
-            }
-        }
+        StorageNetworkHelper.forEachConnectedBlockEntity(serverLevel, origin, (lvl, be) -> {
+            if (be instanceof FluidConnectorBlockEntity connector && connector.isOnline()) connectors.add(connector);
+        });
         return connectors;
     }
 
     private static List<XpStorageUnitBlockEntity> getConnectedXpUnits(ServerLevel serverLevel, BlockPos origin) {
         List<XpStorageUnitBlockEntity> units = new ArrayList<>();
-        for (BlockPos pos : getAllNetworkPositions(serverLevel, origin)) {
-            if (serverLevel.getBlockEntity(pos) instanceof XpStorageUnitBlockEntity unit) {
-                units.add(unit);
-            }
-        }
+        StorageNetworkHelper.forEachConnectedBlockEntity(serverLevel, origin, (lvl, be) -> {
+            if (be instanceof XpStorageUnitBlockEntity unit) units.add(unit);
+        });
         return units;
     }
 
@@ -204,7 +192,7 @@ public record FluidNetworkSyncPayload(int action, int fluidId, int button, List<
 
         // 1. Collect from Fluid Storage Disks
         for (DiskDriveBlockEntity drive : drives) {
-            IItemHandler disks = drive.getDiskInventory();
+            ModItemStackHandler disks = drive.getDiskInventory();
             for (int i = 0; i < disks.getSlots(); i++) {
                 ItemStack diskStack = disks.getStackInSlot(i);
                 if (!(diskStack.getItem() instanceof FluidStorageDiskItem)) continue;
@@ -388,17 +376,14 @@ public record FluidNetworkSyncPayload(int action, int fluidId, int button, List<
     		}
     		}
     		}
-    		for (BlockPos pos : getAllNetworkPositions(serverLevel, terminalPos)) {
-    		if (serverLevel.getBlockEntity(pos) instanceof IInventoryConnector connector) {
-    		var handler = connector.getMergedHandler();
-    		if (handler != null) {
-    		ItemStack pulled = handler.pullMatchingStack(new ItemStack(Items.BUCKET), 1L);
-    		if (!pulled.isEmpty()) {
-    		return true;
-    		}
-    		}
-    		}
-    		}
+    		boolean[] pulledBucket = {false};
+                StorageNetworkHelper.forEachConnectedBlockEntity(serverLevel, terminalPos, (lvl, be) -> {
+                    if (!pulledBucket[0] && be instanceof IInventoryConnector connector) {
+                        var handler = connector.getMergedHandler();
+                        if (handler != null && !handler.pullMatchingStack(new ItemStack(Items.BUCKET), 1L).isEmpty()) pulledBucket[0] = true;
+                    }
+                });
+                if (pulledBucket[0]) return true;
     		return false;
     		}
     		private static boolean insertEmptyBucketIntoNetwork(ServerLevel serverLevel, BlockPos terminalPos, List<DiskDriveBlockEntity> drives) {
@@ -412,17 +397,14 @@ public record FluidNetworkSyncPayload(int action, int fluidId, int button, List<
     		}
     		}
     		}
-    		for (BlockPos pos : getAllNetworkPositions(serverLevel, terminalPos)) {
-    		if (serverLevel.getBlockEntity(pos) instanceof IInventoryConnector connector) {
-    		var handler = connector.getMergedHandler();
-    		if (handler != null) {
-    		ItemStack remainder = handler.pushStack(new ItemStack(Items.BUCKET));
-    		if (remainder.isEmpty()) {
-    		return true;
-    		}
-    		}
-    		}
-    		}
+    		boolean[] pushedBucket = {false};
+                StorageNetworkHelper.forEachConnectedBlockEntity(serverLevel, terminalPos, (lvl, be) -> {
+                    if (!pushedBucket[0] && be instanceof IInventoryConnector connector) {
+                        var handler = connector.getMergedHandler();
+                        if (handler != null && handler.pushStack(new ItemStack(Items.BUCKET)).isEmpty()) pushedBucket[0] = true;
+                    }
+                });
+                if (pushedBucket[0]) return true;
     		return false;
     		}
     		private static int insertIntoDrives(List<DiskDriveBlockEntity> drives, DiskStorageManager manager, FluidStack resource, int amountMb) {
@@ -430,7 +412,7 @@ public record FluidNetworkSyncPayload(int action, int fluidId, int button, List<
     		for (DiskDriveBlockEntity drive : drives) {
     		if (remaining <= 0) break;
     		boolean changed = false;
-    		IItemHandler disks = drive.getDiskInventory();
+    		ModItemStackHandler disks = drive.getDiskInventory();
     		for (int i = 0; i < disks.getSlots() && remaining > 0; i++) {
     		ItemStack diskStack = disks.getStackInSlot(i);
     		if (!(diskStack.getItem() instanceof FluidStorageDiskItem diskItem)) continue;
@@ -476,7 +458,7 @@ public record FluidNetworkSyncPayload(int action, int fluidId, int button, List<
     		for (DiskDriveBlockEntity drive : drives) {
     		if (remaining <= 0) break;
     		boolean changed = false;
-    		IItemHandler disks = drive.getDiskInventory();
+    		ModItemStackHandler disks = drive.getDiskInventory();
     		for (int i = 0; i < disks.getSlots() && remaining > 0; i++) {
     		ItemStack diskStack = disks.getStackInSlot(i);
     		if (!(diskStack.getItem() instanceof FluidStorageDiskItem diskItem)) continue;

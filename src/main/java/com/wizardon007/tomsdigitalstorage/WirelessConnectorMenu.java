@@ -10,7 +10,7 @@ import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.items.SlotItemHandler;
+import net.neoforged.neoforge.transfer.item.ResourceHandlerSlot;
 import org.jetbrains.annotations.NotNull;
 
 public class WirelessConnectorMenu extends AbstractContainerMenu {
@@ -34,17 +34,10 @@ public class WirelessConnectorMenu extends AbstractContainerMenu {
         this.access = ContainerLevelAccess.create(blockEntity.getLevel(), blockEntity.getBlockPos());
         this.data = data;
 
-        this.addSlot(new SlotItemHandler(blockEntity.getTerminalSlot(), 0, 62, 35) {
+        this.addSlot(new ResourceHandlerSlot(blockEntity.getTerminalSlot(), blockEntity.getTerminalSlot()::set, 0, 80, 35) {
             @Override
             public boolean mayPlace(@NotNull ItemStack stack) {
                 return stack.getItem() instanceof WirelessTerminal;
-            }
-        });
-
-        this.addSlot(new SlotItemHandler(blockEntity.getTerminalSlot(), 1, 98, 35) {
-            @Override
-            public boolean mayPlace(@NotNull ItemStack stack) {
-                return stack.getItem() instanceof InterdimensionalUpgradeItem;
             }
         });
 
@@ -77,12 +70,10 @@ public class WirelessConnectorMenu extends AbstractContainerMenu {
         if (slot.hasItem()) {
             ItemStack stackInSlot = slot.getItem();
             result = stackInSlot.copy();
-            if (index == 0 || index == 1) {
-                if (!this.moveItemStackTo(stackInSlot, 2, 38, true)) return ItemStack.EMPTY;
+            if (index == 0) {
+                if (!this.moveItemStackTo(stackInSlot, 1, 37, true)) return ItemStack.EMPTY;
             } else if (stackInSlot.getItem() instanceof WirelessTerminal) {
                 if (!this.moveItemStackTo(stackInSlot, 0, 1, false)) return ItemStack.EMPTY;
-            } else if (stackInSlot.getItem() instanceof InterdimensionalUpgradeItem) {
-                if (!this.moveItemStackTo(stackInSlot, 1, 2, false)) return ItemStack.EMPTY;
             } else {
                 return ItemStack.EMPTY;
             }
@@ -95,7 +86,7 @@ public class WirelessConnectorMenu extends AbstractContainerMenu {
         return result;
     }
 
-    public boolean hasInterdimensionalUpgrade() { return data.get(8) == 1; }
+    public boolean hasBeaconUnlimitedRange() { return data.get(8) == 1; }
     
     @Override
     public boolean stillValid(@NotNull Player player) {

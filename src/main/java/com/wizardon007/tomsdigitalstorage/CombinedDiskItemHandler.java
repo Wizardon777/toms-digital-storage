@@ -2,7 +2,6 @@ package com.wizardon007.tomsdigitalstorage;
 
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.items.IItemHandler;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -11,7 +10,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
-public class CombinedDiskItemHandler implements IItemHandler {
+public class CombinedDiskItemHandler {
     private final DiskDriveBlockEntity drive;
 
     public CombinedDiskItemHandler(DiskDriveBlockEntity drive) {
@@ -35,13 +34,11 @@ public class CombinedDiskItemHandler implements IItemHandler {
 
     public static final int FIXED_VIRTUAL_SLOTS = 256;
 
-    @Override
     public int getSlots() {
         if (!(drive.getLevel() instanceof ServerLevel)) return 0;
         return FIXED_VIRTUAL_SLOTS;
     }
 
-    @Override
     public @NotNull ItemStack getStackInSlot(int slot) {
         SlotTarget target = resolveSlot(slot);
         if (target == null) return ItemStack.EMPTY;
@@ -54,7 +51,6 @@ public class CombinedDiskItemHandler implements IItemHandler {
         return target == null ? 0L : target.entry.getCount();
     }
 
-    @Override
     public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
         if (stack.isEmpty() || !(drive.getLevel() instanceof ServerLevel serverLevel)) {
             return stack;
@@ -71,7 +67,7 @@ public class CombinedDiskItemHandler implements IItemHandler {
         for (boolean whitelistedPass : new boolean[] { true, false }) {
             for (DiskDriveBlockEntity d : sortedDrives) {
                 if (remaining <= 0) break;
-                IItemHandler disks = d.getDiskInventory();
+                ModItemStackHandler disks = d.getDiskInventory();
 
                 // 1. Merge into existing matching stacks on THIS drive
                 for (int i = 0; i < disks.getSlots() && remaining > 0; i++) {
@@ -131,7 +127,7 @@ public class CombinedDiskItemHandler implements IItemHandler {
         if (remaining > 0) {
             outer:
             for (DiskDriveBlockEntity d : sortedDrives) {
-                IItemHandler disks = d.getDiskInventory();
+                ModItemStackHandler disks = d.getDiskInventory();
                 for (int i = 0; i < disks.getSlots(); i++) {
                     ItemStack diskStack = disks.getStackInSlot(i);
                     if (!(diskStack.getItem() instanceof StorageDiskItem)) continue;
@@ -155,7 +151,6 @@ public class CombinedDiskItemHandler implements IItemHandler {
         return remaining == 0 ? ItemStack.EMPTY : stack.copyWithCount(remaining);
     }
 
-    @Override
     public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
         if (amount <= 0 || !(drive.getLevel() instanceof ServerLevel serverLevel)) {
             return ItemStack.EMPTY;
@@ -197,7 +192,7 @@ public class CombinedDiskItemHandler implements IItemHandler {
             boolean removedAnyEntry = false;
             for (DiskDriveBlockEntity d : getSortedConnectedDrives()) {
             if (remaining <= 0) break;
-            IItemHandler disks = d.getDiskInventory();
+            ModItemStackHandler disks = d.getDiskInventory();
             for (int i = 0; i < disks.getSlots() && remaining > 0; i++) {
             ItemStack diskStack = disks.getStackInSlot(i);
             if (!(diskStack.getItem() instanceof StorageDiskItem diskItem)) continue;
@@ -228,11 +223,9 @@ public class CombinedDiskItemHandler implements IItemHandler {
             }
             }
             }
-            @Override
             public int getSlotLimit(int slot) {
             return Integer.MAX_VALUE;
             }
-            @Override
             public boolean isItemValid(int slot, @NotNull ItemStack stack) {
             if (stack.isEmpty()) return false;
             if (stack.getItem() instanceof StorageDiskItem) {
@@ -240,7 +233,7 @@ public class CombinedDiskItemHandler implements IItemHandler {
             if (stats != null && stats.storedCount() > 0) return false;
             }
             for (DiskDriveBlockEntity d : getSortedConnectedDrives()) {
-            IItemHandler disks = d.getDiskInventory();
+            ModItemStackHandler disks = d.getDiskInventory();
             for (int i = 0; i < disks.getSlots(); i++) {
             ItemStack diskStack = disks.getStackInSlot(i);
             if (diskStack.getItem() instanceof StorageDiskItem) {
@@ -265,7 +258,7 @@ public class CombinedDiskItemHandler implements IItemHandler {
             DiskStorageManager manager = DiskStorageManager.get(serverLevel);
             int cursor = 0;
             for (DiskDriveBlockEntity d : getSortedConnectedDrives()) {
-            IItemHandler disks = d.getDiskInventory();
+            ModItemStackHandler disks = d.getDiskInventory();
             for (int i = 0; i < disks.getSlots(); i++) {
             ItemStack diskStack = disks.getStackInSlot(i);
             if (!(diskStack.getItem() instanceof StorageDiskItem diskItem)) continue;

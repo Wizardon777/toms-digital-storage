@@ -1,18 +1,48 @@
 {
   "variants": {
-    "facing=east": {
+    "facing=north,status=idle": {
+      "model": "tomsdigitalstorage:block/disk_manager"
+    },
+    "facing=north,status=active": {
+      "model": "tomsdigitalstorage:block/disk_manager_active"
+    },
+    "facing=north,status=error": {
+      "model": "tomsdigitalstorage:block/disk_manager_error"
+    },
+    "facing=east,status=idle": {
       "model": "tomsdigitalstorage:block/disk_manager",
       "y": 90
     },
-    "facing=north": {
-      "model": "tomsdigitalstorage:block/disk_manager"
+    "facing=east,status=active": {
+      "model": "tomsdigitalstorage:block/disk_manager_active",
+      "y": 90
     },
-    "facing=south": {
+    "facing=east,status=error": {
+      "model": "tomsdigitalstorage:block/disk_manager_error",
+      "y": 90
+    },
+    "facing=south,status=idle": {
       "model": "tomsdigitalstorage:block/disk_manager",
       "y": 180
     },
-    "facing=west": {
+    "facing=south,status=active": {
+      "model": "tomsdigitalstorage:block/disk_manager_active",
+      "y": 180
+    },
+    "facing=south,status=error": {
+      "model": "tomsdigitalstorage:block/disk_manager_error",
+      "y": 180
+    },
+    "facing=west,status=idle": {
       "model": "tomsdigitalstorage:block/disk_manager",
+      "y": 270
+    },
+    "facing=west,status=active": {
+      "model": "tomsdigitalstorage:block/disk_manager_active",
+      "y": 270
+    },
+    "facing=west,status=error": {
+      "model": "tomsdigitalstorage:block/disk_manager_error",
       "y": 270
     }
   }

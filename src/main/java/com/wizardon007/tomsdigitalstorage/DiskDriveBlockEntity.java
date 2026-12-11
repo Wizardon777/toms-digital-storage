@@ -26,8 +26,6 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
-import net.neoforged.neoforge.items.IItemHandler;
-import net.neoforged.neoforge.items.ItemStackHandler;
 import net.neoforged.neoforge.transfer.ResourceHandler;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 import org.jetbrains.annotations.NotNull;
@@ -65,7 +63,7 @@ public class DiskDriveBlockEntity extends BlockEntity implements MenuProvider, P
         }
     };
 
-    private final ItemStackHandler diskInventory = new ItemStackHandler(8) {
+    private final ModItemStackHandler diskInventory = new ModItemStackHandler(8) {
     	@Override
     	public boolean isItemValid(int slot, @NotNull ItemStack stack) {
     	    return stack.getItem() instanceof StorageDiskItem || stack.getItem() instanceof FluidStorageDiskItem;
@@ -118,7 +116,7 @@ public class DiskDriveBlockEntity extends BlockEntity implements MenuProvider, P
         }
     }
 
-    public IItemHandler getDiskInventory() {
+    public ModItemStackHandler getDiskInventory() {
         return diskInventory;
     }
 

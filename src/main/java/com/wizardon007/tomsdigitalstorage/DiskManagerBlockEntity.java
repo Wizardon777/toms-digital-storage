@@ -17,8 +17,6 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
-import net.neoforged.neoforge.items.IItemHandler;
-import net.neoforged.neoforge.items.ItemStackHandler;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -31,6 +29,7 @@ public class DiskManagerBlockEntity extends BlockEntity implements MenuProvider 
     private int initialBatchSize = 0;
     private int remainingToMove = 0;
     private boolean dumpToNetwork = false;
+    private boolean unableToTransfer = false;
 
     private final ContainerData data = new ContainerData() {
         @Override
@@ -39,6 +38,7 @@ public class DiskManagerBlockEntity extends BlockEntity implements MenuProvider 
             if (index == 1) return remainingToMove;
             if (index == 2) return isOnline() ? 1 : 0;
             if (index == 3) return dumpToNetwork ? 1 : 0;
+            if (index == 4) return unableToTransfer ? 1 : 0;
             return 0;
         }
 
@@ -47,18 +47,17 @@ public class DiskManagerBlockEntity extends BlockEntity implements MenuProvider 
             if (index == 0) initialBatchSize = value;
             if (index == 1) remainingToMove = value;
             if (index == 3) dumpToNetwork = (value == 1);
+            if (index == 4) unableToTransfer = (value == 1);
         }
 
         @Override
-        public int getCount() {
-            return 4;
-        }
+        public int getCount() { return 5; }
     };
 
-    private final ItemStackHandler inventory = new ItemStackHandler(2) {
+    private final ModItemStackHandler inventory = new ModItemStackHandler(2) {
         @Override
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
-            return stack.getItem() instanceof StorageDiskItem;
+            return stack.getItem() instanceof StorageDiskItem || stack.getItem() instanceof FluidStorageDiskItem;
         }
 
         @Override
@@ -71,6 +70,7 @@ public class DiskManagerBlockEntity extends BlockEntity implements MenuProvider 
             setChanged();
             initialBatchSize = 0;
             remainingToMove = 0;
+            unableToTransfer = false;
 
             if (level instanceof ServerLevel serverLevel) {
                 ItemStack stack = getStackInSlot(slot);
@@ -81,6 +81,13 @@ public class DiskManagerBlockEntity extends BlockEntity implements MenuProvider 
                         stack.set(ModDataComponents.DISK_STATS.get(), new DiskStats(0, diskItem.getCapacity()));
                         DiskStorageManager.get(serverLevel).getOrCreateDisk(newId);
                     }
+                } else if (!stack.isEmpty() && stack.getItem() instanceof FluidStorageDiskItem fluidItem) {
+                    if (!stack.has(ModDataComponents.DISK_UUID.get())) {
+                        UUID newId = UUID.randomUUID();
+                        stack.set(ModDataComponents.DISK_UUID.get(), newId);
+                        stack.set(ModDataComponents.FLUID_DISK_STATS.get(), new FluidDiskStats(0L, fluidItem.getCapacityMb()));
+                        DiskStorageManager.get(serverLevel).getOrCreateFluidDisk(newId);
+                    }
                 }
             }
         }
@@ -90,7 +97,7 @@ public class DiskManagerBlockEntity extends BlockEntity implements MenuProvider 
         super(ModBlockEntities.DISK_MANAGER.get(), pos, state);
     }
 
-    public IItemHandler getInventory() {
+    public ModItemStackHandler getInventory() {
         return inventory;
     }
 
@@ -106,13 +113,32 @@ public class DiskManagerBlockEntity extends BlockEntity implements MenuProvider 
         this.dumpToNetwork = !this.dumpToNetwork;
         this.initialBatchSize = 0;
         this.remainingToMove = 0;
+            unableToTransfer = false;
         setChanged();
     }
 
+    private void updateActiveState(ServerLevel level) {
+        DiskManagerBlock.Status next = unableToTransfer
+            ? DiskManagerBlock.Status.ERROR
+            : ((initialBatchSize > 0 && remainingToMove > 0 && isOnline())
+                ? DiskManagerBlock.Status.ACTIVE
+                : DiskManagerBlock.Status.IDLE);
+        BlockState state = getBlockState();
+        if (state.hasProperty(DiskManagerBlock.STATUS) && state.getValue(DiskManagerBlock.STATUS) != next) {
+            level.setBlock(worldPosition, state.setValue(DiskManagerBlock.STATUS, next), 3);
+        }
+    }
+
     public void serverTick(ServerLevel level) {
+        serverTickInternal(level);
+        updateActiveState(level);
+    }
+
+    private void serverTickInternal(ServerLevel level) {
         if (!isOnline()) {
             initialBatchSize = 0;
             remainingToMove = 0;
+            unableToTransfer = false;
             return;
         }
 
@@ -121,32 +147,70 @@ public class DiskManagerBlockEntity extends BlockEntity implements MenuProvider 
 
         if (dumpToNetwork) {
             if (src.isEmpty()) {
-                initialBatchSize = 0;
-                remainingToMove = 0;
+                initialBatchSize = 0; remainingToMove = 0; unableToTransfer = false; return;
+            }
+            if (src.getItem() instanceof FluidStorageDiskItem fItem) {
+                FluidDiskStats fs = src.get(ModDataComponents.FLUID_DISK_STATS.get());
+                if (fs == null || fs.storedMb() <= 0) {
+                    initialBatchSize = 0; remainingToMove = 0; unableToTransfer = false; return;
+                }
+                int movedMb = dumpFluidDiskToNetwork(level, src, fItem, 4000);
+                if (movedMb == 0) {
+                    initialBatchSize = 0; remainingToMove = 0; unableToTransfer = true;
+                } else {
+                    unableToTransfer = false;
+                    int buckets = (int) Math.max(1L, fs.storedMb() / 1000L);
+                    if (initialBatchSize == 0) initialBatchSize = buckets;
+                    remainingToMove = Math.max(0, buckets - Math.max(1, movedMb / 1000));
+                    setChanged();
+                }
                 return;
             }
             DiskStats srcStats = src.get(ModDataComponents.DISK_STATS.get());
             if (srcStats == null || srcStats.storedCount() <= 0) {
-                initialBatchSize = 0;
-                remainingToMove = 0;
-                return;
+                initialBatchSize = 0; remainingToMove = 0; unableToTransfer = false; return;
             }
-            if (initialBatchSize == 0) {
-                initialBatchSize = srcStats.storedCount();
-            }
-            remainingToMove = srcStats.storedCount();
-
             int moved = dumpDiskToNetwork(level, src, 16);
-            if (moved > 0) {
-                remainingToMove = Math.max(0, remainingToMove - moved);
+            if (moved == 0) {
+                initialBatchSize = 0; remainingToMove = 0; unableToTransfer = true;
+            } else {
+                unableToTransfer = false;
+                if (initialBatchSize == 0) initialBatchSize = srcStats.storedCount();
+                remainingToMove = Math.max(0, srcStats.storedCount() - moved);
                 setChanged();
             }
             return;
         }
 
+        if (!src.isEmpty() && !dst.isEmpty() && ((src.getItem() instanceof StorageDiskItem) != (dst.getItem() instanceof StorageDiskItem))) {
+            initialBatchSize = 0; remainingToMove = 0; unableToTransfer = true; return;
+        }
         if (src.isEmpty() || dst.isEmpty()) {
             initialBatchSize = 0;
             remainingToMove = 0;
+            unableToTransfer = false;
+            return;
+        }
+
+        if (src.getItem() instanceof FluidStorageDiskItem srcFluid && dst.getItem() instanceof FluidStorageDiskItem dstFluid) {
+            FluidDiskStats fs = src.getOrDefault(ModDataComponents.FLUID_DISK_STATS.get(), new FluidDiskStats(0L, srcFluid.getCapacityMb()));
+            FluidDiskStats fd = dst.getOrDefault(ModDataComponents.FLUID_DISK_STATS.get(), new FluidDiskStats(0L, dstFluid.getCapacityMb()));
+            if (fs == null || fd == null || fs.storedMb() <= 0) {
+                initialBatchSize = 0; remainingToMove = 0; unableToTransfer = false; return;
+            }
+            long freeMb = fd.capacityMb() - fd.storedMb();
+            if (freeMb <= 0) {
+                initialBatchSize = 0; remainingToMove = 0; unableToTransfer = true; return;
+            }
+            unableToTransfer = false;
+            int buckets = (int) Math.max(1L, Math.min(fs.storedMb(), freeMb) / 1000L);
+            if (initialBatchSize == 0) initialBatchSize = buckets;
+            remainingToMove = buckets;
+            int movedMb = DiskStorageManager.get(level).transferFluids(src, dst, 4000);
+            if (movedMb > 0) {
+                remainingToMove = Math.max(0, buckets - Math.max(1, movedMb / 1000));
+                setChanged();
+            }
             return;
         }
 
@@ -156,6 +220,7 @@ public class DiskManagerBlockEntity extends BlockEntity implements MenuProvider 
         if (srcStats == null || dstStats == null || srcStats.storedCount() <= 0) {
             initialBatchSize = 0;
             remainingToMove = 0;
+            unableToTransfer = false;
             return;
         }
 
@@ -165,8 +230,10 @@ public class DiskManagerBlockEntity extends BlockEntity implements MenuProvider 
         if (canMoveTotal <= 0) {
             initialBatchSize = 0;
             remainingToMove = 0;
+            unableToTransfer = true;
             return;
         }
+        unableToTransfer = false;
 
         if (initialBatchSize == 0) {
             initialBatchSize = canMoveTotal;
@@ -178,6 +245,30 @@ public class DiskManagerBlockEntity extends BlockEntity implements MenuProvider 
             remainingToMove = Math.max(0, canMoveTotal - moved);
             setChanged();
         }
+    }
+
+    private int dumpFluidDiskToNetwork(ServerLevel level, ItemStack srcDisk, FluidStorageDiskItem srcItem, int maxMb) {
+        UUID srcUuid = srcDisk.get(ModDataComponents.DISK_UUID.get());
+        if (srcUuid == null) return 0;
+        DiskStorageManager manager = DiskStorageManager.get(level);
+        if (manager.getOrCreateFluidDisk(srcUuid).isEmpty()) return 0;
+        int totalMoved = 0;
+        for (DiskDriveBlockEntity drive : findConnectedDiskDrives(level)) {
+            if (totalMoved >= maxMb) break;
+            ModItemStackHandler disks = drive.getDiskInventory();
+            for (int d = 0; d < disks.getSlots() && totalMoved < maxMb; d++) {
+                ItemStack targetDisk = disks.getStackInSlot(d);
+                if (!(targetDisk.getItem() instanceof FluidStorageDiskItem)) continue;
+                UUID dstUuid = targetDisk.get(ModDataComponents.DISK_UUID.get());
+                if (dstUuid == null || dstUuid.equals(srcUuid)) continue;
+                int moved = manager.transferFluids(srcDisk, targetDisk, maxMb - totalMoved);
+                if (moved > 0) { totalMoved += moved; drive.setChanged(); }
+            }
+        }
+        if (totalMoved > 0) {
+            srcDisk.set(ModDataComponents.FLUID_DISK_STATS.get(), new FluidDiskStats(manager.getTotalStoredMb(srcUuid), srcItem.getCapacityMb()));
+        }
+        return totalMoved;
     }
 
     private int dumpDiskToNetwork(ServerLevel level, ItemStack srcDisk, int maxItems) {
@@ -250,11 +341,7 @@ public class DiskManagerBlockEntity extends BlockEntity implements MenuProvider 
     }
 
     private static ItemStack insertIntoDriveHandler(CombinedDiskItemHandler handler, ItemStack stack) {
-        ItemStack remaining = stack;
-        for (int s = 0; s < handler.getSlots() && !remaining.isEmpty(); s++) {
-            remaining = handler.insertItem(s, remaining, false);
-        }
-        return remaining;
+        return handler.insertItem(0, stack, false);
     }
 
     @Nullable
@@ -275,7 +362,7 @@ public class DiskManagerBlockEntity extends BlockEntity implements MenuProvider 
             	}
             	return null;
             	}
-            	private List findConnectedDiskDrives(ServerLevel level) {
+            	private List<DiskDriveBlockEntity> findConnectedDiskDrives(ServerLevel level) {
             	List drives = new ArrayList<>();
             	for (BlockPos nodePos : InventoryCableNetwork.getNetwork(level).getNetworkNodes(worldPosition)) {
             	if (level.getBlockEntity(nodePos) instanceof DiskDriveBlockEntity drive && drive.isOnline()) {

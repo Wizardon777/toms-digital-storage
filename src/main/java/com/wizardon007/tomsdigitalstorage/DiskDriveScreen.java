@@ -10,6 +10,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.NotNull;
 
+import net.minecraft.ChatFormatting;
 import java.util.List;
 
 public class DiskDriveScreen extends AbstractContainerScreen<DiskDriveMenu> {
@@ -51,36 +52,20 @@ public class DiskDriveScreen extends AbstractContainerScreen<DiskDriveMenu> {
         int y = this.topPos;
         graphics.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, x, y, 0, 0, this.imageWidth, this.imageHeight, 256, 256);
 
-        CapacityTotals totals = getCapacityTotals();
-        if (totals.hasCreative()) {
-            graphics.fill(x + BAR_X, y + BAR_Y, x + BAR_X + BAR_WIDTH, y + BAR_Y + BAR_HEIGHT, 0xFF8E24AA);
-        } else if (totals.capacity() > 0) {
-            float ratio = Math.min(1.0f, (float) totals.stored() / totals.capacity());
-            int filledHeight = Math.round(BAR_HEIGHT * ratio);
-            int color = ratio >= 1.0f ? 0xFFE53935 : (ratio >= 0.75f ? 0xFFFB8C00 : 0xFF43A047);
-
-            graphics.fill(
-                x + BAR_X,
-                y + BAR_Y + (BAR_HEIGHT - filledHeight),
-                x + BAR_X + BAR_WIDTH,
-                y + BAR_Y + BAR_HEIGHT,
-                color
-            );
+        DriveTotals totals = getDriveTotals();
+        if (totals.hasBoth()) {
+            drawColumnFill(graphics, x + BAR_X, y + BAR_Y, 11, BAR_HEIGHT, totals.items(), true);
+            graphics.fill(x + BAR_X + 11, y + BAR_Y, x + BAR_X + 13, y + BAR_Y + BAR_HEIGHT, 0xFF181A1E);
+            drawColumnFill(graphics, x + BAR_X + 13, y + BAR_Y, 11, BAR_HEIGHT, totals.fluids(), false);
+            drawNotches(graphics, x + BAR_X, y + BAR_Y, 11, BAR_HEIGHT);
+            drawNotches(graphics, x + BAR_X + 13, y + BAR_Y, 11, BAR_HEIGHT);
+        } else if (totals.hasFluids()) {
+            drawColumnFill(graphics, x + BAR_X, y + BAR_Y, BAR_WIDTH, BAR_HEIGHT, totals.fluids(), false);
+            drawNotches(graphics, x + BAR_X, y + BAR_Y, BAR_WIDTH, BAR_HEIGHT);
+        } else {
+            drawColumnFill(graphics, x + BAR_X, y + BAR_Y, BAR_WIDTH, BAR_HEIGHT, totals.items(), true);
+            drawNotches(graphics, x + BAR_X, y + BAR_Y, BAR_WIDTH, BAR_HEIGHT);
         }
-
-        // Subtle gauge tick notches on edges
-        int notchDark = 0x88181A1E;
-        int y75 = y + BAR_Y + (BAR_HEIGHT / 4);
-        graphics.fill(x + BAR_X, y75, x + BAR_X + 3, y75 + 1, notchDark);
-        graphics.fill(x + BAR_X + BAR_WIDTH - 3, y75, x + BAR_X + BAR_WIDTH, y75 + 1, notchDark);
-
-        int y50 = y + BAR_Y + (BAR_HEIGHT / 2);
-        graphics.fill(x + BAR_X, y50, x + BAR_X + 4, y50 + 1, notchDark);
-        graphics.fill(x + BAR_X + BAR_WIDTH - 4, y50, x + BAR_X + BAR_WIDTH, y50 + 1, notchDark);
-
-        int y25 = y + BAR_Y + (BAR_HEIGHT * 3 / 4);
-        graphics.fill(x + BAR_X, y25, x + BAR_X + 3, y25 + 1, notchDark);
-        graphics.fill(x + BAR_X + BAR_WIDTH - 3, y25, x + BAR_X + BAR_WIDTH, y25 + 1, notchDark);
     }
 
     @Override
@@ -105,28 +90,15 @@ public class DiskDriveScreen extends AbstractContainerScreen<DiskDriveMenu> {
         int textX = 145 - (this.font.width(prioText) / 2);
         graphics.text(this.font, Component.literal(prioText), textX, 57, 0xFFE8ECEF, true);
 
-        // 3. Smaller (0.75x) fill percentage centered directly on the capacity gauge bar
-        CapacityTotals totals = getCapacityTotals();
-        String pctText;
-        if (totals.hasCreative()) {
-            pctText = "∞";
-        } else if (totals.capacity() > 0) {
-            int percent = (int) Math.min(100, (totals.stored() * 100) / totals.capacity());
-            pctText = percent + "%";
+        DriveTotals totals = getDriveTotals();
+        if (totals.hasBoth()) {
+            drawColumnPercent(graphics, BAR_X + 5.5f, BAR_Y + (BAR_HEIGHT / 2.0f), 0.55f, totals.items());
+            drawColumnPercent(graphics, BAR_X + 18.5f, BAR_Y + (BAR_HEIGHT / 2.0f), 0.55f, totals.fluids());
+        } else if (totals.hasFluids()) {
+            drawColumnPercent(graphics, BAR_X + (BAR_WIDTH / 2.0f), BAR_Y + (BAR_HEIGHT / 2.0f), 0.75f, totals.fluids());
         } else {
-            pctText = "0%";
+            drawColumnPercent(graphics, BAR_X + (BAR_WIDTH / 2.0f), BAR_Y + (BAR_HEIGHT / 2.0f), 0.75f, totals.items());
         }
-
-        float scale = 0.75f;
-        float centerX = BAR_X + (BAR_WIDTH / 2.0f);
-        float centerY = BAR_Y + (BAR_HEIGHT / 2.0f);
-
-        graphics.pose().pushMatrix();
-        graphics.pose().translate(centerX, centerY);
-        graphics.pose().scale(scale, scale);
-        int textW = this.font.width(pctText);
-        graphics.text(this.font, Component.literal(pctText), -textW / 2, -4, 0xFFFFFFFF, true);
-        graphics.pose().popMatrix();
     }
 
     @Override
@@ -137,45 +109,75 @@ public class DiskDriveScreen extends AbstractContainerScreen<DiskDriveMenu> {
         int relX = mouseX - this.leftPos;
         int relY = mouseY - this.topPos;
         if (relX >= BAR_X && relX < BAR_X + BAR_WIDTH && relY >= BAR_Y && relY < BAR_Y + BAR_HEIGHT) {
-            CapacityTotals totals = getCapacityTotals();
-            String capText = totals.hasCreative() ? "∞" : String.format("%,d", totals.capacity());
+            DriveTotals totals = getDriveTotals();
+            boolean hoverFluid = totals.hasBoth() ? (relX >= BAR_X + 12) : totals.hasFluids();
+            CapacityTotals col = hoverFluid ? totals.fluids() : totals.items();
+            String unit = hoverFluid ? " Buckets" : " Items";
+            String capText = (col.hasCreative() ? "∞" : (hoverFluid ? FluidStorageDiskItem.formatBuckets(col.capacity()) : String.format("%,d", col.capacity()))) + unit;
+            String storedText = hoverFluid ? FluidStorageDiskItem.formatBuckets(col.stored()) : String.format("%,d", col.stored());
+            Component header = hoverFluid
+                ? Component.literal("Fluid Capacity").withStyle(ChatFormatting.AQUA)
+                : Component.literal("Item Capacity").withStyle(ChatFormatting.GREEN);
             graphics.setComponentTooltipForNextFrame(
                 this.font,
-                List.of(
-                    Component.translatable("tooltip.tomsdigitalstorage.drive_capacity"),
-                    Component.translatable(
-                        "tooltip.tomsdigitalstorage.stored",
-                        String.format("%,d", totals.stored()),
-                        capText
-                    )
-                ),
+                List.of(header, Component.translatable("tooltip.tomsdigitalstorage.stored", storedText, capText)),
                 mouseX,
                 mouseY
             );
         }
     }
 
-    private CapacityTotals getCapacityTotals() {
-        long stored = 0;
-        long capacity = 0;
-        boolean hasCreative = false;
+    private static void drawColumnFill(GuiGraphicsExtractor graphics, int bx, int by, int bw, int bh, CapacityTotals col, boolean isItem) {
+        if (col.hasCreative()) {
+            graphics.fill(bx, by, bx + bw, by + bh, 0xFF8E24AA);
+        } else if (col.capacity() > 0) {
+            float ratio = Math.min(1.0f, (float) col.stored() / col.capacity());
+            int filledHeight = Math.round(bh * ratio);
+            int color = ratio >= 1.0f ? 0xFFE53935 : (ratio >= 0.75f ? 0xFFFB8C00 : (isItem ? 0xFF43A047 : 0xFF1E88E5));
+            graphics.fill(bx, by + (bh - filledHeight), bx + bw, by + bh, color);
+        }
+    }
+
+    private static void drawNotches(GuiGraphicsExtractor graphics, int bx, int by, int bw, int bh) {
+        int notchDark = 0x88181A1E;
+        int edge = Math.min(3, bw / 4), mid = Math.min(4, bw / 3);
+        for (int[] row : new int[][]{{bh / 4, edge}, {bh / 2, mid}, {bh * 3 / 4, edge}}) {
+            graphics.fill(bx, by + row[0], bx + row[1], by + row[0] + 1, notchDark);
+            graphics.fill(bx + bw - row[1], by + row[0], bx + bw, by + row[0] + 1, notchDark);
+        }
+    }
+
+    private void drawColumnPercent(GuiGraphicsExtractor graphics, float cx, float cy, float scale, CapacityTotals col) {
+        String pctText = col.hasCreative() ? "∞" : (col.capacity() > 0 ? Math.min(100, (col.stored() * 100) / col.capacity()) + "%" : "0%");
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(cx, cy);
+        graphics.pose().scale(scale, scale);
+        graphics.text(this.font, Component.literal(pctText), -this.font.width(pctText) / 2, -4, 0xFFFFFFFF, true);
+        graphics.pose().popMatrix();
+    }
+
+    private DriveTotals getDriveTotals() {
+        long iStored = 0, iCap = 0, fStored = 0, fCap = 0;
+        boolean iCreat = false, hasI = false, fCreat = false, hasF = false;
         for (int i = 0; i < 8; i++) {
             ItemStack stack = this.menu.getSlot(i).getItem();
-            if (!stack.isEmpty() && stack.getItem() instanceof StorageDiskItem diskItem) {
-                DiskStats stats = stack.getOrDefault(
-                    ModDataComponents.DISK_STATS.get(),
-                    new DiskStats(0, diskItem.getCapacity())
-                );
-                stored += stats.storedCount();
-                if (stats.capacity() == Integer.MAX_VALUE) {
-                    hasCreative = true;
-                } else {
-                    capacity += stats.capacity();
-                }
+            if (stack.getItem() instanceof StorageDiskItem d) {
+                hasI = true;
+                DiskStats s = stack.getOrDefault(ModDataComponents.DISK_STATS.get(), new DiskStats(0, d.getCapacity()));
+                iStored += s.storedCount();
+                if (s.capacity() == Integer.MAX_VALUE) iCreat = true; else iCap += s.capacity();
+            } else if (stack.getItem() instanceof FluidStorageDiskItem fd) {
+                hasF = true;
+                FluidDiskStats s = stack.getOrDefault(ModDataComponents.FLUID_DISK_STATS.get(), new FluidDiskStats(0L, fd.getCapacityMb()));
+                fStored += s.storedMb();
+                if (s.capacityMb() >= Long.MAX_VALUE / 2) fCreat = true; else fCap += s.capacityMb();
             }
         }
-        return new CapacityTotals(stored, capacity, hasCreative);
+        return new DriveTotals(new CapacityTotals(iStored, iCap, iCreat), new CapacityTotals(fStored, fCap, fCreat), hasI, hasF);
     }
 
     private record CapacityTotals(long stored, long capacity, boolean hasCreative) {}
+    private record DriveTotals(CapacityTotals items, CapacityTotals fluids, boolean hasItems, boolean hasFluids) {
+        boolean hasBoth() { return hasItems && hasFluids; }
+    }
 }

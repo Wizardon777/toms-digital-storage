@@ -9,7 +9,6 @@ import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.items.IItemHandler;
 import org.jetbrains.annotations.NotNull;
 
 public class DiskDriveMenu extends AbstractContainerMenu {
@@ -37,7 +36,7 @@ public class DiskDriveMenu extends AbstractContainerMenu {
         this.access = ContainerLevelAccess.create(blockEntity.getLevel(), blockEntity.getBlockPos());
         this.data = data;
 
-        IItemHandler diskHandler = blockEntity.getDiskInventory();
+        ModItemStackHandler diskHandler = blockEntity.getDiskInventory();
         for (int row = 0; row < 4; row++) {
             for (int col = 0; col < 2; col++) {
                 int index = row * 2 + col;

@@ -26,7 +26,6 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
-import net.neoforged.neoforge.items.ItemStackHandler;
 import net.neoforged.neoforge.transfer.ResourceHandler;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -44,12 +43,7 @@ public class WirelessConnectorBlockEntity extends BlockEntity implements MenuPro
     private final PlatformMultiInventoryAccess mergedHandler = new PlatformMultiInventoryAccess();
     private final Map<BlockPos, PlatformInventoryAccess.BlockInventoryAccess> driveAccessCache = new HashMap<>();
     private long lastBuildTick = -1L;
-
-    public boolean hasInterdimensionalUpgrade() {
-        return terminalSlot.getSlots() > 1
-            && terminalSlot.getStackInSlot(1).getItem() instanceof InterdimensionalUpgradeItem;
-    }
-    private final ItemStackHandler terminalSlot = new ItemStackHandler(2) {
+    private final ModItemStackHandler terminalSlot = new ModItemStackHandler(1) {
         @Override
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
             return stack.getItem() instanceof WirelessTerminal;
@@ -85,7 +79,7 @@ public class WirelessConnectorBlockEntity extends BlockEntity implements MenuPro
                 case 5 -> isInRange() ? 1 : 0;
                 case 6 -> getDistanceBlocks();
                 case 7 -> getMaxRange();
-                case 8 -> hasInterdimensionalUpgrade() ? 1 : 0;
+                case 8 -> hasBeaconUnlimitedRange() ? 1 : 0;
                 default -> 0;
             };
         }
@@ -95,7 +89,7 @@ public class WirelessConnectorBlockEntity extends BlockEntity implements MenuPro
 
         @Override
         public int getCount() {
-            return 8;
+            return 9;
         }
     };
 
@@ -120,7 +114,7 @@ public class WirelessConnectorBlockEntity extends BlockEntity implements MenuPro
         super.setRemoved();
     }
 
-    public ItemStackHandler getTerminalSlot() {
+    public ModItemStackHandler getTerminalSlot() {
         return terminalSlot;
     }
 
@@ -156,10 +150,42 @@ public class WirelessConnectorBlockEntity extends BlockEntity implements MenuPro
         return (int) Math.round(Math.sqrt(worldPosition.distSqr(wp.pos())));
     }
 
+    private static final java.lang.reflect.Field TERMINAL_BEACON_LEVEL_FIELD;
+    static {
+        java.lang.reflect.Field f = null;
+        try {
+            f = com.tom.storagemod.block.entity.StorageTerminalBlockEntity.class.getDeclaredField("beaconLevel");
+            f.setAccessible(true);
+        } catch (Throwable ignored) {}
+        TERMINAL_BEACON_LEVEL_FIELD = f;
+    }
+
+    public boolean hasBeaconUnlimitedRange() {
+        ItemStack stack = terminalSlot.getStackInSlot(0);
+        if (stack.isEmpty() || !(stack.getItem() instanceof AdvWirelessTerminalItem)) return false;
+        WorldPos wp = getBoundWorldPos();
+        if (wp == null || level == null || TERMINAL_BEACON_LEVEL_FIELD == null) return false;
+        Level targetLevel = getTargetLevel();
+        BlockPos targetPos = getTargetPos();
+        if (targetLevel == null || targetPos == null || !targetLevel.isLoaded(targetPos)) return false;
+        if (!(targetLevel.getBlockEntity(targetPos) instanceof com.tom.storagemod.block.entity.StorageTerminalBlockEntity stbe)) return false;
+        int beaconLvl;
+        try {
+            beaconLvl = TERMINAL_BEACON_LEVEL_FIELD.getInt(stbe);
+        } catch (Throwable ignored) {
+            return false;
+        }
+        int reqSameDim = Config.get().wirelessTermBeaconLvl;
+        int reqCrossDim = Config.get().wirelessTermBeaconLvlCrossDim;
+        if (reqSameDim == -1 || beaconLvl < reqSameDim) return false;
+        if (reqCrossDim != -1 && beaconLvl >= reqCrossDim) return true;
+        return level.dimension().equals(wp.dim());
+    }
+
     public boolean isInRange() {
         WorldPos wp = getBoundWorldPos();
         if (wp == null || level == null) return false;
-        if (hasInterdimensionalUpgrade()) return true;
+        if (hasBeaconUnlimitedRange()) return true;
         int maxRange = getMaxRange();
         if (maxRange < 0) return true;
         if (!level.dimension().equals(wp.dim())) return false;

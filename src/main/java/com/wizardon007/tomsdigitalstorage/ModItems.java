@@ -24,10 +24,10 @@ public class ModItems {
     public static final DeferredItem<BlockItem> FLUID_CABLE_CONNECTOR_ITEM =
     	ITEMS.registerSimpleBlockItem("fluid_inventory_cable_connector",ModBlocks.FLUID_CABLE_CONNECTOR);
     public static final DeferredItem<BlockItem> STOCK_KEEPER_ITEM = ITEMS.registerSimpleBlockItem("stock_keeper", ModBlocks.STOCK_KEEPER);
+    public static final DeferredItem<BlockItem> CHUNK_LOADER_ITEM =
+        ITEMS.registerSimpleBlockItem("chunk_loader", ModBlocks.CHUNK_LOADER);
     public static final DeferredItem<BlockItem> WIRELESS_CONNECTOR_ITEM =
     	ITEMS.registerSimpleBlockItem("wireless_connector",ModBlocks.WIRELESS_CONNECTOR);
-    public static final DeferredItem<InterdimensionalUpgradeItem> INTERDIMENSIONAL_UPGRADE = 
-    	ITEMS.registerItem("interdimensional_upgrade",InterdimensionalUpgradeItem::new);
     public static final DeferredItem<BlockItem> ITEM_SIGN_ITEM = 
     	ITEMS.registerSimpleBlockItem("item_sign",ModBlocks.ITEM_SIGN);
     public static final DeferredItem<BlockItem> FLUID_SIGN_ITEM = 
@@ -72,9 +72,6 @@ public class ModItems {
         props -> new PortableTerminalItem(props.stacksTo(1)));
     public static final DeferredItem<AutoPickupUpgradeItem> AUTO_PICKUP_UPGRADE = ITEMS.registerItem("auto_pickup_upgrade",
     	    AutoPickupUpgradeItem::new);
-    
-    public static final DeferredItem<BlockItem> FLUID_TERMINAL_ITEM = ITEMS.registerSimpleBlockItem("fluid_storage_terminal",
-    	    ModBlocks.FLUID_TERMINAL);
     public static final DeferredItem<Item> FLUID_STORAGE_HOUSING = ITEMS.registerSimpleItem("fluid_storage_housing");
 
     public static final DeferredItem<FluidStorageDiskItem> FLUID_DISK_1K =

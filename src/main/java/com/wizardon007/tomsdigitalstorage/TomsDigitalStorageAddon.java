@@ -29,6 +29,7 @@ public class TomsDigitalStorageAddon {
 
         // Register Block Capabilities & Data Generation
         modEventBus.addListener(this::registerCapabilities);
+        modEventBus.addListener(ChunkLoaderBlockEntity::onRegisterTicketControllers);
         modEventBus.addListener(ModDataGen::gatherClientData);
         modEventBus.addListener((net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent event) -> {
             var registrar = event.registrar("1");
@@ -118,6 +119,13 @@ public class TomsDigitalStorageAddon {
     @EventBusSubscriber(modid = MOD_ID, value = Dist.CLIENT)
     public static class ClientEvents {
         @SubscribeEvent
+        public static void onItemTooltip(net.neoforged.neoforge.event.entity.player.ItemTooltipEvent event) {
+            if (event.getItemStack().getItem() instanceof ModTooltipProvider provider) {
+                provider.addModTooltip(event.getItemStack(), event.getContext(), event.getToolTip()::add, event.getFlags());
+            }
+        }
+
+        @SubscribeEvent
         public static void registerItemModels(net.neoforged.neoforge.client.event.RegisterItemModelsEvent event) {
             event.register(PunchCardItemModel.ID, PunchCardItemModel.Unbaked.MAP_CODEC);
         }
@@ -129,7 +137,6 @@ public class TomsDigitalStorageAddon {
             event.register(ModMenus.STOCK_KEEPER_MENU.get(), StockKeeperScreen::new);
             event.register(ModMenus.DISK_WORKBENCH_MENU.get(), DiskWorkbenchScreen::new);
             event.register(ModMenus.PORTABLE_TERMINAL.get(), PortableTerminalScreen::new);
-            event.register(ModMenus.FLUID_TERMINAL_MENU.get(), FluidTerminalScreen::new);
             event.register(ModMenus.FLUID_HOPPER_MENU.get(), FluidHopperScreen::new);
             event.register(ModMenus.ADVANCED_HOPPER_MENU.get(), AdvancedHopperScreen::new);
             event.register(ModMenus.WIRELESS_CONNECTOR_MENU.get(), WirelessConnectorScreen::new);

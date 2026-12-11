@@ -21,6 +21,7 @@ public class ModCreativeTabs {
                 output.accept(ModBlocks.DISK_WORKBENCH.get());
                 output.accept(ModItems.STOCK_KEEPER_ITEM.get());
                 output.accept(ModItems.WIRELESS_CONNECTOR_ITEM.get());
+                output.accept(ModItems.CHUNK_LOADER_ITEM.get());
                 output.accept(ModItems.FLUID_CONNECTOR_ITEM.get());
                 output.accept(ModBlocks.PROCESSOR.get());
                 output.accept(ModItems.XP_STORAGE_UNIT_ITEM.get());
@@ -56,7 +57,6 @@ public class ModCreativeTabs {
                 output.accept(ModItems.PROGRAMMER.get());
                 output.accept(ModItems.PUNCH_CARD.get());
                 output.accept(ModItems.AUTO_PICKUP_UPGRADE.get());
-                output.accept(ModItems.INTERDIMENSIONAL_UPGRADE.get());
                 output.accept(ModItems.OVERCLOCK_UPGRADE.get());
                 
                })

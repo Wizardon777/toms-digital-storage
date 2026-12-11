@@ -311,17 +311,6 @@ public class ModDataGen {
             .save(output, "disassemble_1024k_fluid_storage_disk");
 
         // Fluid Storage Terminal Block
-        shaped(RecipeCategory.MISC, ModBlocks.FLUID_TERMINAL.get())
-            .pattern("GCG")
-            .pattern("BTB")
-            .pattern("CRC")
-            .define('G', Tags.Items.GLASS_BLOCKS)
-            .define('C', Items.COPPER_INGOT)
-            .define('B', Items.BUCKET)
-            .define('T', com.tom.storagemod.Content.terminal.get())
-            .define('R', Items.REDSTONE)
-            .unlockedBy("has_fluid_housing", has(ModItems.FLUID_STORAGE_HOUSING.get()))
-            .save(output);
 
         // Fluid Inventory Connector
         shaped(RecipeCategory.MISC, ModBlocks.FLUID_CONNECTOR.get())
@@ -347,6 +336,17 @@ public class ModDataGen {
             .unlockedBy("has_fluid_housing", has(ModItems.FLUID_STORAGE_HOUSING.get()))
             .save(output);
 
+        shaped(RecipeCategory.MISC, ModBlocks.CHUNK_LOADER.get())
+        .pattern(" E ")
+        .pattern(" W ")
+        .pattern("ORO")
+        .define('E', Items.ENDER_PEARL)
+        .define('W', ModBlocks.WIRELESS_CONNECTOR.get())
+        .define('O', Items.OBSIDIAN)
+        .define('R', Items.REDSTONE)
+        .unlockedBy("has_wireless_connector", has(ModBlocks.WIRELESS_CONNECTOR.get()))
+        .save(output);
+
         shaped(RecipeCategory.MISC, ModBlocks.WIRELESS_CONNECTOR.get())
         .pattern("IEI")
         .pattern("SWS")
@@ -357,19 +357,6 @@ public class ModDataGen {
         .define('W', ModItems.PART_16K.get())
         .define('R', Items.REDSTONE)
         .unlockedBy("has_silicon", has(ModItems.SILICON.get()))
-        .save(output);
-        
-        shaped(RecipeCategory.MISC, ModItems.INTERDIMENSIONAL_UPGRADE.get())
-        .pattern("EPE")
-        .pattern("SNS")
-        .pattern("GRG")
-        .define('E', Items.ENDER_PEARL)
-        .define('P', ModItems.PART_1024K.get())
-        .define('S', ModItems.SILICON.get())
-        .define('N', Items.NETHER_STAR)
-        .define('G', Items.GOLD_INGOT)
-        .define('R', Items.REDSTONE)
-        .unlockedBy("has_wireless_connector", has(ModBlocks.WIRELESS_CONNECTOR.get()))
         .save(output);
 
         shaped(RecipeCategory.MISC, ModBlocks.ITEM_SIGN.get())
@@ -530,7 +517,6 @@ public class ModDataGen {
             itemModels.generateFlatItem(ModItems.FLUID_DISK_256K.get(), ModelTemplates.FLAT_ITEM);
             itemModels.generateFlatItem(ModItems.FLUID_DISK_1024K.get(), ModelTemplates.FLAT_ITEM);
             itemModels.generateFlatItem(ModItems.CREATIVE_FLUID_DISK.get(), ModelTemplates.FLAT_ITEM);
-            itemModels.generateFlatItem(ModItems.INTERDIMENSIONAL_UPGRADE.get(), ModelTemplates.FLAT_ITEM);
             Identifier punchCardFlatModel = ModelTemplates.FLAT_ITEM.create(
                 net.minecraft.client.data.models.model.ModelLocationUtils.getModelLocation(ModItems.PUNCH_CARD.get()),
                 net.minecraft.client.data.models.model.TextureMapping.layer0(ModItems.PUNCH_CARD.get()),
@@ -662,7 +648,20 @@ Identifier processorActiveModel = ModelTemplates.CUBE.createWithSuffix(
                 	     net.minecraft.client.data.models.model.ItemModelUtils.plainModel(wcModel)
                 	 );
 
-                	 Identifier fluidSignModel = Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/fluid_sign");
+                	 Identifier clModel = Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/chunk_loader");
+                         Identifier clActiveModel = Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/chunk_loader_active");
+                         blockModels.blockStateOutput.accept(
+                             net.minecraft.client.data.models.blockstates.MultiVariantGenerator.dispatch(ModBlocks.CHUNK_LOADER.get())
+                                 .with(net.minecraft.client.data.models.blockstates.PropertyDispatch.initial(ChunkLoaderBlock.ACTIVE)
+                                     .select(false, BlockModelGenerators.plainVariant(clModel))
+                                     .select(true, BlockModelGenerators.plainVariant(clActiveModel)))
+                         );
+                         itemModels.itemModelOutput.accept(
+                             ModItems.CHUNK_LOADER_ITEM.get(),
+                             net.minecraft.client.data.models.model.ItemModelUtils.plainModel(clModel)
+                         );
+
+                         Identifier fluidSignModel = Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/fluid_sign");
                 	 blockModels.blockStateOutput.accept(
                 	     net.minecraft.client.data.models.blockstates.MultiVariantGenerator.dispatch(
                 	         ModBlocks.FLUID_SIGN.get(),
@@ -700,13 +699,25 @@ Identifier processorActiveModel = ModelTemplates.CUBE.createWithSuffix(
                         .with(BlockModelGenerators.ROTATION_HORIZONTAL_FACING)
                 );
 
-                Identifier managerModel = ModelTemplates.CUBE_ORIENTABLE.create(
-            	    ModBlocks.DISK_MANAGER.get(), managerTextures, blockModels.modelOutput
-            	);
-            	blockModels.blockStateOutput.accept(
-            	    BlockModelGenerators.createSimpleBlock(ModBlocks.DISK_MANAGER.get(), BlockModelGenerators.plainVariant(managerModel))
-            	        .with(BlockModelGenerators.ROTATION_HORIZONTAL_FACING)
-            	);
+                TextureMapping managerActiveTextures = new TextureMapping()
+                    .put(TextureSlot.FRONT, TextureMapping.getBlockTexture(ModBlocks.DISK_MANAGER.get(), "_front_active"))
+                    .put(TextureSlot.SIDE, TextureMapping.getBlockTexture(ModBlocks.DISK_MANAGER.get(), "_side"))
+                    .put(TextureSlot.TOP, TextureMapping.getBlockTexture(ModBlocks.DISK_MANAGER.get(), "_top"));
+                TextureMapping managerErrorTextures = new TextureMapping()
+                    .put(TextureSlot.FRONT, TextureMapping.getBlockTexture(ModBlocks.DISK_MANAGER.get(), "_front_error"))
+                    .put(TextureSlot.SIDE, TextureMapping.getBlockTexture(ModBlocks.DISK_MANAGER.get(), "_side"))
+                    .put(TextureSlot.TOP, TextureMapping.getBlockTexture(ModBlocks.DISK_MANAGER.get(), "_top"));
+                Identifier managerModel = ModelTemplates.CUBE_ORIENTABLE.create(ModBlocks.DISK_MANAGER.get(), managerTextures, blockModels.modelOutput);
+                Identifier managerActiveModel = ModelTemplates.CUBE_ORIENTABLE.createWithSuffix(ModBlocks.DISK_MANAGER.get(), "_active", managerActiveTextures, blockModels.modelOutput);
+                Identifier managerErrorModel = ModelTemplates.CUBE_ORIENTABLE.createWithSuffix(ModBlocks.DISK_MANAGER.get(), "_error", managerErrorTextures, blockModels.modelOutput);
+                blockModels.blockStateOutput.accept(
+                    net.minecraft.client.data.models.blockstates.MultiVariantGenerator.dispatch(ModBlocks.DISK_MANAGER.get())
+                        .with(net.minecraft.client.data.models.blockstates.PropertyDispatch.initial(DiskManagerBlock.STATUS)
+                            .select(DiskManagerBlock.Status.IDLE, BlockModelGenerators.plainVariant(managerModel))
+                            .select(DiskManagerBlock.Status.ACTIVE, BlockModelGenerators.plainVariant(managerActiveModel))
+                            .select(DiskManagerBlock.Status.ERROR, BlockModelGenerators.plainVariant(managerErrorModel)))
+                        .with(BlockModelGenerators.ROTATION_HORIZONTAL_FACING)
+                );
                 Identifier cableBase = Identifier.fromNamespaceAndPath("toms_storage", "block/cable_base");
                 Identifier cableClosed = Identifier.fromNamespaceAndPath("toms_storage", "block/cable_closed");
                 Identifier cableOpen = Identifier.fromNamespaceAndPath("toms_storage", "block/cable_open");
@@ -767,10 +778,6 @@ Identifier processorActiveModel = ModelTemplates.CUBE.createWithSuffix(
                     BlockModelGenerators.createSimpleBlock(ModBlocks.DISK_DRIVE.get(), BlockModelGenerators.plainVariant(driveModel))
                         .with(BlockModelGenerators.ROTATION_HORIZONTAL_FACING)
                 );
-
-                Identifier fluidTermModel = ModelTemplates.CUBE_ORIENTABLE.create(
-                    ModBlocks.FLUID_TERMINAL.get(), fluidTermTextures, blockModels.modelOutput
-                );
                 TextureMapping fluidHopperTextures = new TextureMapping()
                         .put(TextureSlot.FRONT, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/fluid_hopper_front")))
                         .put(TextureSlot.SIDE, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/fluid_hopper_side")))
@@ -799,10 +806,6 @@ Identifier processorActiveModel = ModelTemplates.CUBE.createWithSuffix(
                         ModItems.ADVANCED_HOPPER_ITEM.get(),
                         net.minecraft.client.data.models.model.ItemModelUtils.plainModel(advancedHopperModel)
                     );
-                blockModels.blockStateOutput.accept(
-                    BlockModelGenerators.createSimpleBlock(ModBlocks.FLUID_TERMINAL.get(), BlockModelGenerators.plainVariant(fluidTermModel))
-                        .with(BlockModelGenerators.ROTATION_HORIZONTAL_FACING)
-                );
             		}
             		}
             		static class ModLanguageProvider extends LanguageProvider {
@@ -856,8 +859,6 @@ Identifier processorActiveModel = ModelTemplates.CUBE.createWithSuffix(
                     add("advancement.tomsdigitalstorage.stock_keeper.desc", "Craft a Stock Keeper to automatically maintain item and fluid levels across your network");
                     add("advancement.tomsdigitalstorage.wireless_connector.title", "Remote Storage Link");
                     add("advancement.tomsdigitalstorage.wireless_connector.desc", "Craft a Wireless Connector to link remote machines to your storage network");
-                    add("advancement.tomsdigitalstorage.interdimensional_upgrade.title", "Quantum Storage Bridge");
-                    add("advancement.tomsdigitalstorage.interdimensional_upgrade.desc", "Craft an Interdimensional Upgrade for unlimited cross-dimensional wireless range");
                     add("advancement.tomsdigitalstorage.item_sign.title", "Live Inventory Monitor");
                     add("advancement.tomsdigitalstorage.item_sign.desc", "Craft an Item Sign Link to display live network stock counts in the world");
                     add("advancement.tomsdigitalstorage.fluid_disk_1k.title", "Liquid Bytes");
@@ -879,7 +880,6 @@ Identifier processorActiveModel = ModelTemplates.CUBE.createWithSuffix(
             		add(ModItems.FLUID_DISK_256K.get(), "256k Fluid Storage Disk");
             		add(ModItems.FLUID_DISK_1024K.get(), "1024k Fluid Storage Disk");
             		add(ModItems.CREATIVE_FLUID_DISK.get(), "Creative Fluid Storage Disk");
-                    addBlock(ModBlocks.FLUID_TERMINAL, "Fluid Storage Terminal");
                     addBlock(ModBlocks.FLUID_HOPPER, "Fluid Inventory Hopper");
                     addBlock(ModBlocks.ADVANCED_HOPPER, "Advanced Inventory Hopper");
                     addBlock(ModBlocks.FLUID_CONNECTOR, "Fluid Inventory Connector");
@@ -888,8 +888,9 @@ Identifier processorActiveModel = ModelTemplates.CUBE.createWithSuffix(
                     add("config.jade.plugin_tomsdigitalstorage.stock_keeper", "Stock Keeper");
                     add("config.jade.plugin_tomsdigitalstorage.processor", "Processor");
                     addBlock(ModBlocks.WIRELESS_CONNECTOR, "Wireless Connector");
+                    addBlock(ModBlocks.CHUNK_LOADER, "Chunk Loader");
+                    add("config.jade.plugin_tomsdigitalstorage.chunk_loader", "Chunk Loader");
                     add("config.jade.plugin_tomsdigitalstorage.wireless_connector", "Wireless Connector");
-                    addItem(ModItems.INTERDIMENSIONAL_UPGRADE, "Interdimensional Upgrade");
                     addBlock(ModBlocks.ITEM_SIGN, "Item Sign Link");
                     add("config.jade.plugin_tomsdigitalstorage.item_sign", "Item Sign Link");
                     addBlock(ModBlocks.FLUID_SIGN, "Fluid Sign Link");
@@ -916,13 +917,13 @@ Identifier processorActiveModel = ModelTemplates.CUBE.createWithSuffix(
             		dropSelf(ModBlocks.DISK_DRIVE.get());
             		dropSelf(ModBlocks.DISK_MANAGER.get());
                     dropSelf(ModBlocks.DISK_WORKBENCH.get());
-                    dropSelf(ModBlocks.FLUID_TERMINAL.get());
                     dropSelf(ModBlocks.FLUID_HOPPER.get());
                     dropSelf(ModBlocks.ADVANCED_HOPPER.get());
             		dropSelf(ModBlocks.FLUID_CONNECTOR.get());
             		dropSelf(ModBlocks.FLUID_CABLE_CONNECTOR.get());
             		dropSelf(ModBlocks.STOCK_KEEPER.get());
             		dropSelf(ModBlocks.WIRELESS_CONNECTOR.get());
+                            dropSelf(ModBlocks.CHUNK_LOADER.get());
             		dropSelf(ModBlocks.ITEM_SIGN.get());
             		dropSelf(ModBlocks.FLUID_SIGN.get());
             		dropSelf(ModBlocks.PROCESSOR.get());
@@ -949,13 +950,13 @@ Identifier processorActiveModel = ModelTemplates.CUBE.createWithSuffix(
             	            .add(ModBlocks.DISK_DRIVE.get())
             	            .add(ModBlocks.DISK_MANAGER.get())
             	            .add(ModBlocks.DISK_WORKBENCH.get())
-            	            .add(ModBlocks.FLUID_TERMINAL.get())
             	            .add(ModBlocks.FLUID_HOPPER.get())
             .add(ModBlocks.ADVANCED_HOPPER.get())
             	            .add(ModBlocks.FLUID_CONNECTOR.get())
             	            .add(ModBlocks.FLUID_CABLE_CONNECTOR.get())
             	            .add(ModBlocks.STOCK_KEEPER.get())
             	            .add(ModBlocks.WIRELESS_CONNECTOR.get())
+                                .add(ModBlocks.CHUNK_LOADER.get())
             	            .add(ModBlocks.ITEM_SIGN.get())
             	            .add(ModBlocks.FLUID_SIGN.get())
             	            .add(ModBlocks.PROCESSOR.get())
@@ -966,13 +967,13 @@ Identifier processorActiveModel = ModelTemplates.CUBE.createWithSuffix(
             	            .add(ModBlocks.DISK_DRIVE.get())
             	            .add(ModBlocks.DISK_MANAGER.get())
             	            .add(ModBlocks.DISK_WORKBENCH.get())
-            	            .add(ModBlocks.FLUID_TERMINAL.get())
             	            .add(ModBlocks.FLUID_HOPPER.get())
             .add(ModBlocks.ADVANCED_HOPPER.get())
             	            .add(ModBlocks.FLUID_CONNECTOR.get())
             	            .add(ModBlocks.FLUID_CABLE_CONNECTOR.get())       
             	            .add(ModBlocks.STOCK_KEEPER.get())
             	            .add(ModBlocks.WIRELESS_CONNECTOR.get())
+                                .add(ModBlocks.CHUNK_LOADER.get())
             	            .add(ModBlocks.ITEM_SIGN.get())
             	            .add(ModBlocks.FLUID_SIGN.get())
             	            .add(ModBlocks.PROCESSOR.get())
@@ -1207,20 +1208,7 @@ Identifier processorActiveModel = ModelTemplates.CUBE.createWithSuffix(
             	                	        false
             	                	    )
             	                	    .addCriterion("has_fluid_sign", InventoryChangeTrigger.TriggerInstance.hasItems(ModBlocks.FLUID_SIGN.get()))
-            	                	    .save(saver, Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "fluid_sign"));            	                		Advancement.Builder.advancement()
-            	                		.parent(wirelessConnector)
-            	                		.display(
-            	                		ModItems.INTERDIMENSIONAL_UPGRADE.get(),
-            	                		Component.translatable("advancement.tomsdigitalstorage.interdimensional_upgrade.title"),
-            	                		Component.translatable("advancement.tomsdigitalstorage.interdimensional_upgrade.desc"),
-            	                		null,
-            	                		AdvancementType.CHALLENGE,
-            	                		true,
-            	                		true,
-            	                		false
-            	                		)
-            	                		.addCriterion("has_interdimensional_upgrade", InventoryChangeTrigger.TriggerInstance.hasItems(ModItems.INTERDIMENSIONAL_UPGRADE.get()))
-            	                		.save(saver, Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "interdimensional_upgrade"));
+            	                	    .save(saver, Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "fluid_sign"));            	                		
             	                		}
             	                		}            	    public static class ModItemTagProvider extends ItemTagsProvider {
             	        public ModItemTagProvider(PackOutput output, CompletableFuture<HolderLookup.Provider> lookupProvider) {

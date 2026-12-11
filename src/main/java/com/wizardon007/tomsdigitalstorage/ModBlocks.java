@@ -83,12 +83,6 @@ public class ModBlocks {
     	        .requiresCorrectToolForDrops())
     	);
 
-    public static final DeferredBlock<FluidTerminalBlock> FLUID_TERMINAL = BLOCKS.registerBlock(
-            "fluid_storage_terminal",
-            FluidTerminalBlock::new,
-            () -> BlockBehaviour.Properties.of().mapColor(MapColor.WOOD).strength(2.5f).sound(SoundType.WOOD)
-        );
-
     public static final DeferredBlock<FluidHopperBlock> FLUID_HOPPER = BLOCKS.registerBlock(
     	    "fluid_inventory_hopper",
     	    FluidHopperBlock::new,
@@ -108,6 +102,16 @@ public class ModBlocks {
     	    FluidCableConnectorBlock::new,
     	    () -> BlockBehaviour.Properties.of().mapColor(MapColor.WOOD).strength(2.5f).sound(SoundType.WOOD)
     	);
+
+    public static final DeferredBlock<ChunkLoaderBlock> CHUNK_LOADER = BLOCKS.registerBlock(
+        "chunk_loader",
+        props -> new ChunkLoaderBlock(props
+            .mapColor(MapColor.METAL)
+            .sound(SoundType.METAL)
+            .strength(3.0f, 6.0f)
+            .noOcclusion()
+            .lightLevel(state -> state.getValue(ChunkLoaderBlock.ACTIVE) ? 7 : 0))
+    );
 
     public static final DeferredBlock<XpStorageUnitBlock> XP_STORAGE_UNIT = BLOCKS.registerBlock(
         "xp_storage_unit",

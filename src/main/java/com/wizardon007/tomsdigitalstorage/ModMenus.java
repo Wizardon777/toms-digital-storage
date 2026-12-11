@@ -25,9 +25,6 @@ public class ModMenus {
     public static final DeferredHolder<MenuType<?>, MenuType<StockKeeperMenu>> STOCK_KEEPER_MENU =
     	    MENUS.register("stock_keeper_menu", () -> IMenuTypeExtension.create(StockKeeperMenu::new));
 
-    public static final DeferredHolder<MenuType<?>, MenuType<FluidTerminalMenu>> FLUID_TERMINAL_MENU =
-    	    MENUS.register("fluid_terminal_menu", () -> IMenuTypeExtension.create(FluidTerminalMenu::new));
-
     public static final DeferredHolder<MenuType<?>, MenuType<FluidHopperMenu>> FLUID_HOPPER_MENU =
     	    MENUS.register("fluid_hopper_menu", () -> IMenuTypeExtension.create(FluidHopperMenu::new));
 

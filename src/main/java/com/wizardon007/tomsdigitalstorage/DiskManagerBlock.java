@@ -18,8 +18,9 @@ import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.util.StringRepresentable;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.phys.BlockHitResult;
-import net.neoforged.neoforge.items.IItemHandler;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import com.tom.storagemod.block.IInventoryCable;
@@ -35,11 +36,18 @@ public class DiskManagerBlock extends HorizontalDirectionalBlock implements Enti
 	public boolean isFunctionalNode() {
 	    return true;
 	}
+    public enum Status implements StringRepresentable {
+        IDLE("idle"), ACTIVE("active"), ERROR("error");
+        private final String name;
+        Status(String name) { this.name = name; }
+        @Override public @NotNull String getSerializedName() { return name; }
+    }
+    public static final EnumProperty<Status> STATUS = EnumProperty.create("status", Status.class);
     public static final MapCodec<DiskManagerBlock> CODEC = simpleCodec(DiskManagerBlock::new);
 
     public DiskManagerBlock(Properties properties) {
         super(properties);
-        this.registerDefaultState(this.stateDefinition.any().setValue(FACING, Direction.NORTH));
+        this.registerDefaultState(this.stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(STATUS, Status.IDLE));
     }
 
     @Override
@@ -49,7 +57,7 @@ public class DiskManagerBlock extends HorizontalDirectionalBlock implements Enti
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(FACING);
+        builder.add(FACING, STATUS);
     }
 
     @Nullable
@@ -86,7 +94,7 @@ public class DiskManagerBlock extends HorizontalDirectionalBlock implements Enti
     @Override
     protected void affectNeighborsAfterRemoval(@NotNull BlockState state, @NotNull ServerLevel level, @NotNull BlockPos pos, boolean movedByPiston) {
         if (level.getBlockEntity(pos) instanceof DiskManagerBlockEntity manager) {
-            IItemHandler inv = manager.getInventory();
+            ModItemStackHandler inv = manager.getInventory();
             for (int i = 0; i < inv.getSlots(); i++) {
                 ItemStack stack = inv.getStackInSlot(i);
                 if (!stack.isEmpty()) {

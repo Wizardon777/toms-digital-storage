@@ -40,8 +40,6 @@ import net.minecraft.world.level.storage.ValueOutput;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.common.NeoForgeMod;
 import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.items.IItemHandler;
-import net.neoforged.neoforge.items.ItemStackHandler;
 import net.neoforged.neoforge.transfer.ResourceHandler;
 import net.neoforged.neoforge.transfer.fluid.FluidResource;
 import net.neoforged.neoforge.transfer.item.ItemResource;
@@ -74,7 +72,7 @@ public class ProcessorBlockEntity extends BlockEntity implements MenuProvider {
     private final ArrayList<ItemStack> inFlightOutputs = new ArrayList<>();
     private final ArrayList<Long> inFlightBaselineCounts = new ArrayList<>();
 
-    private final ItemStackHandler cards = new ItemStackHandler(8) {
+    private final ModItemStackHandler cards = new ModItemStackHandler(8) {
         @Override
         protected void onContentsChanged(int slot) {
             setChanged();
@@ -91,7 +89,7 @@ public class ProcessorBlockEntity extends BlockEntity implements MenuProvider {
         }
     };
 
-    private final ItemStackHandler upgrades = new ItemStackHandler(1) {
+    private final ModItemStackHandler upgrades = new ModItemStackHandler(1) {
         @Override
         protected void onContentsChanged(int slot) {
             setChanged();
@@ -143,11 +141,11 @@ public class ProcessorBlockEntity extends BlockEntity implements MenuProvider {
         super(ModBlockEntities.PROCESSOR.get(), pos, state);
     }
 
-    public ItemStackHandler getCards() {
+    public ModItemStackHandler getCards() {
         return cards;
     }
 
-    public ItemStackHandler getUpgrades() {
+    public ModItemStackHandler getUpgrades() {
         return upgrades;
     }
 
@@ -725,7 +723,7 @@ public class ProcessorBlockEntity extends BlockEntity implements MenuProvider {
         for (DiskDriveBlockEntity drive : drives) {
             if (rem <= 0) break;
             boolean changed = false;
-            IItemHandler disks = drive.getDiskInventory();
+            ModItemStackHandler disks = drive.getDiskInventory();
             for (int i = 0; i < disks.getSlots() && rem > 0; i++) {
                 ItemStack ds = disks.getStackInSlot(i);
                 if (!(ds.getItem() instanceof FluidStorageDiskItem di)) continue;
@@ -936,7 +934,7 @@ private boolean hasInputsInNetwork(ServerLevel serverLevel, ArrayList<DiskDriveB
                 count += rh.getAmountAsLong(i);
                 }
                 }
-                } else if (raw instanceof IItemHandler ih) {
+                } else if (raw instanceof ModItemStackHandler ih) {
                 if (!seenHandlers.add(ih)) continue;
                 for (int i = 0; i < ih.getSlots(); i++) {
                 ItemStack s = ih.getStackInSlot(i);

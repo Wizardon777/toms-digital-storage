@@ -10,7 +10,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.fluids.FluidStack;
 import org.jetbrains.annotations.NotNull;
@@ -19,7 +18,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.function.Consumer;
 
-public class PunchCardItem extends Item {
+public class PunchCardItem extends Item implements ModTooltipProvider {
     public PunchCardItem(Properties properties) {
         super(properties.stacksTo(16));
     }
@@ -46,7 +45,7 @@ public class PunchCardItem extends Item {
     }
 
     @Override
-    public void appendHoverText(@NotNull ItemStack stack, @NotNull TooltipContext context, @NotNull TooltipDisplay display, @NotNull Consumer<Component> tooltip, @NotNull TooltipFlag flag) {
+    public void addModTooltip(@NotNull ItemStack stack, @NotNull TooltipContext context, @NotNull Consumer<Component> tooltip, @NotNull TooltipFlag flag) {
         PunchCardData data = stack.get(ModDataComponents.PUNCH_CARD_DATA.get());
         if (data == null || !data.isEncoded()) {
             tooltip.accept(Component.literal("Blank Punch Card").withStyle(ChatFormatting.DARK_GRAY));

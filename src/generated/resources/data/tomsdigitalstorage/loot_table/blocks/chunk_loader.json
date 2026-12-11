@@ -11,11 +11,11 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "tomsdigitalstorage:fluid_storage_terminal"
+          "name": "tomsdigitalstorage:chunk_loader"
         }
       ],
       "rolls": 1.0
     }
   ],
-  "random_sequence": "tomsdigitalstorage:blocks/fluid_storage_terminal"
+  "random_sequence": "tomsdigitalstorage:blocks/chunk_loader"
 }

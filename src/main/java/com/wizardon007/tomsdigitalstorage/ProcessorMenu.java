@@ -10,7 +10,7 @@ import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.items.SlotItemHandler;
+import net.neoforged.neoforge.transfer.item.ResourceHandlerSlot;
 import org.jetbrains.annotations.NotNull;
 
 public class ProcessorMenu extends AbstractContainerMenu {
@@ -37,7 +37,7 @@ public class ProcessorMenu extends AbstractContainerMenu {
         for (int r = 0; r < 2; r++) {
             for (int c = 0; c < 4; c++) {
                 int idx = c + r * 4;
-                this.addSlot(new SlotItemHandler(be.getCards(), idx, 16 + c * 18, 26 + r * 18) {
+                this.addSlot(new ResourceHandlerSlot(be.getCards(), be.getCards()::set, idx, 16 + c * 18, 26 + r * 18) {
                     @Override
                     public boolean mayPlace(@NotNull ItemStack stack) {
                         return stack.getItem() instanceof PunchCardItem;
@@ -52,7 +52,7 @@ public class ProcessorMenu extends AbstractContainerMenu {
         }
 
         // Slot 8: Overclock Upgrade Slot (x = 148, y = 26)
-        this.addSlot(new SlotItemHandler(be.getUpgrades(), 0, 148, 26) {
+        this.addSlot(new ResourceHandlerSlot(be.getUpgrades(), be.getUpgrades()::set, 0, 148, 26) {
             @Override
             public boolean mayPlace(@NotNull ItemStack stack) {
                 return stack.getItem() instanceof OverclockUpgradeItem;

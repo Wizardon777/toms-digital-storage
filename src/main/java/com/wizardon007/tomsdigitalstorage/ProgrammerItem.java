@@ -10,13 +10,12 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.function.Consumer;
 
-public class ProgrammerItem extends Item {
+public class ProgrammerItem extends Item implements ModTooltipProvider {
     public ProgrammerItem(Properties properties) {
         super(properties.stacksTo(1));
     }
@@ -38,7 +37,7 @@ public class ProgrammerItem extends Item {
     }
 
     @Override
-    public void appendHoverText(@NotNull ItemStack stack, @NotNull TooltipContext context, @NotNull TooltipDisplay display, @NotNull Consumer<Component> tooltip, @NotNull TooltipFlag flag) {
+    public void addModTooltip(@NotNull ItemStack stack, @NotNull TooltipContext context, @NotNull Consumer<Component> tooltip, @NotNull TooltipFlag flag) {
         tooltip.accept(Component.literal("Encodes Assembly & Processing Punch Cards").withStyle(ChatFormatting.GRAY));
         tooltip.accept(Component.literal("Supports JEI recipe transfer & manual setup").withStyle(ChatFormatting.DARK_GRAY));
     }

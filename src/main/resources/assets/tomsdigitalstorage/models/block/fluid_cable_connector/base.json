@@ -2,7 +2,8 @@
   "__comment": "Model generated using MrCrayfish's Model Creator (http://mrcrayfish.com/modelcreator/)",
   "textures": {
     "0": "tomsdigitalstorage:block/fluid_inventory_connector",
-    "1": "tomsdigitalstorage:block/fluid_cable_connector"
+    "1": "tomsdigitalstorage:block/fluid_cable_connector",
+    "particle": "tomsdigitalstorage:block/fluid_inventory_connector"
   },
   "elements": [
     {

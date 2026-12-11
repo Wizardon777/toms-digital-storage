@@ -12,8 +12,6 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
-import net.neoforged.neoforge.items.IItemHandler;
-import net.neoforged.neoforge.items.ItemStackHandler;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -24,7 +22,7 @@ import java.util.UUID;
 public class DiskWorkbenchBlockEntity extends BlockEntity implements MenuProvider {
     private boolean blacklist = false;
     private boolean voidOverflow = false;
-    private final ItemStackHandler ghostFilters = new ItemStackHandler(18);
+    private final ModItemStackHandler ghostFilters = new ModItemStackHandler(18);
 
     public boolean isOnline() {
         return StorageNetworkHelper.isConnectedToNetwork(level, worldPosition);
@@ -49,7 +47,7 @@ public class DiskWorkbenchBlockEntity extends BlockEntity implements MenuProvide
         return data;
     }
 
-    private final ItemStackHandler diskInventory = new ItemStackHandler(1) {
+    private final ModItemStackHandler diskInventory = new ModItemStackHandler(1) {
         @Override
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
             return stack.getItem() instanceof StorageDiskItem;
@@ -71,11 +69,11 @@ public class DiskWorkbenchBlockEntity extends BlockEntity implements MenuProvide
         super(ModBlockEntities.DISK_WORKBENCH.get(), pos, state);
     }
 
-    public IItemHandler getDiskInventory() {
+    public ModItemStackHandler getDiskInventory() {
         return diskInventory;
     }
 
-    public ItemStackHandler getGhostFilters() {
+    public ModItemStackHandler getGhostFilters() {
         return ghostFilters;
     }
 

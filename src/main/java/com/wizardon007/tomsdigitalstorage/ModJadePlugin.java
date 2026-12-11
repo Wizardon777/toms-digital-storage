@@ -4,7 +4,6 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.items.IItemHandler;
 import snownee.jade.api.BlockAccessor;
 import snownee.jade.api.IBlockComponentProvider;
 import snownee.jade.api.IServerDataProvider;
@@ -29,6 +28,8 @@ public class ModJadePlugin implements IWailaPlugin {
         Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "processor");
     public static final Identifier ITEM_SIGN_UID =
     	Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "item_sign");
+    public static final Identifier CHUNK_LOADER_UID =
+     Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "chunk_loader");
     public static final Identifier FLUID_SIGN_UID = 
     	Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "fluid_sign");
     @Override
@@ -38,6 +39,7 @@ public class ModJadePlugin implements IWailaPlugin {
         registration.registerBlockDataProvider(StockKeeperDataProvider.INSTANCE, StockKeeperBlockEntity.class);
         registration.registerBlockDataProvider(ProcessorDataProvider.INSTANCE, ProcessorBlockEntity.class);
         registration.registerBlockDataProvider(WirelessConnectorDataProvider.INSTANCE, WirelessConnectorBlockEntity.class);
+        registration.registerBlockDataProvider(ChunkLoaderDataProvider.INSTANCE, ChunkLoaderBlockEntity.class);
         registration.registerBlockDataProvider(ItemSignDataProvider.INSTANCE, ItemSignBlockEntity.class);
         registration.registerBlockDataProvider(FluidSignDataProvider.INSTANCE, FluidSignBlockEntity.class);
     }
@@ -49,6 +51,7 @@ public class ModJadePlugin implements IWailaPlugin {
         registration.registerBlockComponent(StockKeeperComponentProvider.INSTANCE, StockKeeperBlock.class);
         registration.registerBlockComponent(ProcessorComponentProvider.INSTANCE, ProcessorBlock.class);
         registration.registerBlockComponent(WirelessConnectorComponentProvider.INSTANCE, WirelessConnectorBlock.class);
+        registration.registerBlockComponent(ChunkLoaderComponentProvider.INSTANCE, ChunkLoaderBlock.class);
         registration.registerBlockComponent(ItemSignComponentProvider.INSTANCE, ItemSignBlock.class);
         registration.registerBlockComponent(FluidSignComponentProvider.INSTANCE, FluidSignBlock.class);
     }
@@ -61,7 +64,7 @@ public class ModJadePlugin implements IWailaPlugin {
         @Override
         public void appendServerData(CompoundTag data, BlockAccessor accessor) {
             if (accessor.getBlockEntity() instanceof DiskDriveBlockEntity drive) {
-                IItemHandler inv = drive.getDiskInventory();
+                ModItemStackHandler inv = drive.getDiskInventory();
                 int diskCount = 0;
                 long stored = 0;
                 long capacity = 0;
@@ -104,7 +107,7 @@ public class ModJadePlugin implements IWailaPlugin {
         @Override
         public void appendServerData(CompoundTag data, BlockAccessor accessor) {
             if (accessor.getBlockEntity() instanceof DiskManagerBlockEntity manager) {
-                IItemHandler inv = manager.getInventory();
+                ModItemStackHandler inv = manager.getInventory();
                 ItemStack src = inv.getStackInSlot(0);
                 ItemStack dst = inv.getStackInSlot(1);
 
@@ -508,6 +511,50 @@ public class ModJadePlugin implements IWailaPlugin {
         @Override
         public Identifier getUid() {
             return PROCESSOR_UID;
+        }
+    }
+
+    public enum ChunkLoaderDataProvider implements IServerDataProvider<BlockAccessor> {
+        INSTANCE;
+
+        @Override
+        public void appendServerData(CompoundTag data, BlockAccessor accessor) {
+            if (accessor.getBlockEntity() instanceof ChunkLoaderBlockEntity cl) {
+                data.putBoolean("Forcing", cl.isForcingChunk());
+                data.putBoolean("Connected", cl.isNetworkConnected());
+                data.putBoolean("Beacon", cl.hasBeaconPower());
+            }
+        }
+
+        @Override
+        public Identifier getUid() {
+            return CHUNK_LOADER_UID;
+        }
+    }
+
+    public enum ChunkLoaderComponentProvider implements IBlockComponentProvider {
+        INSTANCE;
+
+        @Override
+        public void appendTooltip(ITooltip tooltip, BlockAccessor accessor, IPluginConfig config) {
+            CompoundTag data = accessor.getServerData();
+            boolean forcing = data.getBoolean("Forcing").orElse(false);
+            boolean connected = data.getBoolean("Connected").orElse(false);
+            boolean beacon = data.getBoolean("Beacon").orElse(false);
+            if (forcing) {
+                tooltip.add(Component.literal("Status: Online (Loading Chunk)"));
+            } else if (!connected) {
+                tooltip.add(Component.literal("Status: Offline (Not Connected)"));
+            } else if (!beacon) {
+                tooltip.add(Component.literal("Status: Offline (Needs Active Beacon)"));
+            } else {
+                tooltip.add(Component.literal("Status: Offline"));
+            }
+        }
+
+        @Override
+        public Identifier getUid() {
+            return CHUNK_LOADER_UID;
         }
     }
 }

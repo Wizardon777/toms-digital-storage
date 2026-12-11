@@ -17,7 +17,7 @@ import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.ContainerScreenEvent;
+import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 
 import java.lang.reflect.Field;
@@ -60,11 +60,16 @@ public class TomsTerminalCraftingOverlay {
         lastSyncMs = System.currentTimeMillis();
     }
 
+    public static net.minecraft.client.renderer.Rect2i getExclusionArea(AbstractStorageTerminalScreen<?> screen) {
+        Rect r = getMonitorButtonBounds(screen);
+        return new net.minecraft.client.renderer.Rect2i(r.x(), r.y(), r.w(), r.h());
+    }
+
     private static Rect getMonitorButtonBounds(AbstractStorageTerminalScreen<?> screen) {
         int btnW = activeJobs.isEmpty() ? 44 : 50;
         int btnH = 18;
-        int bx = Math.min(screen.width - btnW - 2, screen.getGuiLeft() + screen.getXSize() + 2);
-        int by = Math.max(4, screen.getGuiTop() + 4) + 20;
+        int bx = Math.min(screen.width - btnW - 2, screen.leftPos + screen.imageWidth + 2);
+        int by = Math.max(4, screen.topPos + 4) + 20;
         return new Rect(bx, by, btnW, btnH);
     }
 private static NetworkCraftingPayload.CraftablePatternData findPattern(ItemStack stack) {
@@ -101,7 +106,7 @@ ItemStack out = p.output();
 if (out.isEmpty()) continue;
 if (!term.isEmpty()) {
 if (modSearch) {
-String ns = out.getItem().builtInRegistryHolder().key().identifier().getNamespace().toLowerCase(Locale.ROOT);
+String ns = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(out.getItem()).getNamespace().toLowerCase(Locale.ROOT);
 if (!ns.contains(term)) continue;
 } else {
 String name = out.getHoverName().getString().toLowerCase(Locale.ROOT);
@@ -139,6 +144,7 @@ craftAmount = 1;
 @SubscribeEvent
 public static void onScreenRenderPre(ScreenEvent.Render.Pre event) {
 if (!(event.getScreen() instanceof AbstractStorageTerminalScreen<?> screen)) return;
+        GuiGraphicsExtractor graphics = event.getGuiGraphics();
 long now = System.currentTimeMillis();
 if (now - lastSyncMs >= 750L) {
 lastSyncMs = now;
@@ -147,18 +153,17 @@ NetworkCraftingPayload.requestSync();
 injectVirtualCraftables(screen);
 }
 @SubscribeEvent
-public static void onForegroundRender(ContainerScreenEvent.Render.Foreground event) {
-if (!(event.getContainerScreen() instanceof AbstractStorageTerminalScreen<?> screen)) return;
+public static void onForegroundRender(ScreenEvent.Render.Foreground event) {
+if (!(event.getScreen() instanceof AbstractStorageTerminalScreen<?> screen)) return;
 GuiGraphicsExtractor graphics = event.getGuiGraphics();
 var font = Minecraft.getInstance().font;
-int relMouseX = event.getMouseX() - screen.getGuiLeft();
-int relMouseY = event.getMouseY() - screen.getGuiTop();
+int mouseX = event.getMouseX();
+int mouseY = event.getMouseY();
 
 Rect jobsBtn = getMonitorButtonBounds(screen);
-Rect relJobsBtn = new Rect(jobsBtn.x() - screen.getGuiLeft(), jobsBtn.y() - screen.getGuiTop(), jobsBtn.w(), jobsBtn.h());
 String jobsLabel = activeJobs.isEmpty() ? "Jobs" : ("Jobs (" + activeJobs.size() + ")");
 int jobsTint = activeJobs.isEmpty() ? 0xFF9E9E9E : 0xFF7EA8B8;
-drawButton(graphics, font, relJobsBtn, jobsLabel, relMouseX, relMouseY, jobsTint, true);
+drawButton(graphics, font, jobsBtn, jobsLabel, mouseX, mouseY, jobsTint, true);
 
 StorageTerminalMenu menu = screen.getMenu();
 if (menu == null || menu.storageSlotList == null || patterns.isEmpty()) return;
@@ -166,8 +171,8 @@ for (StorageTerminalMenu.SlotStorage slot : menu.storageSlotList) {
 if (slot == null || slot.stack == null || slot.stack.getStack().isEmpty()) continue;
 NetworkCraftingPayload.CraftablePatternData pattern = findPattern(slot.stack.getStack());
 if (pattern == null) continue;
-int sx = slot.xDisplayPosition;
-int sy = slot.yDisplayPosition;
+int sx = screen.leftPos + slot.xDisplayPosition;
+int sy = screen.topPos + slot.yDisplayPosition;
 graphics.pose().pushMatrix();
 float scale = 0.75f;
 graphics.pose().scale(scale, scale);
@@ -175,8 +180,8 @@ graphics.text(font, Component.literal("+").withStyle(ChatFormatting.WHITE, ChatF
 (int) ((sx + 1) / scale), (int) ((sy + 1) / scale), 0xFFFFFFFF, true);
 graphics.pose().popMatrix();
 if (activeModalPattern == null && !monitorModalOpen
-&& relMouseX >= sx && relMouseX < sx + 16
-&& relMouseY >= sy && relMouseY < sy + 16) {
+&& mouseX >= sx && mouseX < sx + 16
+&& mouseY >= sy && mouseY < sy + 16) {
 long storedCount = slot.stack.getQuantity();
 List tip = new ArrayList<>();
 tip.add(slot.stack.getStack().getHoverName());
@@ -267,8 +272,8 @@ return computeModalPlan(menu, pattern, batches).canCraft();
 private static Rect getModalBounds(AbstractStorageTerminalScreen<?> screen) {
 int w = 212;
 int h = 182;
-int x = screen.getGuiLeft() + (screen.getXSize() - w) / 2;
-int y = screen.getGuiTop() + (screen.getYSize() - h) / 2;
+int x = screen.leftPos + (screen.imageWidth - w) / 2;
+int y = screen.topPos + (screen.imageHeight - h) / 2;
 return new Rect(x, y, w, h);
 }
 private static String formatJobStatus(int statusCode) {
@@ -294,8 +299,8 @@ private static int getJobStatusColor(int statusCode) {
 private static void renderMonitorModal(GuiGraphicsExtractor graphics, net.minecraft.client.gui.Font font, AbstractStorageTerminalScreen<?> screen, double mx, double my) {
     Rect m = getModalBounds(screen);
     graphics.nextStratum();
-    graphics.fill(screen.getGuiLeft(), screen.getGuiTop(),
-        screen.getGuiLeft() + screen.getXSize(), screen.getGuiTop() + screen.getYSize(), 0x80000000);
+    graphics.fill(screen.leftPos, screen.topPos,
+        screen.leftPos + screen.imageWidth, screen.topPos + screen.imageHeight, 0x80000000);
 
     graphics.fill(m.x(), m.y(), m.x() + m.w(), m.y() + m.h(), 0xFF000000);
     graphics.fill(m.x() + 1, m.y() + 1, m.x() + m.w() - 1, m.y() + m.h() - 1, 0xFFC6C6C6);
@@ -394,8 +399,8 @@ return;
 if (activeModalPattern == null) return;
 Rect m = getModalBounds(screen);
 graphics.nextStratum();
-graphics.fill(screen.getGuiLeft(), screen.getGuiTop(),
-screen.getGuiLeft() + screen.getXSize(), screen.getGuiTop() + screen.getYSize(), 0x80000000);
+graphics.fill(screen.leftPos, screen.topPos,
+screen.leftPos + screen.imageWidth, screen.topPos + screen.imageHeight, 0x80000000);
 
 // Classic Minecraft / Tom's Storage beveled #C6C6C6 dialog panel
 graphics.fill(m.x(), m.y(), m.x() + m.w(), m.y() + m.h(), 0xFF000000);
@@ -687,8 +692,8 @@ return;
 }
 StorageTerminalMenu menu = screen.getMenu();
 if (menu == null || menu.storageSlotList == null || patterns.isEmpty()) return;
-int relMouseX = (int) mx - screen.getGuiLeft();
-int relMouseY = (int) my - screen.getGuiTop();
+int relMouseX = (int) mx - screen.leftPos;
+int relMouseY = (int) my - screen.topPos;
 for (StorageTerminalMenu.SlotStorage slot : menu.storageSlotList) {
 if (slot == null || slot.stack == null || slot.stack.getStack().isEmpty()) continue;
 int sx = slot.xDisplayPosition;

@@ -84,7 +84,20 @@ public class JeiCompat implements IModPlugin {
         registration.addCraftingStation(RecipeTypes.CRAFTING, ModItems.PROGRAMMER.get().getDefaultInstance());
     }
     @Override
+    @SuppressWarnings({"unchecked", "rawtypes"})
     public void registerGuiHandlers(@NotNull IGuiHandlerRegistration registration) {
+        registration.addGuiContainerHandler(
+            (Class<com.tom.storagemod.screen.AbstractStorageTerminalScreen<?>>) (Class<?>) com.tom.storagemod.screen.AbstractStorageTerminalScreen.class,
+            new mezz.jei.api.gui.handlers.IGuiContainerHandler<com.tom.storagemod.screen.AbstractStorageTerminalScreen<?>>() {
+                @Override
+                public @NotNull List<Rect2i> getGuiExtraAreas(@NotNull com.tom.storagemod.screen.AbstractStorageTerminalScreen<?> gui) {
+                    return List.of(
+                        TomsTerminalFluidOverlay.getExclusionArea(gui),
+                        TomsTerminalCraftingOverlay.getExclusionArea(gui)
+                    );
+                }
+            }
+        );
         registration.addGhostIngredientHandler(StockKeeperScreen.class, new IGhostIngredientHandler<StockKeeperScreen>() {
             @Override
             public <I> @NotNull List<Target<I>> getTargetsTyped(@NotNull StockKeeperScreen gui, @NotNull ITypedIngredient<I> ingredient, boolean doStart) {
@@ -92,7 +105,7 @@ public class JeiCompat implements IModPlugin {
                 Optional<FluidStack> optFluid = ingredient.getIngredient(NeoForgeTypes.FLUID_STACK);
                 Optional<ItemStack> optStack = ingredient.getIngredient(VanillaTypes.ITEM_STACK);
                 if (optFluid.isEmpty() && optStack.isEmpty()) return targets;
-                int left = gui.getGuiLeft(), top = gui.getGuiTop();
+                int left = gui.leftPos, top = gui.topPos;
                 for (int i = 0; i < StockKeeperBlockEntity.SLOT_COUNT; i++) {
                     final int slotIdx = i;
                     Rect2i area = new Rect2i(left + StockKeeperScreen.SLOT_X0 + i * 18, top + StockKeeperScreen.SLOT_Y0, 18, 18);
@@ -116,7 +129,7 @@ public class JeiCompat implements IModPlugin {
             public <I> @NotNull List<Target<I>> getTargetsTyped(@NotNull ProgrammerScreen gui, @NotNull ITypedIngredient<I> ingredient, boolean doStart) {
                 List<Target<I>> targets = new ArrayList<>();
                 ProgrammerMenu m = gui.getMenu();
-                int left = gui.getGuiLeft(), top = gui.getGuiTop();
+                int left = gui.leftPos, top = gui.topPos;
                 Optional<FluidStack> optFluid = ingredient.getIngredient(NeoForgeTypes.FLUID_STACK);
                 Optional<ItemStack> optStack = ingredient.getIngredient(VanillaTypes.ITEM_STACK);
                 FluidStack resolvedFluid = FluidStack.EMPTY;
@@ -192,8 +205,8 @@ public class JeiCompat implements IModPlugin {
                     return targets;
                 }
                 ItemStack dropped = optStack.get().copyWithCount(1);
-                int left = gui.getGuiLeft();
-                int top = gui.getGuiTop();
+                int left = gui.leftPos;
+                int top = gui.topPos;
 
                 for (int r = 0; r < 3; r++) {
                     for (int c = 0; c < 3; c++) {
@@ -250,8 +263,8 @@ public class JeiCompat implements IModPlugin {
                 }
 
                 final ItemStack dropped = resolved.copyWithCount(1);
-                int left = gui.getGuiLeft();
-                int top = gui.getGuiTop();
+                int left = gui.leftPos;
+                int top = gui.topPos;
 
                 for (int r = 0; r < 3; r++) {
                     for (int c = 0; c < 3; c++) {

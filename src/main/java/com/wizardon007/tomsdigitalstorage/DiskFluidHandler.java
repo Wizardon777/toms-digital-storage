@@ -2,7 +2,6 @@ package com.wizardon007.tomsdigitalstorage;
 
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.transfer.ResourceHandler;
 import net.neoforged.neoforge.transfer.fluid.FluidResource;
 import net.neoforged.neoforge.transfer.transaction.SnapshotJournal;
@@ -30,7 +29,7 @@ public class DiskFluidHandler implements ResourceHandler<FluidResource> {
     private FluidSlotTarget resolveSlot(int index) {
         if (!(drive.getLevel() instanceof ServerLevel serverLevel) || !drive.isOnline()) return null;
         DiskStorageManager manager = DiskStorageManager.get(serverLevel);
-        IItemHandler disks = drive.getDiskInventory();
+        ModItemStackHandler disks = drive.getDiskInventory();
 
         int cursor = 0;
         for (int i = 0; i < disks.getSlots(); i++) {
@@ -67,7 +66,7 @@ public class DiskFluidHandler implements ResourceHandler<FluidResource> {
         if (!(drive.getLevel() instanceof ServerLevel serverLevel) || !drive.isOnline()) return 0L;
         if (index != 0 && resolveSlot(index) == null) return 0L;
 
-        IItemHandler disks = drive.getDiskInventory();
+        ModItemStackHandler disks = drive.getDiskInventory();
         long totalCap = 0L;
         for (int i = 0; i < disks.getSlots(); i++) {
             ItemStack diskStack = disks.getStackInSlot(i);
@@ -137,7 +136,7 @@ public class DiskFluidHandler implements ResourceHandler<FluidResource> {
     private int insertInternal(ServerLevel serverLevel, FluidResource resource, int amount) {
         if (XpHelper.isLiquidXp(resource)) return 0;
         DiskStorageManager manager = DiskStorageManager.get(serverLevel);
-        IItemHandler disks = drive.getDiskInventory();
+        ModItemStackHandler disks = drive.getDiskInventory();
         int remaining = amount;
         boolean changed = false;
 
@@ -196,7 +195,7 @@ public class DiskFluidHandler implements ResourceHandler<FluidResource> {
 
     private int extractExactInternal(ServerLevel serverLevel, FluidResource resource, int amount) {
         DiskStorageManager manager = DiskStorageManager.get(serverLevel);
-        IItemHandler disks = drive.getDiskInventory();
+        ModItemStackHandler disks = drive.getDiskInventory();
         int remaining = amount;
         boolean changed = false;
 

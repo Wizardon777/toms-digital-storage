@@ -8,7 +8,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.NotNull;
 import net.minecraft.world.item.ItemInstance;
@@ -17,7 +16,7 @@ import net.minecraft.world.item.ItemStackTemplate;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
-public class StorageDiskItem extends Item {
+public class StorageDiskItem extends Item implements ModTooltipProvider {
     private final DiskTier tier;
     private final Supplier<Item> storagePart;
 
@@ -45,15 +44,15 @@ public class StorageDiskItem extends Item {
         return null;
     }    
     @Override
-    public void appendHoverText(@NotNull ItemStack stack, @NotNull TooltipContext context, @NotNull TooltipDisplay display, @NotNull Consumer<Component> tooltip, @NotNull TooltipFlag flag) {
+    public void addModTooltip(@NotNull ItemStack stack, @NotNull TooltipContext context, @NotNull Consumer<Component> tooltip, @NotNull TooltipFlag flag) {
         DiskStats stats = stack.getOrDefault(
             ModDataComponents.DISK_STATS.get(),
             new DiskStats(0, tier.getCapacity())
         );
 
-        String capText = stats.capacity() == Integer.MAX_VALUE
+        String capText = (stats.capacity() == Integer.MAX_VALUE
             ? "∞"
-            : String.format("%,d", stats.capacity());
+            : String.format("%,d", stats.capacity())) + " Items";
 
         tooltip.accept(Component.translatable(
             "tooltip.tomsdigitalstorage.stored",

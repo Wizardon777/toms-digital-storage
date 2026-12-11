@@ -25,7 +25,6 @@ import net.minecraft.world.level.storage.ValueOutput;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.common.NeoForgeMod;
 import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.transfer.ResourceHandler;
 import net.neoforged.neoforge.transfer.access.ItemAccess;
 import net.neoforged.neoforge.transfer.fluid.FluidResource;
@@ -275,7 +274,7 @@ public class FluidHopperBlockEntity extends BlockEntity implements MenuProvider 
 
             for (DiskDriveBlockEntity drive : drives) {
                 if (budget <= 0) break;
-                IItemHandler disks = drive.getDiskInventory();
+                ModItemStackHandler disks = drive.getDiskInventory();
                 for (int i = 0; i < disks.getSlots() && budget > 0; i++) {
                     ItemStack diskStack = disks.getStackInSlot(i);
 if (!(diskStack.getItem() instanceof FluidStorageDiskItem)) continue;
@@ -306,11 +305,9 @@ budget -= accepted;
 }
 private java.util.List<XpStorageUnitBlockEntity> getConnectedXpUnits(ServerLevel serverLevel) {
     var units = new java.util.ArrayList<XpStorageUnitBlockEntity>();
-    for (BlockPos nodePos : StorageNetworkHelper.getAllConnectedPositions(serverLevel, worldPosition)) {
-        if (serverLevel.getBlockEntity(nodePos) instanceof XpStorageUnitBlockEntity unit) {
-            units.add(unit);
-        }
-    }
+    StorageNetworkHelper.forEachConnectedBlockEntity(serverLevel, worldPosition, (lvl, be) -> {
+        if (be instanceof XpStorageUnitBlockEntity unit) units.add(unit);
+    });
     return units;
 }
 
@@ -333,14 +330,12 @@ private static int insertIntoNetwork(java.util.List<XpStorageUnitBlockEntity> xp
 }
 
 private java.util.List<DiskDriveBlockEntity> getConnectedDrives(ServerLevel serverLevel) {
-var drives = new java.util.ArrayList<DiskDriveBlockEntity>();
-for (BlockPos nodePos : StorageNetworkHelper.getAllConnectedPositions(serverLevel, worldPosition)) {
-if (serverLevel.getBlockEntity(nodePos) instanceof DiskDriveBlockEntity drive && drive.isOnline()) {
-drives.add(drive);
-}
-}
-drives.sort(Comparator.comparingInt((DiskDriveBlockEntity d) -> d.getPriority().getSorting()).reversed());
-return drives;
+    var drives = new java.util.ArrayList<DiskDriveBlockEntity>();
+    StorageNetworkHelper.forEachConnectedBlockEntity(serverLevel, worldPosition, (lvl, be) -> {
+        if (be instanceof DiskDriveBlockEntity drive && drive.isOnline()) drives.add(drive);
+    });
+    drives.sort(Comparator.comparingInt((DiskDriveBlockEntity d) -> d.getPriority().getSorting()).reversed());
+    return drives;
 }
 private static int insertIntoDrives(java.util.List<DiskDriveBlockEntity> drives, DiskStorageManager manager, FluidStack resource, int amountMb) {
 if (XpHelper.isLiquidXp(resource)) return 0;
@@ -348,7 +343,7 @@ int remaining = amountMb;
 for (DiskDriveBlockEntity drive : drives) {
 if (remaining <= 0) break;
 boolean changed = false;
-IItemHandler disks = drive.getDiskInventory();
+ModItemStackHandler disks = drive.getDiskInventory();
 for (int i = 0; i < disks.getSlots() && remaining > 0; i++) {
 ItemStack diskStack = disks.getStackInSlot(i);
 if (!(diskStack.getItem() instanceof FluidStorageDiskItem diskItem)) continue;
@@ -394,7 +389,7 @@ int remaining = amountMb;
 for (DiskDriveBlockEntity drive : drives) {
 if (remaining <= 0) break;
 boolean changed = false;
-IItemHandler disks = drive.getDiskInventory();
+ModItemStackHandler disks = drive.getDiskInventory();
 for (int i = 0; i < disks.getSlots() && remaining > 0; i++) {
 ItemStack diskStack = disks.getStackInSlot(i);
 if (!(diskStack.getItem() instanceof FluidStorageDiskItem diskItem)) continue;

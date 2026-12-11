@@ -22,7 +22,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
-import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.transfer.ResourceHandler;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 import net.neoforged.neoforge.transfer.transaction.Transaction;
@@ -233,15 +232,7 @@ public class ItemSignBlockEntity extends BlockEntity {
                         count += rh.getAmountAsLong(i);
                     }
                 }
-            } else if (raw instanceof IItemHandler ih) {
-                if (!seenHandlers.add(ih)) continue;
-                for (int i = 0; i < ih.getSlots(); i++) {
-                	ItemStack s = ih.getStackInSlot(i);
-                	if (!s.isEmpty() && ItemStack.isSameItemSameComponents(s, target)) {
-                	count += s.getCount();
-                	}
-                	}
-                	}
+            }
                 	}
                 	return count;
                 	}

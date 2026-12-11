@@ -90,6 +90,10 @@ public class DiskManagerScreen extends AbstractContainerScreen<DiskManagerMenu> 
             String label = pct + "%";
             int lx = (this.imageWidth - this.font.width(label)) / 2;
             graphics.text(this.font, Component.literal(label), lx, 55, 0xFF1A8F4C, false);
+        } else if (this.menu.isUnableToTransfer()) {
+            String label = "Unable to Transfer";
+            int lx = (this.imageWidth - this.font.width(label)) / 2;
+            graphics.text(this.font, Component.literal(label), lx, 63, 0xFFCC2222, false);
         } else if (isTransferComplete()) {
             String label = "Done";
             int lx = (this.imageWidth - this.font.width(label)) / 2;
@@ -120,6 +124,13 @@ public class DiskManagerScreen extends AbstractContainerScreen<DiskManagerMenu> 
                         Component.literal("Transferring Data...").withStyle(ChatFormatting.GREEN),
                         Component.literal(fmt.format(moved) + " / " + fmt.format(total) + " items").withStyle(ChatFormatting.GRAY)
                     ),
+                    mouseX,
+                    mouseY
+                );
+            } else if (this.menu.isUnableToTransfer()) {
+                graphics.setComponentTooltipForNextFrame(
+                    this.font,
+                    List.of(Component.literal("Unable to Transfer").withStyle(ChatFormatting.RED)),
                     mouseX,
                     mouseY
                 );

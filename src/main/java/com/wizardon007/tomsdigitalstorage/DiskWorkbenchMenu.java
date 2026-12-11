@@ -10,7 +10,7 @@ import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.items.SlotItemHandler;
+import net.neoforged.neoforge.transfer.item.ResourceHandlerSlot;
 import org.jetbrains.annotations.NotNull;
 
 public class DiskWorkbenchMenu extends AbstractContainerMenu {
@@ -41,7 +41,7 @@ public class DiskWorkbenchMenu extends AbstractContainerMenu {
         for (int row = 0; row < 2; row++) {
             for (int col = 0; col < 9; col++) {
                 int idx = row * 9 + col;
-                this.addSlot(new SlotItemHandler(blockEntity.getGhostFilters(), idx, 8 + col * 18, 48 + row * 18) {
+                this.addSlot(new ResourceHandlerSlot(blockEntity.getGhostFilters(), blockEntity.getGhostFilters()::set, idx, 8 + col * 18, 48 + row * 18) {
                     @Override
                     public boolean mayPickup(@NotNull Player player) {
                         return false;

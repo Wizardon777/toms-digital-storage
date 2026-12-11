@@ -11,13 +11,12 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.component.ItemContainerContents;
-import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.function.Consumer;
 
-public class PortableTerminalItem extends Item {
+public class PortableTerminalItem extends Item implements ModTooltipProvider {
     public PortableTerminalItem(Properties properties) {
         super(properties);
     }
@@ -39,7 +38,7 @@ public class PortableTerminalItem extends Item {
     }
 
     @Override
-    public void appendHoverText(@NotNull ItemStack stack, @NotNull TooltipContext context, @NotNull TooltipDisplay display, @NotNull Consumer<Component> tooltip, @NotNull TooltipFlag flag) {
+    public void addModTooltip(@NotNull ItemStack stack, @NotNull TooltipContext context, @NotNull Consumer<Component> tooltip, @NotNull TooltipFlag flag) {
         ItemContainerContents contents = stack.getOrDefault(ModDataComponents.HELD_DISK.get(), ItemContainerContents.EMPTY);
         ItemStack disk = contents.getSlots() > 0 ? contents.getStackInSlot(0) : ItemStack.EMPTY;
 

@@ -18,7 +18,7 @@ import net.minecraft.world.level.material.Fluids;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.ContainerScreenEvent;
+import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 
 import java.lang.reflect.Field;
@@ -96,11 +96,16 @@ public class TomsTerminalFluidOverlay {
         }
     }
 
+    public static net.minecraft.client.renderer.Rect2i getExclusionArea(AbstractStorageTerminalScreen<?> screen) {
+        TabRect tab = getTabBounds(screen);
+        return new net.minecraft.client.renderer.Rect2i(tab.x(), tab.y(), tab.w(), tab.h());
+    }
+
     private static TabRect getTabBounds(AbstractStorageTerminalScreen<?> screen) {
         int w = 44;
         int h = 18;
-        int bx = Math.min(screen.width - w - 2, screen.getGuiLeft() + screen.getXSize() + 2);
-        int by = Math.max(4, screen.getGuiTop() + 4);
+        int bx = Math.min(screen.width - w - 2, screen.leftPos + screen.imageWidth + 2);
+        int by = Math.max(4, screen.topPos + 4);
         return new TabRect(bx, by, w, h);
     }
 
@@ -142,8 +147,8 @@ public class TomsTerminalFluidOverlay {
         if (fluidMode && event.getScreen() instanceof AbstractStorageTerminalScreen<?> screen) {
             double mx = event.getMouseX();
             double my = event.getMouseY();
-            if (mx >= screen.getGuiLeft() && mx < screen.getGuiLeft() + screen.getXSize()
-                && my >= screen.getGuiTop() && my < screen.getGuiTop() + screen.getYSize()) {
+            if (mx >= screen.leftPos && mx < screen.leftPos + screen.imageWidth
+                && my >= screen.topPos && my < screen.topPos + screen.imageHeight) {
                 event.setCanceled(true);
             }
         }
@@ -156,11 +161,11 @@ public class TomsTerminalFluidOverlay {
         }
     }
 
-    private static void drawTabButton(GuiGraphicsExtractor graphics, AbstractStorageTerminalScreen<?> screen, int relMouseX, int relMouseY) {
+    private static void drawTabButton(GuiGraphicsExtractor graphics, AbstractStorageTerminalScreen<?> screen, int mouseX, int mouseY) {
         TabRect tab = getTabBounds(screen);
-        int tx = tab.x() - screen.getGuiLeft();
-        int ty = tab.y() - screen.getGuiTop();
-        boolean hovered = relMouseX >= tx && relMouseX < tx + tab.w() && relMouseY >= ty && relMouseY < ty + tab.h();
+        int tx = tab.x();
+        int ty = tab.y();
+        boolean hovered = mouseX >= tx && mouseX < tx + tab.w() && mouseY >= ty && mouseY < ty + tab.h();
         graphics.fill(tx, ty, tx + tab.w(), ty + tab.h(), 0xFF000000);
         graphics.fill(tx + 1, ty + 1, tx + tab.w() - 1, ty + tab.h() - 1, hovered ? 0xFF7E98C2 : 0xFF6B6B6B);
         graphics.fill(tx + 1, ty + 1, tx + tab.w() - 2, ty + 2, hovered ? 0xFFB8D0F8 : 0xFFA8A8A8);
@@ -171,13 +176,13 @@ public class TomsTerminalFluidOverlay {
     }
 
     @SubscribeEvent
-    public static void onForegroundRender(ContainerScreenEvent.Render.Foreground event) {
-        if (!(event.getContainerScreen() instanceof AbstractStorageTerminalScreen<?> screen)) return;
+    public static void onForegroundRender(ScreenEvent.Render.Foreground event) {
+        if (!(event.getScreen() instanceof AbstractStorageTerminalScreen<?> screen)) return;
         GuiGraphicsExtractor graphics = event.getGuiGraphics();
-        int relMouseX = event.getMouseX() - screen.getGuiLeft();
-        int relMouseY = event.getMouseY() - screen.getGuiTop();
+        int mouseX = event.getMouseX();
+        int mouseY = event.getMouseY();
 
-        drawTabButton(graphics, screen, relMouseX, relMouseY);
+        drawTabButton(graphics, screen, mouseX, mouseY);
 
         if (!fluidMode || screen.getMenu() == null) return;
 
@@ -191,8 +196,8 @@ public class TomsTerminalFluidOverlay {
 
         int cols = 9;
         int rows = Math.max(1, screen.textureSlotCount);
-        int startX = screen.slotStartX;
-        int startY = screen.slotStartY;
+        int startX = screen.leftPos + screen.slotStartX;
+        int startY = screen.topPos + screen.slotStartY;
 
         List<FluidNetworkSyncPayload.FluidEntryData> visibleFluids = getMergedAndFilteredFluids(screen);
 
@@ -240,7 +245,7 @@ public class TomsTerminalFluidOverlay {
                 graphics.text(Minecraft.getInstance().font, Component.literal("+").withStyle(ChatFormatting.WHITE, ChatFormatting.BOLD), (int) ((sx + 1) / pScale), (int) ((sy + 1) / pScale), 0xFFFFFFFF, true);
                 graphics.pose().popMatrix();
             }
-            if (!TomsTerminalCraftingOverlay.isModalActive() && relMouseX >= sx && relMouseX < sx + 16 && relMouseY >= sy && relMouseY < sy + 16) {
+            if (!TomsTerminalCraftingOverlay.isModalActive() && mouseX >= sx && mouseX < sx + 16 && mouseY >= sy && mouseY < sy + 16) {
                 graphics.fill(sx, sy, sx + 16, sy + 16, 0x80FFFFFF);
                 hoveredIdx = i;
             }
@@ -290,7 +295,7 @@ public class TomsTerminalFluidOverlay {
         }
         if (!fluidMode) return;
         if (event.getButton() == 1 && Minecraft.getInstance().hasShiftDown()) {
-            var hoveredSlot = screen.getSlotUnderMouse();
+            var hoveredSlot = screen.hoveredSlot;
             if (hoveredSlot != null && hoveredSlot.hasItem()) {
                 ItemStack stack = hoveredSlot.getItem();
                 if (stack.is(net.minecraft.world.item.Items.MILK_BUCKET)
@@ -304,8 +309,8 @@ public class TomsTerminalFluidOverlay {
         }
         int cols = 9;
         int rows = Math.max(1, screen.textureSlotCount);
-        int startX = screen.getGuiLeft() + screen.slotStartX;
-        int startY = screen.getGuiTop() + screen.slotStartY;
+        int startX = screen.leftPos + screen.slotStartX;
+        int startY = screen.topPos + screen.slotStartY;
         int relX = (int) event.getMouseX() - startX;
         int relY = (int) event.getMouseY() - startY;
         if (relX >= 0 && relX < cols * 18 && relY >= 0 && relY < rows * 18) {

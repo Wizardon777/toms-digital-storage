@@ -198,7 +198,7 @@ public class AdvancedHopperBlockEntity extends BlockEntity implements MenuProvid
                     int extracted = targetHandler.extract(slot, res, toPull, tx);
                     if (extracted > 0) {
                         ItemStack toStore = res.toStack(extracted);
-                        ItemStack leftover = insertIntoNetwork(drives, connectors, toStore);
+                        ItemStack leftover = insertIntoNetwork(drives, connectors, toStore, tx);
                         int stored = extracted - leftover.getCount();
                         if (stored == extracted) {
                             tx.commit();
@@ -210,7 +210,7 @@ public class AdvancedHopperBlockEntity extends BlockEntity implements MenuProvid
                     try (var tx = Transaction.openRoot()) {
                         int extracted = targetHandler.extract(slot, res, 1, tx);
                         if (extracted > 0) {
-                            ItemStack leftover = insertIntoNetwork(drives, connectors, res.toStack(extracted));
+                            ItemStack leftover = insertIntoNetwork(drives, connectors, res.toStack(extracted), tx);
                             if (leftover.isEmpty()) {
                                 tx.commit();
                                 budget -= extracted;
@@ -346,6 +346,10 @@ budget -= inserted;
 
     @SuppressWarnings({"unchecked", "rawtypes"})
     private ItemStack insertIntoNetwork(List<DiskDriveBlockEntity> drives, List<IInventoryAccess> connectors, ItemStack stack) {
+        return insertIntoNetwork(drives, connectors, stack, null);
+    }
+
+    private ItemStack insertIntoNetwork(List<DiskDriveBlockEntity> drives, List<IInventoryAccess> connectors, ItemStack stack, net.neoforged.neoforge.transfer.transaction.TransactionContext parentTx) {
         if (stack.isEmpty()) return ItemStack.EMPTY;
         ItemStack remaining = stack.copy();
         var seenHandlers = Collections.newSetFromMap(new IdentityHashMap<>());
@@ -361,7 +365,7 @@ budget -= inserted;
             Object raw = conn.getPlatformHandler();
             if (raw instanceof ResourceHandler rh) {
                 if (!seenHandlers.add(rh)) continue;
-                try (var tx = Transaction.openRoot()) {
+                try (var tx = Transaction.open(parentTx)) {
                     int inserted = rh.insert(ItemResource.of(remaining), remaining.getCount(), tx);
                     if (inserted > 0) {
                         tx.commit();
@@ -384,11 +388,9 @@ budget -= inserted;
 
     private List<DiskDriveBlockEntity> getConnectedDrives(ServerLevel serverLevel) {
         List<DiskDriveBlockEntity> list = new ArrayList<>();
-        for (BlockPos pos : StorageNetworkHelper.getAllConnectedPositions(serverLevel, worldPosition)) {
-            if (serverLevel.getBlockEntity(pos) instanceof DiskDriveBlockEntity drive && drive.isOnline()) {
-                list.add(drive);
-            }
-        }
+        StorageNetworkHelper.forEachConnectedBlockEntity(serverLevel, worldPosition, (lvl, be) -> {
+            if (be instanceof DiskDriveBlockEntity drive && drive.isOnline()) list.add(drive);
+        });
         list.sort(Comparator.comparingInt((DiskDriveBlockEntity d) -> d.getPriority().getSorting()).reversed());
         return list;
     }
@@ -396,15 +398,13 @@ budget -= inserted;
     private List<IInventoryAccess> getConnectedConnectors(ServerLevel serverLevel) {
         List<IInventoryAccess> list = new ArrayList<>();
         var seenAccess = Collections.newSetFromMap(new IdentityHashMap<IInventoryAccess, Boolean>());
-        for (BlockPos pos : StorageNetworkHelper.getAllConnectedPositions(serverLevel, worldPosition)) {
-            if (serverLevel.getBlockEntity(pos) instanceof IInventoryConnector conn) {
+        StorageNetworkHelper.forEachConnectedBlockEntity(serverLevel, worldPosition, (lvl, be) -> {
+            if (be instanceof IInventoryConnector conn) {
                 for (IInventoryAccess access : conn.getConnectedInventories()) {
-                    if (seenAccess.add(access)) {
-                        list.add(access);
-                    }
+                    if (seenAccess.add(access)) list.add(access);
                 }
             }
-        }
+        });
         return list;
     }
 @Override

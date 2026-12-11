@@ -1,12 +1,12 @@
 package com.wizardon007.tomsdigitalstorage;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.EntityModel;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.RenderLayerParent;
+import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
@@ -35,7 +35,7 @@ public class PortableBackpackRenderer implements ICurioRenderer {
         @NotNull ItemStack stack,
         @NotNull SlotContext slotContext,
         @NotNull PoseStack poseStack,
-        @NotNull MultiBufferSource renderTypeBuffer,
+        @NotNull SubmitNodeCollector collector,
         int light,
         @NotNull S renderState,
         @NotNull RenderLayerParent<S, M> renderLayerParent,
@@ -43,9 +43,18 @@ public class PortableBackpackRenderer implements ICurioRenderer {
         float limbSwing,
         float limbSwingAmount
     ) {
+        if (!(renderState instanceof HumanoidRenderState humanoidState)) return;
         PortableBackpackModel backpackModel = getModel();
         ICurioRenderer.setupHumanoidAnimations(backpackModel, renderState);
-        VertexConsumer consumer = renderTypeBuffer.getBuffer(backpackModel.renderType(TEXTURE));
-        backpackModel.renderToBuffer(poseStack, consumer, light, OverlayTexture.NO_OVERLAY);
+        collector.submitModel(
+            backpackModel,
+            humanoidState,
+            poseStack,
+            backpackModel.renderType(TEXTURE),
+            light,
+            OverlayTexture.NO_OVERLAY,
+            -1,
+            null
+        );
     }
 }

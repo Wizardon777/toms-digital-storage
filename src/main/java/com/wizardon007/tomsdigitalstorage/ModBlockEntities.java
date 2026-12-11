@@ -35,6 +35,12 @@ public class ModBlockEntities {
             Set.of(ModBlocks.STOCK_KEEPER.get())
         ));
 
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ChunkLoaderBlockEntity>> CHUNK_LOADER =
+            BLOCK_ENTITIES.register("chunk_loader", () -> new BlockEntityType<>(
+                ChunkLoaderBlockEntity::new,
+                Set.of(ModBlocks.CHUNK_LOADER.get())
+            ));
+
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<WirelessConnectorBlockEntity>> WIRELESS_CONNECTOR =
             BLOCK_ENTITIES.register("wireless_connector", () -> new BlockEntityType<>(
                 WirelessConnectorBlockEntity::new,
@@ -58,11 +64,6 @@ public class ModBlockEntities {
     	        ProcessorBlockEntity::new,
     	        Set.of(ModBlocks.PROCESSOR.get())
     	    ));
-
-    
-    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<FluidTerminalBlockEntity>> FLUID_TERMINAL =
-    	    BLOCK_ENTITIES.register("fluid_storage_terminal",
-    	        () -> new BlockEntityType<>(FluidTerminalBlockEntity::new, ModBlocks.FLUID_TERMINAL.get()));
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<FluidHopperBlockEntity>> FLUID_HOPPER =
     	    BLOCK_ENTITIES.register("fluid_inventory_hopper",

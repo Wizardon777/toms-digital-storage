@@ -1,8 +1,0 @@
-{
-  "parent": "minecraft:block/orientable",
-  "textures": {
-    "front": "tomsdigitalstorage:block/fluid_terminal_front",
-    "side": "tomsdigitalstorage:block/fluid_terminal_side",
-    "top": "tomsdigitalstorage:block/fluid_terminal_side"
-  }
-}

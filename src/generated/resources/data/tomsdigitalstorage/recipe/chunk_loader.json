@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "E": "minecraft:ender_pearl",
+    "O": "minecraft:obsidian",
+    "R": "minecraft:redstone",
+    "W": "tomsdigitalstorage:wireless_connector"
+  },
+  "pattern": [
+    " E ",
+    " W ",
+    "ORO"
+  ],
+  "result": {
+    "id": "tomsdigitalstorage:chunk_loader"
+  }
+}

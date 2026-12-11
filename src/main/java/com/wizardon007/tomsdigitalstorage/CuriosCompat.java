@@ -35,7 +35,7 @@ public final class CuriosCompat {
         );
     }
     public static void registerCurioRenderer() {
-        top.theillusivec4.curios.api.client.CuriosRendererRegistry.register(
+        top.theillusivec4.curios.api.client.ICurioRenderer.register(
             ModItems.PORTABLE_TERMINAL.get(),
             PortableBackpackRenderer::new
         );
