@@ -39,9 +39,10 @@ A digital item and fluid storage addon for **Tom's Simple Storage Mod** on **Min
 * **Stock Keeper:** Automatically maintains target stock levels for up to **9 items or fluids** across your network by dispatching crafting and processing jobs to connected **Processors**, with per-slot target amounts, configurable batch sizes, an **ON / OFF** toggle, and live status/missing-ingredient diagnostics.
 * **Processor & Punch Cards:** Encode 3×3 assembly or machine processing recipes onto **Punch Cards** with the **Handheld Programmer**, install up to 8 cards in a **Processor** (with Overclock Upgrade support), and request crafts directly from your Storage Terminal while tracking progress on the **Crafting Monitor**.
 
-### Sign Links, Wireless Connector & Portable Terminal
+### Sign Links, Wireless Connector, Chunk Loader & Portable Terminal
 * **Item & Fluid Sign Links:** Compact cable- or wall-mounted display panels showing live network stock with quick deposit and withdrawal interactions.
 * **Wireless Connector:** Bridges remote networks using a bound Wireless or Advanced Wireless Terminal, with optional **Interdimensional Upgrade** support for unlimited cross-dimensional range.
+* **Network Chunk Loader:** Keeps its chunk loaded whenever connected to a **Tom's Simple Storage** network powered by an active **Beacon**, ensuring remote wireless bridges, Stock Keepers, and Processors stay online.
 * **Portable Terminal:** Wearable Curios backpack (or handheld item) giving you wireless access to your inserted Storage Disks anywhere, with an optional **Auto-Pickup Upgrade** (also compatible with the **XP Storage Unit**).
 
 ### Disk Utilities
@@ -53,7 +54,7 @@ A digital item and fluid storage addon for **Tom's Simple Storage Mod** on **Min
 ## Mod Integrations
 
 * **JEI (Just Enough Items):** Recipe lookup, recipe transfer (`+`), and ghost drag-and-drop across the **Fluid Inventory Hopper**, **Stock Keeper**, **Handheld Programmer**, and **Disk Workbench**.
-* **Jade:** Detailed HUD overlays for Disk Drives, Fluid Inventory Hoppers, Stock Keepers, Processors, Wireless Connectors, Sign Links, and Disk Managers.
+* **Jade:** Detailed HUD overlays for Disk Drives, Fluid Inventory Hoppers, Stock Keepers, Processors, Wireless Connectors, Chunk Loaders, Sign Links, and Disk Managers.
 * **Curios API:** Back-slot equipping and 3D backpack rendering for the **Portable Terminal**.
 
 ---
