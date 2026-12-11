@@ -16,11 +16,12 @@ A digital item and fluid storage addon for **Tom's Simple Storage Mod** on **Min
 
 ### Item & Fluid Storage Disks
 * **7 Storage Tiers:** 1k, 4k, 16k, 64k, 256k, 1024k, and Creative (`∞`) for both **Item Storage Disks** and **Fluid Storage Disks**.
+* **Clear Capacity Readouts:** Tooltips display stored and total capacity in **Items** for Item Disks and **Buckets (`mB`)** for Fluid Disks.
 * **Reclaimable Parts:** Empty disks can be disassembled back into their storage component and housing via crafting or `Shift + Right-Click` in hand.
 
 ### 8-Bay Disk Drive
 * **Mixed Disk Bays:** Holds up to 8 Item or Fluid Storage Disks in any combination.
-* **Visual Fill Indicators:** Front-panel LEDs shift from Green (`< 75%`) to Orange (`>= 75%`) to Red (`100%`) alongside 3D cartridge models.
+* **Visual Fill Indicators & Adaptive Gauge:** Front-panel LEDs shift from Green (`< 75%`) to Orange (`>= 75%`) to Red (`100%`) alongside 3D cartridge models, while the GUI storage gauge dynamically switches between a single bar (Item-only or Fluid-only) and **dual side-by-side Item & Fluid columns** when mixed disks are installed.
 * **Rack Priority & Redstone:** Adjacent drives form a shared rack with configurable priority (`Lowest` to `Highest`) and emit a proportional comparator signal (`0–15`).
 
 ### Fluid Logistics & Fluid Inventory Hopper
@@ -45,7 +46,7 @@ A digital item and fluid storage addon for **Tom's Simple Storage Mod** on **Min
 
 ### Disk Utilities
 * **Disk Workbench:** Partition disks with up to 18 Whitelist or Blacklist ghost filters and toggle **Void Overflow** protection.
-* **Disk Manager:** Migrate items or fluids between disks—or directly from a disk into your storage network—with a live progress bar.
+* **Disk Manager:** Migrate items or fluids between disks—or directly from a disk into your storage network—with a live progress bar, animated front-panel transfer dot (`IDLE`, `ACTIVE` sliding transfer animation, and `ERROR` red indicator), and **"Unable to Transfer"** status alerts for mismatched disk types or full storage.
 
 ---
 
