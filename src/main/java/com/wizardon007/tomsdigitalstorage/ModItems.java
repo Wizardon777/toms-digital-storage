@@ -89,6 +89,10 @@ public class ModItems {
     public static final DeferredItem<FluidStorageDiskItem> CREATIVE_FLUID_DISK =
         ITEMS.registerItem("creative_fluid_storage_disk", p -> new FluidStorageDiskItem(p, Long.MAX_VALUE));
 
+    public static final DeferredItem<BlockItem> FLUID_LEVEL_EMITTER_ITEM = ITEMS.registerSimpleBlockItem(
+        "fluid_level_emitter", ModBlocks.FLUID_LEVEL_EMITTER
+    );
+
     public static final DeferredItem<BlockItem> XP_STORAGE_UNIT_ITEM = ITEMS.registerSimpleBlockItem(
         "xp_storage_unit",
         ModBlocks.XP_STORAGE_UNIT

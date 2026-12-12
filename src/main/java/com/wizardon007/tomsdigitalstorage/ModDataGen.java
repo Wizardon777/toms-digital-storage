@@ -370,6 +370,16 @@ public class ModDataGen {
         .unlockedBy("has_silicon", has(ModItems.SILICON.get()))
         .save(output);
 
+        shaped(RecipeCategory.MISC, ModBlocks.FLUID_LEVEL_EMITTER.get())
+        .pattern(" C ")
+        .pattern("CSC")
+        .pattern(" T ")
+        .define('C', Items.COPPER_INGOT)
+        .define('S', ModItems.SILICON.get())
+        .define('T', Items.REDSTONE_TORCH)
+        .unlockedBy("has_silicon", has(ModItems.SILICON.get()))
+        .save(output);
+
         shaped(RecipeCategory.MISC, ModBlocks.FLUID_SIGN.get())
         .pattern("GGG")
         .pattern("CSC")
@@ -661,7 +671,22 @@ Identifier processorActiveModel = ModelTemplates.CUBE.createWithSuffix(
                              net.minecraft.client.data.models.model.ItemModelUtils.plainModel(clModel)
                          );
 
-                         Identifier fluidSignModel = Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/fluid_sign");
+                         Identifier emitterOff = Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/fluid_level_emitter_on");
+                     Identifier emitterOn = Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/fluid_level_emitter_on");
+                     blockModels.blockStateOutput.accept(
+                         net.minecraft.client.data.models.blockstates.MultiVariantGenerator.dispatch(ModBlocks.FLUID_LEVEL_EMITTER.get())
+                             .with(net.minecraft.client.data.models.blockstates.PropertyDispatch.initial(FluidLevelEmitterBlock.POWERED)
+                                 .select(false, BlockModelGenerators.plainVariant(emitterOff))
+                                 .select(true, BlockModelGenerators.plainVariant(emitterOn)))
+                             .with(net.minecraft.client.data.models.blockstates.PropertyDispatch.modify(FluidLevelEmitterBlock.FACING)
+                                 .select(net.minecraft.core.Direction.DOWN,  BlockModelGenerators.NOP)
+                                 .select(net.minecraft.core.Direction.UP,    BlockModelGenerators.X_ROT_180)
+                                 .select(net.minecraft.core.Direction.NORTH, BlockModelGenerators.X_ROT_90.then(BlockModelGenerators.Y_ROT_180))
+                                 .select(net.minecraft.core.Direction.SOUTH, BlockModelGenerators.X_ROT_90)
+                                 .select(net.minecraft.core.Direction.EAST,  BlockModelGenerators.Y_ROT_270.then(BlockModelGenerators.X_ROT_90))
+                                 .select(net.minecraft.core.Direction.WEST,  BlockModelGenerators.Y_ROT_90.then(BlockModelGenerators.X_ROT_90)))
+                     );
+                     Identifier fluidSignModel = Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/fluid_sign");
                 	 blockModels.blockStateOutput.accept(
                 	     net.minecraft.client.data.models.blockstates.MultiVariantGenerator.dispatch(
                 	         ModBlocks.FLUID_SIGN.get(),
@@ -669,7 +694,11 @@ Identifier processorActiveModel = ModelTemplates.CUBE.createWithSuffix(
                 	     ).with(BlockModelGenerators.ROTATION_HORIZONTAL_FACING)
                 	 );
                 	 itemModels.itemModelOutput.accept(
-                	     ModItems.FLUID_SIGN_ITEM.get(),
+                	     ModItems.FLUID_LEVEL_EMITTER_ITEM.get(),
+                         net.minecraft.client.data.models.model.ItemModelUtils.plainModel(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/fluid_level_emitter_on"))
+                     );
+                     itemModels.itemModelOutput.accept(
+                         ModItems.FLUID_SIGN_ITEM.get(),
                 	     net.minecraft.client.data.models.model.ItemModelUtils.plainModel(fluidSignModel)
                 	 );
 
@@ -894,6 +923,7 @@ Identifier processorActiveModel = ModelTemplates.CUBE.createWithSuffix(
                     addBlock(ModBlocks.ITEM_SIGN, "Item Sign Link");
                     add("config.jade.plugin_tomsdigitalstorage.item_sign", "Item Sign Link");
                     addBlock(ModBlocks.FLUID_SIGN, "Fluid Sign Link");
+                    addBlock(ModBlocks.FLUID_LEVEL_EMITTER, "Fluid Level Emitter");
                     add("config.jade.plugin_tomsdigitalstorage.fluid_sign", "Fluid Sign Link");
                     add("advancement.tomsdigitalstorage.fluid_sign.title", "Live Fluid Monitor");
                     add("advancement.tomsdigitalstorage.fluid_sign.desc", "Craft a Fluid Sign Link to display live network fluid volumes in the world");
@@ -926,6 +956,7 @@ Identifier processorActiveModel = ModelTemplates.CUBE.createWithSuffix(
                             dropSelf(ModBlocks.CHUNK_LOADER.get());
             		dropSelf(ModBlocks.ITEM_SIGN.get());
             		dropSelf(ModBlocks.FLUID_SIGN.get());
+                            dropSelf(ModBlocks.FLUID_LEVEL_EMITTER.get());
             		dropSelf(ModBlocks.PROCESSOR.get());
             		add(ModBlocks.XP_STORAGE_UNIT.get(), block -> net.minecraft.world.level.storage.loot.LootTable.lootTable().withPool(
             		    this.applyExplosionCondition(block, net.minecraft.world.level.storage.loot.LootPool.lootPool()
@@ -959,6 +990,7 @@ Identifier processorActiveModel = ModelTemplates.CUBE.createWithSuffix(
                                 .add(ModBlocks.CHUNK_LOADER.get())
             	            .add(ModBlocks.ITEM_SIGN.get())
             	            .add(ModBlocks.FLUID_SIGN.get())
+                                .add(ModBlocks.FLUID_LEVEL_EMITTER.get())
             	            .add(ModBlocks.PROCESSOR.get())
             	            .add(ModBlocks.XP_STORAGE_UNIT.get())
             	        ;
@@ -976,6 +1008,7 @@ Identifier processorActiveModel = ModelTemplates.CUBE.createWithSuffix(
                                 .add(ModBlocks.CHUNK_LOADER.get())
             	            .add(ModBlocks.ITEM_SIGN.get())
             	            .add(ModBlocks.FLUID_SIGN.get())
+                                .add(ModBlocks.FLUID_LEVEL_EMITTER.get())
             	            .add(ModBlocks.PROCESSOR.get())
             	            .add(ModBlocks.XP_STORAGE_UNIT.get())
            	        ;

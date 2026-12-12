@@ -25,6 +25,7 @@ import java.util.List;
 
 public class ProgrammerScreen extends AbstractContainerScreen<ProgrammerMenu> {
     private Button modeBtn;
+    private Button tagSubstBtn;
     private Button encodeBtn;
     private Button clearBtn;
 
@@ -56,6 +57,9 @@ public class ProgrammerScreen extends AbstractContainerScreen<ProgrammerMenu> {
         this.modeBtn = addRenderableWidget(Button.builder(getModeLabel(), b -> {
             ProgrammerActionPayload.sendToggleMode(!this.menu.isProcessingMode());
         }).bounds(left + 124, top + 6, 70, 14).build());
+        this.tagSubstBtn = addRenderableWidget(Button.builder(getTagSubstLabel(), b -> {
+            ProgrammerActionPayload.sendToggleTagSubst(!this.menu.isAllowTagSubstitution());
+        }).bounds(left + 7, top + 82, 58, 15).build());
         this.encodeBtn = addRenderableWidget(Button.builder(Component.literal("Encode"), b -> {
             ProgrammerActionPayload.sendEncode();
         }).bounds(left + 132, top + 82, 46, 15).build());
@@ -104,6 +108,7 @@ public class ProgrammerScreen extends AbstractContainerScreen<ProgrammerMenu> {
         this.editingSlotIndex = slotIdx;
         this.amountBox.setValue(String.valueOf(Math.max(1, currentAmt)));
         this.amountBox.visible = true;
+        if (this.tagSubstBtn != null) this.tagSubstBtn.visible = false;
         if (this.encodeBtn != null) this.encodeBtn.visible = false;
         if (this.clearBtn != null) this.clearBtn.visible = false;
         this.setFocused(this.amountBox);
@@ -115,6 +120,7 @@ public class ProgrammerScreen extends AbstractContainerScreen<ProgrammerMenu> {
         this.editingAmount = false;
         this.amountBox.visible = false;
         this.amountBox.setFocused(false);
+        if (this.tagSubstBtn != null) this.tagSubstBtn.visible = true;
         if (this.encodeBtn != null) this.encodeBtn.visible = true;
         if (this.clearBtn != null) this.clearBtn.visible = true;
         rebuildPopupButtons();
@@ -133,6 +139,10 @@ public class ProgrammerScreen extends AbstractContainerScreen<ProgrammerMenu> {
         }
         closeAmountEditor();
     }
+    private Component getTagSubstLabel() {
+        return Component.literal(this.menu.isAllowTagSubstitution() ? "#Tags: ON" : "#Tags: OFF")
+            .withStyle(this.menu.isAllowTagSubstitution() ? ChatFormatting.GREEN : ChatFormatting.GRAY);
+    }
     private Component getModeLabel() {
         return Component.literal(this.menu.isProcessingMode() ? "Processing" : "Assembly");
     }
@@ -141,16 +151,14 @@ public class ProgrammerScreen extends AbstractContainerScreen<ProgrammerMenu> {
     public void containerTick() {
         super.containerTick();
         if (this.modeBtn != null) this.modeBtn.setMessage(getModeLabel());
+        if (this.tagSubstBtn != null) this.tagSubstBtn.setMessage(getTagSubstLabel());
     }
 
     @Override
     public void extractBackground(@NotNull GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        this.extractMenuBackground(graphics);
         int left = this.leftPos, top = this.topPos;
-        graphics.fill(left, top, left + this.imageWidth, top + this.imageHeight, 0xFFC6C6C6);
-        graphics.fill(left, top, left + this.imageWidth, top + 1, 0xFFFFFFFF);
-        graphics.fill(left, top, left + 1, top + this.imageHeight, 0xFFFFFFFF);
-        graphics.fill(left + 1, top + this.imageHeight - 1, left + this.imageWidth, top + this.imageHeight, 0xFF555555);
-        graphics.fill(left + this.imageWidth - 1, top + 1, left + this.imageWidth, top + this.imageHeight, 0xFF555555);
+        ModGuiHelper.drawRoundedPanel(graphics, left, top, this.imageWidth, this.imageHeight);
 
         if (this.menu.isProcessingMode()) {
             for (int i = 0; i < ProgrammerMenu.INPUT_SLOTS; i++) {
@@ -311,7 +319,6 @@ public class ProgrammerScreen extends AbstractContainerScreen<ProgrammerMenu> {
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
 
         if (this.menu.isProcessingMode()) {
-            // Draw exact item count overlay for slots with count > 64
             for (int i = 0; i < 21; i++) {
                 Slot s = this.menu.slots.get(i);
                 if (!s.hasItem() || s.x < 0) continue;
@@ -324,6 +331,18 @@ public class ProgrammerScreen extends AbstractContainerScreen<ProgrammerMenu> {
                     graphics.text(this.font, lbl, -this.font.width(lbl), 0, 0xFF55FF55, true);
                     graphics.pose().popMatrix();
                 }
+            }
+        }
+        if (this.menu.isAllowTagSubstitution()) {
+            int maxIn = this.menu.isProcessingMode() ? 18 : 9;
+            for (int i = 0; i < maxIn; i++) {
+                Slot s = this.menu.slots.get(this.menu.isProcessingMode() ? i : (58 + i));
+                if (!s.hasItem() || PunchCardData.resolvePrimaryTag(s.getItem()).isEmpty()) continue;
+                graphics.pose().pushMatrix();
+                graphics.pose().translate(leftPos + s.x + 1, topPos + s.y + 1);
+                graphics.pose().scale(0.65f, 0.65f);
+                graphics.text(this.font, "#", 0, 0, 0xFFFFD700, true);
+                graphics.pose().popMatrix();
             }
         }
 
@@ -370,6 +389,19 @@ public class ProgrammerScreen extends AbstractContainerScreen<ProgrammerMenu> {
                 lines.add(Component.literal("Middle-Click / Shift-Click to edit").withStyle(ChatFormatting.DARK_GRAY));
                 graphics.setComponentTooltipForNextFrame(this.font, lines, mouseX, mouseY);
                 return;
+            }
+        }
+        if (this.menu.isAllowTagSubstitution() && this.hoveredSlot != null && this.hoveredSlot.hasItem()) {
+            int idx = this.hoveredSlot.index;
+            boolean isInputSlot = (this.menu.isProcessingMode() && idx >= 0 && idx < 18) || (!this.menu.isProcessingMode() && idx >= 58 && idx <= 66);
+            if (isInputSlot) {
+                String tag = PunchCardData.resolvePrimaryTag(this.hoveredSlot.getItem());
+                if (!tag.isEmpty()) {
+                    List<Component> lines = new ArrayList<>(this.getTooltipFromContainerItem(this.hoveredSlot.getItem()));
+                    lines.add(Component.literal("Accepts Tag: #" + tag).withStyle(ChatFormatting.GOLD));
+                    graphics.setComponentTooltipForNextFrame(this.font, lines, mouseX, mouseY);
+                    return;
+                }
             }
         }
         this.extractTooltip(graphics, mouseX, mouseY);

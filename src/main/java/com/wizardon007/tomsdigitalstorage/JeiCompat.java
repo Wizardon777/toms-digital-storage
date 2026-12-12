@@ -71,8 +71,13 @@ public class JeiCompat implements IModPlugin {
                         if (!s.isEmpty()) { outs.add(s.copyWithCount(Math.min(64, s.getCount()))); outCounts.add(s.getCount()); }
                     }
                 }
+                boolean hasTagAlternatives = false;
+                for (IRecipeSlotView slotView : recipeSlots.getSlotViews(RecipeIngredientRole.INPUT)) {
+                    if (slotView.getItemStacks().limit(2).count() > 1) { hasTagAlternatives = true; break; }
+                }
                 boolean proc = !isCrafting || !fluidInputs.isEmpty() || !fluidOutputs.isEmpty() || grid.size() > 9 || outs.size() > 1;
                 ProgrammerActionPayload.sendJeiTransfer(proc, grid, inCounts, outs, outCounts, fluidInputs, fluidOutputs);
+                ProgrammerActionPayload.sendToggleTagSubst(hasTagAlternatives);
                 return null;
             }
         });
@@ -93,7 +98,8 @@ public class JeiCompat implements IModPlugin {
                 public @NotNull List<Rect2i> getGuiExtraAreas(@NotNull com.tom.storagemod.screen.AbstractStorageTerminalScreen<?> gui) {
                     return List.of(
                         TomsTerminalFluidOverlay.getExclusionArea(gui),
-                        TomsTerminalCraftingOverlay.getExclusionArea(gui)
+                        TomsTerminalCraftingOverlay.getExclusionArea(gui),
+                        TomsTerminalProcessorOverlay.getExclusionArea(gui)
                     );
                 }
             }
@@ -232,6 +238,41 @@ public class JeiCompat implements IModPlugin {
             public void onComplete() {}
         });
 
+        registration.addGuiContainerHandler(FluidLevelEmitterScreen.class, new mezz.jei.api.gui.handlers.IGuiContainerHandler<FluidLevelEmitterScreen>() {
+            @Override
+            public @NotNull List<Rect2i> getGuiExtraAreas(@NotNull FluidLevelEmitterScreen gui) {
+                return List.of(new Rect2i(gui.leftPos - 18, gui.topPos + 20, 18, 18));
+            }
+        });
+        registration.addGhostIngredientHandler(FluidLevelEmitterScreen.class, new IGhostIngredientHandler<FluidLevelEmitterScreen>() {
+            @Override
+            public <I> @NotNull List<Target<I>> getTargetsTyped(@NotNull FluidLevelEmitterScreen gui, @NotNull ITypedIngredient<I> ingredient, boolean doStart) {
+                List<Target<I>> targets = new ArrayList<>();
+                Fluid resolved = Fluids.EMPTY;
+                Optional<FluidStack> optFluid = ingredient.getIngredient(NeoForgeTypes.FLUID_STACK);
+                if (optFluid.isPresent() && !optFluid.get().isEmpty()) {
+                    resolved = optFluid.get().getFluid();
+                } else {
+                    Optional<ItemStack> optStack = ingredient.getIngredient(VanillaTypes.ITEM_STACK);
+                    if (optStack.isPresent() && !optStack.get().isEmpty()) {
+                        resolved = FluidHopperBlockEntity.extractFluidFromFilterItem(optStack.get());
+                    }
+                }
+                if (resolved == null || resolved == Fluids.EMPTY) return targets;
+                final String fluidId = net.minecraft.core.registries.BuiltInRegistries.FLUID.getKey(resolved).toString();
+                Rect2i area = new Rect2i(gui.leftPos + 42, gui.topPos + 37, 18, 18);
+                targets.add(new Target<>() {
+                    @Override public @NotNull Rect2i getArea() { return area; }
+                    @Override public void accept(@NotNull I ing) {
+                        net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(
+                            new SetFluidLevelEmitterPayload(gui.getMenu().getBlockEntity().getBlockPos(), fluidId, -1L)
+                        );
+                    }
+                });
+                return targets;
+            }
+            @Override public void onComplete() {}
+        });
         registration.addGhostIngredientHandler(FluidHopperScreen.class, new IGhostIngredientHandler<FluidHopperScreen>() {
             @Override
             public <I> @NotNull List<Target<I>> getTargetsTyped(

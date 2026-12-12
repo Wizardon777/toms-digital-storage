@@ -42,6 +42,7 @@ public class TomsDigitalStorageAddon {
                     SetFluidHopperFilterPayload.TYPE,
                     SetFluidHopperFilterPayload.STREAM_CODEC,
                     SetFluidHopperFilterPayload::handleServer);
+            registrar.playToServer(SetFluidLevelEmitterPayload.TYPE, SetFluidLevelEmitterPayload.STREAM_CODEC, SetFluidLevelEmitterPayload::handleServer);
             registrar.playToServer(SetAdvancedHopperFilterPayload.TYPE, SetAdvancedHopperFilterPayload.STREAM_CODEC, SetAdvancedHopperFilterPayload::handleServer);
             registrar.playBidirectional(
             	    FluidNetworkSyncPayload.TYPE,
@@ -77,6 +78,16 @@ public class TomsDigitalStorageAddon {
                     NetworkCraftingPayload.TYPE,
                     NetworkCraftingPayload.STREAM_CODEC,
                     NetworkCraftingPayload::handleServer
+                );
+            registrar.playBidirectional(
+                    ProcessorTerminalPayload.TYPE,
+                    ProcessorTerminalPayload.STREAM_CODEC,
+                    ProcessorTerminalPayload::handleServer
+                );
+            registrar.playToServer(
+                    SetProcessorNamePayload.TYPE,
+                    SetProcessorNamePayload.STREAM_CODEC,
+                    SetProcessorNamePayload::handleServer
                 );
 
             modEventBus.addListener((net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent setupEvent) -> {
@@ -138,6 +149,7 @@ public class TomsDigitalStorageAddon {
             event.register(ModMenus.DISK_WORKBENCH_MENU.get(), DiskWorkbenchScreen::new);
             event.register(ModMenus.PORTABLE_TERMINAL.get(), PortableTerminalScreen::new);
             event.register(ModMenus.FLUID_HOPPER_MENU.get(), FluidHopperScreen::new);
+            event.register(ModMenus.FLUID_LEVEL_EMITTER_MENU.get(), FluidLevelEmitterScreen::new);
             event.register(ModMenus.ADVANCED_HOPPER_MENU.get(), AdvancedHopperScreen::new);
             event.register(ModMenus.WIRELESS_CONNECTOR_MENU.get(), WirelessConnectorScreen::new);
             event.register(ModMenus.PROGRAMMER_MENU.get(), ProgrammerScreen::new);
@@ -186,6 +198,10 @@ public class TomsDigitalStorageAddon {
             event.register(
                 NetworkCraftingPayload.TYPE,
                 NetworkCraftingPayload::handleClient
+            );
+            event.register(
+                ProcessorTerminalPayload.TYPE,
+                ProcessorTerminalPayload::handleClient
             );
         }
     }

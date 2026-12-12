@@ -16,8 +16,13 @@ public final class StorageNetworkHelper {
 
     public static boolean isConnectedToNetwork(Level level, BlockPos pos) {
         if (level == null) return false;
-        for (BlockPos nodePos : getAllConnectedPositions(level, pos)) {
-            if (!nodePos.equals(pos) && isTomStorageNetworkBlock(level.getBlockState(nodePos).getBlock())) return true;
+        for (GlobalPos gp : getAllConnectedGlobalPositions(level, pos)) {
+            Level targetLevel = resolveLevel(level, gp.dimension());
+            if (targetLevel != null && targetLevel.isLoaded(gp.pos())
+                && !(gp.dimension().equals(level.dimension()) && gp.pos().equals(pos))
+                && isTomStorageNetworkBlock(targetLevel.getBlockState(gp.pos()).getBlock())) {
+                return true;
+            }
         }
         return false;
     }
@@ -43,6 +48,17 @@ public final class StorageNetworkHelper {
                 Level targetLevel = wc.getTargetLevel();
                 BlockPos targetPos = wc.getTargetPos();
                 if (targetLevel != null && targetPos != null) enqueueCluster(targetLevel, targetPos, visited, queue);
+            }
+            if (!curLevel.isClientSide()) {
+                for (WirelessConnectorBlockEntity remoteWc : new ArrayList<>(WirelessConnectorBlockEntity.ACTIVE_CONNECTORS)) {
+                    if (remoteWc == null || remoteWc.isRemoved() || remoteWc.getLevel() == null || !remoteWc.isLinked()) continue;
+                    Level boundLvl = remoteWc.getTargetLevel();
+                    BlockPos boundPos = remoteWc.getTargetPos();
+                    if (boundLvl != null && boundPos != null
+                        && boundLvl.dimension().equals(cur.dimension()) && boundPos.equals(cur.pos())) {
+                        enqueueCluster(remoteWc.getLevel(), remoteWc.getBlockPos(), visited, queue);
+                    }
+                }
             }
             for (Direction dir : Direction.values()) {
                 BlockPos next = cur.pos().relative(dir);
@@ -87,7 +103,8 @@ public final class StorageNetworkHelper {
             || block instanceof DiskDriveBlock || block instanceof DiskManagerBlock || block instanceof DiskWorkbenchBlock
             || block instanceof StockKeeperBlock || block instanceof WirelessConnectorBlock || block instanceof ChunkLoaderBlock
             || block instanceof ItemSignBlock || block instanceof FluidSignBlock || block instanceof FluidConnectorBlock
-            || block instanceof FluidHopperBlock || block instanceof AdvancedHopperBlock;
+            || block instanceof FluidCableConnectorBlock || block instanceof FluidLevelEmitterBlock
+            || block instanceof FluidHopperBlock || block instanceof AdvancedHopperBlock || block instanceof ProcessorBlock;
     }
 
     private static boolean isTomStorageNetworkBlock(Block block) {

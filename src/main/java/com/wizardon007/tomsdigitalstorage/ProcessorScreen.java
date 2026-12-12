@@ -2,15 +2,32 @@ package com.wizardon007.tomsdigitalstorage;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.Nameable;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.NotNull;
+import org.lwjgl.glfw.GLFW;
+
+import java.util.ArrayList;
+import java.util.List;
 
 public class ProcessorScreen extends AbstractContainerScreen<ProcessorMenu> {
     private Button enableBtn;
     private Button waitOutputBtn;
+    private Button editNameBtn;
+    private Button saveNameBtn;
+    private EditBox nameBox;
+    private boolean editingName = false;
+    private String lastSyncedCustomName = "";
 
     public ProcessorScreen(ProcessorMenu menu, Inventory inv, Component title) {
         super(menu, inv, title, 176, 176);
@@ -33,7 +50,115 @@ public class ProcessorScreen extends AbstractContainerScreen<ProcessorMenu> {
          .tooltip(Tooltip.create(Component.literal("Processing Cards: ON waits for machine output per batch; OFF continuously pushes all batches as space allows.")))
          .build());
 
+        this.editNameBtn = addRenderableWidget(Button.builder(Component.literal("✎"), b -> beginEditingName())
+            .bounds(left + 64, top + 4, 13, 12)
+            .tooltip(Tooltip.create(Component.literal("Edit Processor Name")))
+            .build());
 
+        this.nameBox = new EditBox(this.font, left + 8, top + 5, 136, 12, Component.literal("Processor Name"));
+        this.nameBox.setMaxLength(32);
+        this.nameBox.setVisible(false);
+        this.addRenderableWidget(this.nameBox);
+
+        this.saveNameBtn = addRenderableWidget(Button.builder(Component.literal("✓"), b -> commitEditingName())
+            .bounds(left + 147, top + 4, 20, 13)
+            .tooltip(Tooltip.create(Component.literal("Save Name (leave empty for default)")))
+            .build());
+        this.saveNameBtn.visible = false;
+
+        ProcessorBlockEntity be = this.menu.getBlockEntity();
+        this.lastSyncedCustomName = be != null ? be.getCustomName() : "";
+        updateHeaderButtonPositions();
+    }
+
+    private void beginEditingName() {
+        this.editingName = true;
+        ProcessorBlockEntity be = this.menu.getBlockEntity();
+        this.nameBox.setValue(be != null ? be.getCustomName() : "");
+        this.nameBox.setVisible(true);
+        this.saveNameBtn.visible = true;
+        this.editNameBtn.visible = false;
+        this.setFocused(this.nameBox);
+        this.nameBox.setFocused(true);
+    }
+
+    private void commitEditingName() {
+        if (!this.editingName) return;
+        String entered = this.nameBox.getValue().trim();
+        this.editingName = false;
+        this.nameBox.setVisible(false);
+        this.nameBox.setFocused(false);
+        this.saveNameBtn.visible = false;
+        this.editNameBtn.visible = true;
+        ProcessorBlockEntity be = this.menu.getBlockEntity();
+        if (be != null) {
+            be.setCustomName(entered);
+            this.lastSyncedCustomName = entered;
+            SetProcessorNamePayload.send(be.getBlockPos(), entered);
+        }
+        updateHeaderButtonPositions();
+    }
+
+    private void cancelEditingName() {
+        this.editingName = false;
+        this.nameBox.setVisible(false);
+        this.nameBox.setFocused(false);
+        this.saveNameBtn.visible = false;
+        this.editNameBtn.visible = true;
+        updateHeaderButtonPositions();
+    }
+
+    @Override
+    public boolean keyPressed(@NotNull KeyEvent event) {
+        if (this.editingName) {
+            if (event.key() == GLFW.GLFW_KEY_ENTER || event.key() == GLFW.GLFW_KEY_KP_ENTER) {
+                commitEditingName();
+                return true;
+            }
+            if (event.key() == GLFW.GLFW_KEY_ESCAPE) {
+                cancelEditingName();
+                return true;
+            }
+            this.nameBox.keyPressed(event);
+            return true;
+        }
+        return super.keyPressed(event);
+    }
+
+    private record TargetInfo(ItemStack icon, Component blockName) {}
+
+    private TargetInfo getPointedTargetInfo() {
+        ProcessorBlockEntity be = this.menu.getBlockEntity();
+        if (be == null || this.minecraft == null || this.minecraft.level == null) return null;
+        Level level = this.minecraft.level;
+        BlockPos targetPos = be.getPointedInventoryPos();
+        if (targetPos == null) return null;
+        BlockState state = level.getBlockState(targetPos);
+        ItemStack icon = new ItemStack(state.getBlock().asItem());
+        Component name = state.getBlock().getName();
+        BlockEntity targetBe = level.getBlockEntity(targetPos);
+        if (targetBe instanceof Nameable nameable && nameable.hasCustomName()) {
+            name = nameable.getCustomName();
+        }
+        return new TargetInfo(icon, name);
+    }
+
+    private Component getHeaderDisplayTitle(TargetInfo target) {
+        ProcessorBlockEntity be = this.menu.getBlockEntity();
+        if (be != null && !be.getCustomName().isEmpty()) return Component.literal(be.getCustomName());
+        if (target != null) return target.blockName();
+        return this.title;
+    }
+
+    private void updateHeaderButtonPositions() {
+        if (this.editNameBtn == null) return;
+        TargetInfo target = getPointedTargetInfo();
+        Component header = getHeaderDisplayTitle(target);
+        int textX = target != null && !target.icon().isEmpty() ? 22 : 8;
+        int maxTextW = this.imageWidth - textX - 22;
+        int renderedW = Math.min(maxTextW, this.font.width(header));
+        this.editNameBtn.setX(this.leftPos + textX + renderedW + 4);
+        this.editNameBtn.setY(this.topPos + 4);
     }
 
     private Component getEnableLabel() {
@@ -62,41 +187,44 @@ public class ProcessorScreen extends AbstractContainerScreen<ProcessorMenu> {
         super.containerTick();
         if (this.enableBtn != null) this.enableBtn.setMessage(getEnableLabel());
         if (this.waitOutputBtn != null) this.waitOutputBtn.setMessage(getWaitOutputLabel());
-
+        ProcessorBlockEntity be = this.menu.getBlockEntity();
+        if (be != null && !this.editingName && !be.getCustomName().equals(this.lastSyncedCustomName)) {
+            this.lastSyncedCustomName = be.getCustomName();
+        }
+        if (!this.editingName) updateHeaderButtonPositions();
     }
 
     @Override
     public void extractBackground(@NotNull GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        this.extractMenuBackground(graphics);
         int left = this.leftPos;
         int top = this.topPos;
 
-        // Window frame
-        graphics.fill(left, top, left + this.imageWidth, top + this.imageHeight, 0xFFC6C6C6);
-        graphics.fill(left, top, left + this.imageWidth, top + 1, 0xFFFFFFFF);
-        graphics.fill(left, top, left + 1, top + this.imageHeight, 0xFFFFFFFF);
-        graphics.fill(left + 1, top + this.imageHeight - 1, left + this.imageWidth, top + this.imageHeight, 0xFF555555);
-        graphics.fill(left + this.imageWidth - 1, top + 1, left + this.imageWidth, top + this.imageHeight, 0xFF555555);
+        ModGuiHelper.drawRoundedPanel(graphics, left, top, this.imageWidth, this.imageHeight);
 
-        // 2x4 Punch Card Slots (0..7)
+        if (!this.editingName) {
+            TargetInfo target = getPointedTargetInfo();
+            if (target != null && !target.icon().isEmpty()) {
+                graphics.pose().pushMatrix();
+                graphics.pose().translate(left + 7, top + 4);
+                graphics.pose().scale(0.75f, 0.75f);
+                graphics.item(target.icon(), 0, 0);
+                graphics.pose().popMatrix();
+            }
+        }
+
         for (int r = 0; r < 2; r++) {
             for (int c = 0; c < 4; c++) {
                 drawSlotBox(graphics, left + 15 + c * 18, top + 25 + r * 18);
             }
         }
-
-        // Overclock Upgrade Slot (8)
         drawSlotBox(graphics, left + 147, top + 25);
 
-        // Progress Bar (x = 94..168, y = 65..77)
-        int barX = left + 94;
-        int barY = top + 65;
-        int barW = 74;
-        int barH = 12;
+        int barX = left + 94, barY = top + 65, barW = 74, barH = 12;
         graphics.fill(barX, barY, barX + barW, barY + barH, 0xFF373737);
         int fillW = (int) ((this.menu.getProgress() / (float) this.menu.getMaxProgress()) * (barW - 2));
-        if (fillW > 0) {
-            graphics.fill(barX + 1, barY + 1, barX + 1 + fillW, barY + barH - 1, 0xFF2EA8E5);
-        }
+        if (fillW > 0) graphics.fill(barX + 1, barY + 1, barX + 1 + fillW, barY + barH - 1, 0xFF2EA8E5);
+
         Component statusLine = getStatusLine();
         int textW = this.font.width(statusLine);
         int maxTextW = barW - 6;
@@ -111,7 +239,6 @@ public class ProcessorScreen extends AbstractContainerScreen<ProcessorMenu> {
             graphics.text(this.font, statusLine, barX + 3, barY + 2, 0xFFFFFFFF, true);
         }
 
-        // Player Inventory & Hotbar
         for (int r = 0; r < 3; r++) {
             for (int c = 0; c < 9; c++) {
                 drawSlotBox(graphics, left + 7 + c * 18, top + 93 + r * 18);
@@ -124,16 +251,30 @@ public class ProcessorScreen extends AbstractContainerScreen<ProcessorMenu> {
 
     @Override
     protected void extractLabels(@NotNull GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
-        if (this.menu.getStatusCode() == ProcessorBlockEntity.STATUS_OFFLINE) {
-            String status = "Offline";
-            int badgeW = this.font.width(status) + 8;
-            int bx = this.imageWidth - badgeW - 7;
-            int by = 5;
-            graphics.fill(bx - 1, by - 1, bx + badgeW + 1, by + 11, 0xFF2B0A0A);
-            graphics.fill(bx, by, bx + badgeW, by + 10, 0xFF551111);
-            graphics.text(this.font, Component.literal(status), bx + 4, by + 1, 0xFFFF5555, false);
+        if (!this.editingName) {
+            TargetInfo target = getPointedTargetInfo();
+            Component header = getHeaderDisplayTitle(target);
+            int textX = target != null && !target.icon().isEmpty() ? 22 : 8;
+            int maxW = this.imageWidth - textX - 22;
+            String clipped = this.font.plainSubstrByWidth(header.getString(), maxW);
+            graphics.text(this.font, Component.literal(clipped), textX, 6, 0xFF404040, false);
         }
-        super.extractLabels(graphics, mouseX, mouseY);
+        graphics.text(this.font, this.playerInventoryTitle, 8, this.inventoryLabelY, 0xFF404040, false);
+    }
+
+    @Override
+    public void extractRenderState(@NotNull GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        if (!this.editingName && mouseY >= this.topPos + 4 && mouseY <= this.topPos + 17
+            && mouseX >= this.leftPos + 7 && mouseX < this.editNameBtn.getX()) {
+            TargetInfo target = getPointedTargetInfo();
+            List<Component> lines = new ArrayList<>();
+            if (target != null) lines.add(Component.literal("Pointed at: " + target.blockName().getString()));
+            lines.add(Component.literal("Click ✎ to set a custom Processor name"));
+            graphics.setComponentTooltipForNextFrame(this.font, lines, mouseX, mouseY);
+        } else {
+            this.extractTooltip(graphics, mouseX, mouseY);
+        }
     }
 
     private static void drawSlotBox(GuiGraphicsExtractor graphics, int x, int y) {
@@ -142,11 +283,5 @@ public class ProcessorScreen extends AbstractContainerScreen<ProcessorMenu> {
         graphics.fill(x, y, x + 1, y + 17, 0xFF373737);
         graphics.fill(x + 1, y + 17, x + 18, y + 18, 0xFFFFFFFF);
         graphics.fill(x + 17, y + 1, x + 18, y + 18, 0xFFFFFFFF);
-    }
-
-    @Override
-    public void extractRenderState(@NotNull GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
-        this.extractTooltip(graphics, mouseX, mouseY);
     }
 }

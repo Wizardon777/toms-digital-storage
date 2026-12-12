@@ -30,6 +30,7 @@ public class ModCreativeTabs {
                 output.accept(ModItems.FLUID_CABLE_CONNECTOR_ITEM.get());
                 output.accept(ModItems.ITEM_SIGN_ITEM.get());
                 output.accept(ModItems.FLUID_SIGN_ITEM.get());
+                output.accept(ModItems.FLUID_LEVEL_EMITTER_ITEM.get());
             	output.accept(ModItems.SILICON.get());
                 output.accept(ModItems.PART_1K.get());
                 output.accept(ModItems.PART_4K.get());

@@ -53,6 +53,11 @@ public class ModBlockEntities {
     	        Set.of(ModBlocks.ITEM_SIGN.get())
     	    ));
 
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<FluidLevelEmitterBlockEntity>> FLUID_LEVEL_EMITTER =
+        BLOCK_ENTITIES.register("fluid_level_emitter", () -> new BlockEntityType<>(
+            FluidLevelEmitterBlockEntity::new, Set.of(ModBlocks.FLUID_LEVEL_EMITTER.get())
+        ));
+
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<FluidSignBlockEntity>> FLUID_SIGN =
     	    BLOCK_ENTITIES.register("fluid_sign", () -> new BlockEntityType<>(
     	        FluidSignBlockEntity::new,

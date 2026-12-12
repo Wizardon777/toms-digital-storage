@@ -60,14 +60,11 @@ public class XpStorageUnitScreen extends AbstractContainerScreen<XpStorageUnitMe
 
     @Override
     public void extractBackground(@NotNull GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        this.extractMenuBackground(graphics);
         int left = this.leftPos;
         int top = this.topPos;
 
-        graphics.fill(left, top, left + this.imageWidth, top + this.imageHeight, 0xFFC6C6C6);
-        graphics.fill(left, top, left + this.imageWidth, top + 1, 0xFFFFFFFF);
-        graphics.fill(left, top, left + 1, top + this.imageHeight, 0xFFFFFFFF);
-        graphics.fill(left, top + this.imageHeight - 1, left + this.imageWidth, top + this.imageHeight, 0xFF555555);
-        graphics.fill(left + this.imageWidth - 1, top, left + this.imageWidth, top + this.imageHeight, 0xFF555555);
+        ModGuiHelper.drawRoundedPanel(graphics, left, top, this.imageWidth, this.imageHeight);
 
         int bx = left + 8, by = top + 20, bw = 134, bh = 20;
         graphics.fill(bx, by, bx + bw, by + bh, 0xFF373737);

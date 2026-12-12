@@ -1,4 +1,4 @@
-// 26.1.2	2026-12-11T19:59:55.977587038	Tom's Digital Storage Recipes
+// 26.1.2	2026-12-12T12:06:40.80599963	Tom's Digital Storage Recipes
 5d11645436a8d9e6e17be86c33e95731ca60c06b data/minecraft/advancement/recipes/misc/disassemble_1024k_disk.json
 847be2a7e2069cd14bb8d90612c56d85505e0ffb data/minecraft/advancement/recipes/misc/disassemble_1024k_fluid_storage_disk.json
 227c0b206e2180c74c70cb541bd97cdf18656535 data/minecraft/advancement/recipes/misc/disassemble_16k_disk.json
@@ -50,6 +50,7 @@ db238e421dd5f512ef54d36fb144e0fbabcec067 data/tomsdigitalstorage/advancement/rec
 5422c2c0aae52afef58d8cbfd275540c10a689fe data/tomsdigitalstorage/advancement/recipes/misc/fluid_inventory_cable_connector.json
 8aa491c2a2e5132267682a440415e78fca5e587c data/tomsdigitalstorage/advancement/recipes/misc/fluid_inventory_connector.json
 9d5b704f731fe5f2756cd22fe77271756eef6ae3 data/tomsdigitalstorage/advancement/recipes/misc/fluid_inventory_hopper.json
+48c43b2afe3b7c52557cfefc8f8a61a8b5ee91da data/tomsdigitalstorage/advancement/recipes/misc/fluid_level_emitter.json
 e480d666e9e2256800da5d53a2fe1288b3cc518d data/tomsdigitalstorage/advancement/recipes/misc/fluid_sign.json
 2b861c76b0d35ee0b615cf3bac5256f6d23b4566 data/tomsdigitalstorage/advancement/recipes/misc/fluid_storage_housing.json
 02b3afe2710ad42210b02572f75be33ff5686424 data/tomsdigitalstorage/advancement/recipes/misc/item_sign.json
@@ -89,6 +90,7 @@ fe6f58270b65de3c2ab34c9bcf26fa9b9416e199 data/tomsdigitalstorage/recipe/disk_wor
 725419b47aae90d454ea5a7de1018d6d15c5172e data/tomsdigitalstorage/recipe/fluid_inventory_cable_connector.json
 fcb1b6a61397df30ec549347631943e20d83f768 data/tomsdigitalstorage/recipe/fluid_inventory_connector.json
 2163d7ebee8b928f5ef53e32b6d64a30d8959b6f data/tomsdigitalstorage/recipe/fluid_inventory_hopper.json
+9e4e93963aa1c99f718ad696788bdf126aec662f data/tomsdigitalstorage/recipe/fluid_level_emitter.json
 db851ee2329400c27a8b93f4c636e1177a6a0103 data/tomsdigitalstorage/recipe/fluid_sign.json
 ae1efd8825a802271d1980695c291ab50891fc5a data/tomsdigitalstorage/recipe/fluid_storage_housing.json
 e6231d64109d3219d8c43787d9a2b6c174c3ac85 data/tomsdigitalstorage/recipe/item_sign.json

@@ -71,7 +71,8 @@ public class DiskWorkbenchScreen extends AbstractContainerScreen<DiskWorkbenchMe
         if (this.clearButton != null) {
             this.clearButton.active = online;
         }
-        graphics.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, this.leftPos, this.topPos, 0, 0, this.imageWidth, this.imageHeight, 256, 256);
+        ModGuiHelper.drawRoundedPanel(graphics, this.leftPos, this.topPos, this.imageWidth, this.imageHeight);
+        graphics.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, this.leftPos + 4, this.topPos + 4, 4, 4, this.imageWidth - 8, this.imageHeight - 8, 256, 256);
     }
 
     @Override

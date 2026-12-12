@@ -37,6 +37,7 @@
   "block.tomsdigitalstorage.fluid_inventory_cable_connector": "Fluid Inventory Cable Connector",
   "block.tomsdigitalstorage.fluid_inventory_connector": "Fluid Inventory Connector",
   "block.tomsdigitalstorage.fluid_inventory_hopper": "Fluid Inventory Hopper",
+  "block.tomsdigitalstorage.fluid_level_emitter": "Fluid Level Emitter",
   "block.tomsdigitalstorage.fluid_sign": "Fluid Sign Link",
   "block.tomsdigitalstorage.item_sign": "Item Sign Link",
   "block.tomsdigitalstorage.processor": "Processor",

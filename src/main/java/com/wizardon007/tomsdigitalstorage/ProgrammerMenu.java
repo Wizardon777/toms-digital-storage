@@ -39,6 +39,7 @@ public class ProgrammerMenu extends AbstractContainerMenu {
         }
     };
     private boolean processingMode = false;
+    private boolean allowTagSubstitution = false;
     private final int[] customInputCounts = new int[INPUT_SLOTS];
     private final int[] customOutputCounts = new int[OUTPUT_SLOTS];
     private final FluidStack[] fluidInputs = new FluidStack[FLUID_IN_SLOTS];
@@ -104,6 +105,10 @@ public class ProgrammerMenu extends AbstractContainerMenu {
             @Override public int get() { return processingMode ? 1 : 0; }
             @Override public void set(int v) { processingMode = (v == 1); updateSlotPositions(); }
         });
+        this.addDataSlot(new DataSlot() {
+            @Override public int get() { return allowTagSubstitution ? 1 : 0; }
+            @Override public void set(int v) { allowTagSubstitution = (v == 1); }
+        });
         for (int i = 0; i < INPUT_SLOTS; i++) {
             final int idx = i;
             this.addDataSlot(new DataSlot() {
@@ -161,6 +166,23 @@ public class ProgrammerMenu extends AbstractContainerMenu {
     }
 
     public boolean isProcessingMode() { return processingMode; }
+    public boolean isAllowTagSubstitution() { return allowTagSubstitution; }
+    public void setAllowTagSubstitution(boolean allow) {
+        this.allowTagSubstitution = allow;
+        ItemStack card = cardContainer.getItem(0);
+        if (card.getItem() instanceof PunchCardItem) {
+            PunchCardData existing = card.get(ModDataComponents.PUNCH_CARD_DATA.get());
+            if (existing != null && existing.isEncoded()) {
+                card.set(ModDataComponents.PUNCH_CARD_DATA.get(), new PunchCardData(
+                    existing.processing(), existing.inputs(), existing.output(),
+                    existing.fluidInputs(), existing.fluidOutputs(), existing.inputCounts(),
+                    existing.extraOutputs(), existing.outputCounts(), allow
+                ));
+                cardContainer.setChanged();
+            }
+        }
+        broadcastFullState();
+    }
     public int getDisplayInputCount(int idx) { return ghostContainer.getItem(idx).isEmpty() ? 0 : Math.max(1, customInputCounts[idx]); }
     public int getDisplayOutputCount(int idx) { return ghostContainer.getItem(18 + idx).isEmpty() ? 0 : Math.max(1, customOutputCounts[idx]); }
     public FluidStack getFluidInput(int idx) { return (idx >= 0 && idx < FLUID_IN_SLOTS) ? fluidInputs[idx] : FluidStack.EMPTY; }
@@ -283,7 +305,7 @@ public class ProgrammerMenu extends AbstractContainerMenu {
         if (processingMode) for (FluidStack fs : fluidOutputs) if (!fs.isEmpty()) fOuts.add(fs.copy());
         if (encodedMainOut.isEmpty() && extraOuts.isEmpty() && fOuts.isEmpty()) return;
 
-        card.set(ModDataComponents.PUNCH_CARD_DATA.get(), new PunchCardData(processingMode, ins, encodedMainOut, fIns, fOuts, inCnts, extraOuts, outCnts));
+        card.set(ModDataComponents.PUNCH_CARD_DATA.get(), new PunchCardData(processingMode, ins, encodedMainOut, fIns, fOuts, inCnts, extraOuts, outCnts, allowTagSubstitution));
         cardContainer.setChanged();
         broadcastFullState();
     }
@@ -295,6 +317,7 @@ public class ProgrammerMenu extends AbstractContainerMenu {
         if (data != null && data.isEncoded()) {
             List<ItemStack> outs = data.allOutputs();
             List<Integer> outCnts = outs.stream().map(ItemStack::getCount).toList();
+            this.allowTagSubstitution = data.allowTagSubstitution();
             setFullPattern(data.processing(), data.inputs(), data.inputCounts(), outs, outCnts, data.fluidInputs(), data.fluidOutputs());
         }
     }

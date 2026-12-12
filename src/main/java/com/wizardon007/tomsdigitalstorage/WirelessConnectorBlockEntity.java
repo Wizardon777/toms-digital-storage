@@ -40,6 +40,7 @@ import java.util.Map;
 import java.util.Set;
 
 public class WirelessConnectorBlockEntity extends BlockEntity implements MenuProvider, IInventoryConnector {
+    public static final java.util.Set<WirelessConnectorBlockEntity> ACTIVE_CONNECTORS = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
     private final PlatformMultiInventoryAccess mergedHandler = new PlatformMultiInventoryAccess();
     private final Map<BlockPos, PlatformInventoryAccess.BlockInventoryAccess> driveAccessCache = new HashMap<>();
     private long lastBuildTick = -1L;
@@ -101,6 +102,7 @@ public class WirelessConnectorBlockEntity extends BlockEntity implements MenuPro
     public void onLoad() {
         super.onLoad();
         if (level != null && !level.isClientSide()) {
+            ACTIVE_CONNECTORS.add(this);
             InventoryCableNetwork.getNetwork(level).markNodeInvalid(worldPosition);
         }
     }
@@ -108,6 +110,7 @@ public class WirelessConnectorBlockEntity extends BlockEntity implements MenuPro
     @Override
     public void setRemoved() {
         driveAccessCache.clear();
+        ACTIVE_CONNECTORS.remove(this);
         if (level != null && !level.isClientSide()) {
             InventoryCableNetwork.getNetwork(level).markNodeInvalid(worldPosition);
         }

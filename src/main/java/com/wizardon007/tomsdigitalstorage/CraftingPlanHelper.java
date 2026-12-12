@@ -42,13 +42,14 @@ public final class CraftingPlanHelper {
         }
     }
 
-    public static List<ItemStack> condenseInputs(List<ItemStack> inputs) {
+    public static List<ItemStack> condenseInputs(List<ItemStack> inputs) { return condenseInputs(inputs, false); }
+    public static List<ItemStack> condenseInputs(List<ItemStack> inputs, boolean allowTagSubst) {
         List<ItemStack> condensed = new ArrayList<>();
         for (ItemStack raw : inputs) {
             if (raw.isEmpty()) continue;
             boolean merged = false;
             for (ItemStack existing : condensed) {
-                if (ItemStack.isSameItemSameComponents(existing, raw)) {
+                if (PunchCardData.matchesIngredient(existing, raw, allowTagSubst)) {
                     existing.grow(raw.getCount());
                     merged = true;
                     break;
@@ -61,11 +62,25 @@ public final class CraftingPlanHelper {
         return condensed;
     }
 
+    @FunctionalInterface
+    public interface StockLookup {
+        long count(ItemStack stack, boolean allowTagSubstitution);
+    }
+
     public static CraftPlan computePlan(
         NetworkCraftingPayload.CraftablePatternData rootPattern,
         int rootBatches,
         List<NetworkCraftingPayload.CraftablePatternData> allPatterns,
         ToLongFunction<ItemStack> initialStockLookup
+    ) {
+        return computePlan(rootPattern, rootBatches, allPatterns, (stack, ignored) -> initialStockLookup.applyAsLong(stack));
+    }
+
+    public static CraftPlan computePlan(
+        NetworkCraftingPayload.CraftablePatternData rootPattern,
+        int rootBatches,
+        List<NetworkCraftingPayload.CraftablePatternData> allPatterns,
+        StockLookup initialStockLookup
     ) {
         List<PoolEntry> virtualPool = new ArrayList<>();
         List<CraftStep> orderedSteps = new ArrayList<>();
@@ -84,13 +99,13 @@ public final class CraftingPlanHelper {
         return new CraftPlan(orderedSteps, rawReqs, possible);
     }
 
-    private static PoolEntry getPoolEntry(ItemStack target, List<PoolEntry> pool, ToLongFunction<ItemStack> initialLookup) {
+    private static PoolEntry getPoolEntry(ItemStack target, List<PoolEntry> pool, StockLookup initialLookup, boolean allowTagSubst) {
         for (PoolEntry entry : pool) {
-            if (ItemStack.isSameItemSameComponents(entry.template, target)) {
+            if (PunchCardData.matchesIngredient(entry.template, target, allowTagSubst)) {
                 return entry;
             }
         }
-        long initial = Math.max(0L, initialLookup.applyAsLong(target));
+        long initial = Math.max(0L, initialLookup.count(target, allowTagSubst));
         PoolEntry created = new PoolEntry(target, initial);
         pool.add(created);
         return created;
@@ -107,11 +122,19 @@ public final class CraftingPlanHelper {
 
     private static NetworkCraftingPayload.CraftablePatternData findPatternFor(
         ItemStack target,
-        List<NetworkCraftingPayload.CraftablePatternData> allPatterns
+        List<NetworkCraftingPayload.CraftablePatternData> allPatterns,
+        boolean allowTagSubst
     ) {
         for (NetworkCraftingPayload.CraftablePatternData p : allPatterns) {
             if (!p.output().isEmpty() && ItemStack.isSameItemSameComponents(p.output(), target)) {
                 return p;
+            }
+        }
+        if (allowTagSubst) {
+            for (NetworkCraftingPayload.CraftablePatternData p : allPatterns) {
+                if (!p.output().isEmpty() && PunchCardData.matchesIngredient(target, p.output(), true)) {
+                    return p;
+                }
             }
         }
         return null;
@@ -152,7 +175,7 @@ public final class CraftingPlanHelper {
         int batches,
         boolean isSubCraft,
         List<NetworkCraftingPayload.CraftablePatternData> allPatterns,
-        ToLongFunction<ItemStack> initialLookup,
+        StockLookup initialLookup,
         List<PoolEntry> virtualPool,
         List<CraftStep> orderedSteps,
         List<RawRequirement> rawReqs,
@@ -162,14 +185,14 @@ public final class CraftingPlanHelper {
         ItemStack outTemplate = pattern.output().copyWithCount(1);
         visiting.add(outTemplate);
 
-        for (ItemStack req : condenseInputs(pattern.inputs())) {
+        for (ItemStack req : condenseInputs(pattern.inputs(), pattern.allowTagSubstitution())) {
             long needed = (long) req.getCount() * batches;
-            PoolEntry poolEntry = getPoolEntry(req, virtualPool, initialLookup);
+            PoolEntry poolEntry = getPoolEntry(req, virtualPool, initialLookup, pattern.allowTagSubstitution());
 
             long usedFromStock = Math.min(poolEntry.available, needed);
             if (usedFromStock > 0) {
                 poolEntry.available -= usedFromStock;
-                long initialTotal = Math.max(0L, initialLookup.applyAsLong(req));
+                long initialTotal = Math.max(0L, initialLookup.count(req, pattern.allowTagSubstitution()));
                 if (initialTotal > 0) {
                     addRawRequirement(rawReqs, req, usedFromStock, initialTotal);
                 }
@@ -178,7 +201,7 @@ public final class CraftingPlanHelper {
             long deficit = needed - usedFromStock;
             if (deficit > 0) {
                 NetworkCraftingPayload.CraftablePatternData subPattern =
-                    !isVisiting(req, visiting) ? findPatternFor(req, allPatterns) : null;
+                    !isVisiting(req, visiting) ? findPatternFor(req, allPatterns, pattern.allowTagSubstitution()) : null;
 
                 if (subPattern != null) {
                     int subYield = Math.max(1, subPattern.output().getCount());
@@ -192,7 +215,7 @@ public final class CraftingPlanHelper {
                         poolEntry.available += surplus;
                     }
                 } else {
-                    long initialTotal = Math.max(0L, initialLookup.applyAsLong(req));
+                    long initialTotal = Math.max(0L, initialLookup.count(req, pattern.allowTagSubstitution()));
                     addRawRequirement(rawReqs, req, deficit, initialTotal);
                 }
             }

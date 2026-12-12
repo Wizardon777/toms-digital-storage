@@ -226,15 +226,12 @@ public class StockKeeperScreen extends AbstractContainerScreen<StockKeeperMenu> 
 
     @Override
     public void extractBackground(@NotNull GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        this.extractMenuBackground(graphics);
         int left = this.leftPos;
         int top = this.topPos;
 
         // Standard panel background
-        graphics.fill(left, top, left + this.imageWidth, top + this.imageHeight, 0xFFC6C6C6);
-        graphics.fill(left, top, left + this.imageWidth, top + 1, 0xFFFFFFFF);
-        graphics.fill(left, top, left + 1, top + this.imageHeight, 0xFFFFFFFF);
-        graphics.fill(left + 1, top + this.imageHeight - 1, left + this.imageWidth, top + this.imageHeight, 0xFF555555);
-        graphics.fill(left + this.imageWidth - 1, top + 1, left + this.imageWidth, top + this.imageHeight, 0xFF555555);
+        ModGuiHelper.drawRoundedPanel(graphics, left, top, this.imageWidth, this.imageHeight);
 
         // 9 Ghost Item/Fluid Slots
         for (int i = 0; i < StockKeeperBlockEntity.SLOT_COUNT; i++) {

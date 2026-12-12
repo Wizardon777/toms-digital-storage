@@ -24,9 +24,10 @@ A digital item and fluid storage addon for **Tom's Simple Storage Mod** on **Min
 * **Visual Fill Indicators & Adaptive Gauge:** Front-panel LEDs shift from Green (`< 75%`) to Orange (`>= 75%`) to Red (`100%`) alongside 3D cartridge models, while the GUI storage gauge dynamically switches between a single bar (Item-only or Fluid-only) and **dual side-by-side Item & Fluid columns** when mixed disks are installed.
 * **Rack Priority & Redstone:** Adjacent drives form a shared rack with configurable priority (`Lowest` to `Highest`) and emit a proportional comparator signal (`0–15`).
 
-### Fluid Logistics & Fluid Inventory Hopper
+### Fluid Logistics, Fluid Level Emitter & Fluid Hopper
 * **Fluid Inventory Hopper:** Directional fluid importer/exporter featuring a **3×3 ghost fluid filter grid**, **Whitelist / Blacklist** filtering, a one-click **Clear** button, **JEI ghost ingredient drag-and-drop** (supports both fluid stacks and fluid containers), and an **Overclock Upgrade** slot (up to 4 upgrades) to boost transfer throughput.
-* **Fluid Terminals & Storage Tab:** Access, fill, and drain stored fluids from either the dedicated **Fluid Storage Terminal** or the **Fluids** tab inside Tom's Storage Terminals.
+* **Fluid Level Emitter:** Emits a configurable redstone signal when a target fluid in the network goes **above**, **below**, or **equals** a threshold (in `mB` or `Buckets`), with JEI ghost drag-and-drop and bucket click filtering.
+* **Fluid Terminals & Storage Tab:** Access, fill, drain, and deposit fluid buckets directly inside the **Fluids** tab of Tom's Storage Terminals, with live fluid autocrafting support.
 * **Tank Connectors:** Connect external tanks and multi-block tank structures to your cable network using the **Fluid Inventory Connector** and **Fluid Inventory Cable Connector**.
 
 ### XP Storage Unit & Liquid XP
@@ -35,9 +36,11 @@ A digital item and fluid storage addon for **Tom's Simple Storage Mod** on **Min
 - **Network & Bucket Support:** Integrates directly with your **Tom's Simple Storage** fluid network, supports **Liquid XP Buckets**, and exposes standard NeoForge fluid handler capabilities.
 - **Auto-Pickup Upgrade:** Installing an **Auto-Pickup Upgrade** automatically collects nearby XP orbs in a **5×5×5** area around the unit.
 
-### Stock Keeper & On-Demand Processing
+### Stock Keeper, Autocrafting & Remote Processors
 * **Stock Keeper:** Automatically maintains target stock levels for up to **9 items or fluids** across your network by dispatching crafting and processing jobs to connected **Processors**, with per-slot target amounts, configurable batch sizes, an **ON / OFF** toggle, and live status/missing-ingredient diagnostics.
-* **Processor & Punch Cards:** Encode 3×3 assembly or machine processing recipes onto **Punch Cards** with the **Handheld Programmer**, install up to 8 cards in a **Processor** (with Overclock Upgrade support), and request crafts directly from your Storage Terminal while tracking progress on the **Crafting Monitor**.
+* **Processor, Punch Cards & Tag Substitution:** Encode 3×3 assembly or machine processing recipes onto **Punch Cards** with the **Handheld Programmer**, toggle **`#Tags: ON`** (or auto-detect tags via JEI `+` transfer) to substitute equivalent tagged items (`#minecraft:planks`, `#c:ingots/*`, etc.), and install up to 8 cards in a **Processor** with Overclock Upgrade support.
+* **Recursive Craft Chaining & Live Crafting Monitor (`Jobs`):** Automatically resolves multi-step sub-crafts in the Terminal Craft Request modal and displays **live progress bars and completion percentages** for every active job in **`Jobs`**.
+* **Remote Processor Manager (`Proc`):** Rename Processors, toggle `ON/OFF` or `Wait for Machine Output`, and manage inserted Punch Cards directly from any Storage Terminal.
 
 ### Sign Links, Wireless Connector, Chunk Loader & Portable Terminal
 * **Item & Fluid Sign Links:** Compact cable- or wall-mounted display panels showing live network stock with quick deposit and withdrawal interactions.

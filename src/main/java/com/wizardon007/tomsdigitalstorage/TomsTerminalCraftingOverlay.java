@@ -218,14 +218,14 @@ draggingScrollbar = false;
 amountInputPristine = true;
 }
 
-private static long getStoredCount(StorageTerminalMenu menu, ItemStack target) {
+private static long getStoredCount(StorageTerminalMenu menu, ItemStack target, boolean allowTagSubst) {
 if (menu == null || target.isEmpty()) return 0L;
 List<TerminalItemStack> list = menu.itemListClient != null ? menu.itemListClient : menu.itemListClientSorted;
 if (list == null) return 0L;
 long total = 0L;
 for (TerminalItemStack entry : list) {
 if (entry != null && !entry.getStack().isEmpty()
-&& ItemStack.isSameItemSameComponents(entry.getStack(), target)) {
+&& PunchCardData.matchesIngredient(target, entry.getStack(), allowTagSubst)) {
 total += entry.getQuantity();
 }
 }
@@ -261,7 +261,7 @@ private static CraftingPlanHelper.CraftPlan computeModalPlan(StorageTerminalMenu
         pattern,
         batches,
         patterns,
-        stack -> getStoredCount(menu, stack)
+        (stack, allowSubst) -> getStoredCount(menu, stack, allowSubst)
     );
 }
 
@@ -299,15 +299,8 @@ private static int getJobStatusColor(int statusCode) {
 private static void renderMonitorModal(GuiGraphicsExtractor graphics, net.minecraft.client.gui.Font font, AbstractStorageTerminalScreen<?> screen, double mx, double my) {
     Rect m = getModalBounds(screen);
     graphics.nextStratum();
-    graphics.fill(screen.leftPos, screen.topPos,
-        screen.leftPos + screen.imageWidth, screen.topPos + screen.imageHeight, 0x80000000);
 
-    graphics.fill(m.x(), m.y(), m.x() + m.w(), m.y() + m.h(), 0xFF000000);
-    graphics.fill(m.x() + 1, m.y() + 1, m.x() + m.w() - 1, m.y() + m.h() - 1, 0xFFC6C6C6);
-    graphics.fill(m.x() + 1, m.y() + 1, m.x() + m.w() - 2, m.y() + 2, 0xFFFFFFFF);
-    graphics.fill(m.x() + 1, m.y() + 1, m.x() + 2, m.y() + m.h() - 2, 0xFFFFFFFF);
-    graphics.fill(m.x() + 2, m.y() + m.h() - 2, m.x() + m.w() - 1, m.y() + m.h() - 1, 0xFF555555);
-    graphics.fill(m.x() + m.w() - 2, m.y() + 2, m.x() + m.w() - 1, m.y() + m.h() - 1, 0xFF555555);
+    ModGuiHelper.drawRoundedPanel(graphics, m.x(), m.y(), m.w(), m.h());
 
     graphics.text(font, Component.literal("Crafting Monitor (" + activeJobs.size() + ")"),
         m.x() + 7, m.y() + 6, 0xFF404040, false);
@@ -335,8 +328,13 @@ private static void renderMonitorModal(GuiGraphicsExtractor graphics, net.minecr
             NetworkCraftingPayload.ActiveJobData job = activeJobs.get(idx);
             int rowY = listY + 3 + row * rowH;
 
-            if (job.statusCode() == ProcessorBlockEntity.STATUS_CRAFTING) {
-                graphics.fill(listX + 2, rowY, listX + listW - 2, rowY + rowH - 1, 0x44208030);
+            int barX = listX + 2, barW = listW - 4, barH = rowH - 1;
+            graphics.fill(barX, rowY, barX + barW, rowY + barH, 0x33000000);
+            int fillW = (barW * Math.max(0, Math.min(1000, job.progressPermille()))) / 1000;
+            if (fillW > 0) {
+                int barColor = (job.statusCode() == ProcessorBlockEntity.STATUS_CRAFTING) ? 0x5528A848 : 0x44407898;
+                graphics.fill(barX, rowY, barX + fillW, rowY + barH, barColor);
+                graphics.fill(barX, rowY + barH - 2, barX + fillW, rowY + barH, (job.statusCode() == ProcessorBlockEntity.STATUS_CRAFTING) ? 0xFF48E068 : 0xFF60B0E0);
             }
 
             int curX = listX + 4;
@@ -363,7 +361,8 @@ private static void renderMonitorModal(GuiGraphicsExtractor graphics, net.minecr
             Rect cancelRect = new Rect(listX + listW - 16, rowY + 1, 13, 13);
             drawButton(graphics, font, cancelRect, "X", mx, my, 0xFFA87070, true);
 
-            String statusStr = formatJobStatus(job.statusCode());
+            int pctVal = Math.max(0, Math.min(100, job.progressPermille() / 10));
+            String statusStr = formatJobStatus(job.statusCode()) + (pctVal > 0 ? " " + pctVal + "%" : "");
             int statusW = font.width(statusStr);
             int statusX = cancelRect.x() - statusW - 4;
             graphics.text(font, Component.literal(statusStr), statusX, rowY + 3, getJobStatusColor(job.statusCode()), true);
@@ -518,8 +517,14 @@ for (int row = 0; row < visibleRows; row++) {
     int suffixW = font.width(statusSuffix);
     int availW = contentMaxX - curX - suffixW;
     if (availW > 4) {
-        String nameStr = font.plainSubstrByWidth(entry.stack().getHoverName().getString(), availW);
-        graphics.text(font, Component.literal(nameStr), curX, rowY + 1, textColor, true);
+        String rawName = entry.stack().getHoverName().getString();
+        if (!entry.isSubCraft() && activeModalPattern != null && activeModalPattern.allowTagSubstitution()) {
+            String tag = PunchCardData.resolvePrimaryTag(entry.stack());
+            if (!tag.isEmpty()) rawName = "#" + tag;
+        }
+        String nameStr = font.plainSubstrByWidth(rawName, availW);
+        int nameColor = (!entry.isMissing() && rawName.startsWith("#")) ? 0xFFFFD700 : textColor;
+        graphics.text(font, Component.literal(nameStr), curX, rowY + 1, nameColor, true);
         curX += font.width(nameStr);
     }
     if (!statusSuffix.isEmpty() && curX + suffixW <= contentMaxX + 2) {

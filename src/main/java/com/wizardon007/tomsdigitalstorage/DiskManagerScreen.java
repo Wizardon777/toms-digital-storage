@@ -57,7 +57,8 @@ public class DiskManagerScreen extends AbstractContainerScreen<DiskManagerMenu> 
             this.dumpModeButton.setMessage(getDumpModeLabel());
             this.dumpModeButton.active = this.menu.isOnline();
         }
-        graphics.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, this.leftPos, this.topPos, 0, 0, this.imageWidth, this.imageHeight, 256, 256);
+        ModGuiHelper.drawRoundedPanel(graphics, this.leftPos, this.topPos, this.imageWidth, this.imageHeight);
+        graphics.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, this.leftPos + 4, this.topPos + 4, 4, 4, this.imageWidth - 8, this.imageHeight - 8, 256, 256);
 
         int ax = this.leftPos + 76;
         int ay = this.topPos + 35;

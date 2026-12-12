@@ -44,14 +44,11 @@ public class FluidHopperScreen extends AbstractContainerScreen<FluidHopperMenu> 
 
     @Override
     public void extractBackground(@NotNull GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        this.extractMenuBackground(graphics);
         int left = this.leftPos;
         int top = this.topPos;
 
-        graphics.fill(left, top, left + this.imageWidth, top + this.imageHeight, 0xFFC6C6C6);
-        graphics.fill(left, top, left + this.imageWidth, top + 1, 0xFFFFFFFF);
-        graphics.fill(left, top, left + 1, top + this.imageHeight, 0xFFFFFFFF);
-        graphics.fill(left + 1, top + this.imageHeight - 1, left + this.imageWidth, top + this.imageHeight, 0xFF555555);
-        graphics.fill(left + this.imageWidth - 1, top + 1, left + this.imageWidth, top + this.imageHeight, 0xFF555555);
+        ModGuiHelper.drawRoundedPanel(graphics, left, top, this.imageWidth, this.imageHeight);
 
         for (int r = 0; r < 3; r++) {
             for (int c = 0; c < 3; c++) {

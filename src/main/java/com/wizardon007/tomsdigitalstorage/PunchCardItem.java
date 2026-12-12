@@ -57,6 +57,10 @@ public class PunchCardItem extends Item implements ModTooltipProvider {
             .append(data.processing()
                 ? Component.literal("Processing").withStyle(ChatFormatting.GOLD)
                 : Component.literal("Assembly").withStyle(ChatFormatting.AQUA)));
+        if (data.allowTagSubstitution()) {
+            tooltip.accept(Component.literal("Tag Substitution: ").withStyle(ChatFormatting.GRAY)
+                .append(Component.literal("Enabled (#)").withStyle(ChatFormatting.GREEN)));
+        }
 
         for (ItemStack out : data.condensedOutputs()) {
             tooltip.accept(Component.literal("Output: ").withStyle(ChatFormatting.GRAY)
@@ -70,8 +74,13 @@ public class PunchCardItem extends Item implements ModTooltipProvider {
         }
 
         Map<String, Integer> counts = new LinkedHashMap<>();
-        for (ItemStack in : data.condensedInputs()) {
-            counts.merge(in.getHoverName().getString(), in.getCount(), Integer::sum);
+        for (int i = 0; i < data.inputs().size(); i++) {
+            ItemStack in = data.inputs().get(i);
+            if (in.isEmpty()) continue;
+            int amt = data.getInputCount(i);
+            String tag = data.getInputTag(i);
+            String label = !tag.isEmpty() ? ("#" + tag) : in.getHoverName().getString();
+            counts.merge(label, amt, Integer::sum);
         }
         var fluidIns = data.condensedFluidInputs();
         if (!counts.isEmpty() || !fluidIns.isEmpty()) {

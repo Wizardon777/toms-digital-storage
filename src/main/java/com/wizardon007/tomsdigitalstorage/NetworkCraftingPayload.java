@@ -36,13 +36,14 @@ public record NetworkCraftingPayload(
     public static final int ACTION_CANCEL_JOB = 3;
     public static final int ACTION_CANCEL_ALL = 4;
 
-    public record ActiveJobData(ItemStack output, FluidStack fluidOutput, int totalItems, int batchesRemaining, int statusCode) {
+    public record ActiveJobData(ItemStack output, FluidStack fluidOutput, int totalItems, int batchesRemaining, int statusCode, int progressPermille) {
         public static final StreamCodec<RegistryFriendlyByteBuf, ActiveJobData> STREAM_CODEC = StreamCodec.composite(
             ItemStack.OPTIONAL_STREAM_CODEC, ActiveJobData::output,
             FluidStack.OPTIONAL_STREAM_CODEC, ActiveJobData::fluidOutput,
             ByteBufCodecs.VAR_INT, ActiveJobData::totalItems,
             ByteBufCodecs.VAR_INT, ActiveJobData::batchesRemaining,
             ByteBufCodecs.VAR_INT, ActiveJobData::statusCode,
+            ByteBufCodecs.VAR_INT, ActiveJobData::progressPermille,
             ActiveJobData::new
         );
     }
@@ -52,7 +53,8 @@ public record NetworkCraftingPayload(
         List<ItemStack> inputs,
         FluidStack fluidOutput,
         List<FluidStack> fluidInputs,
-        boolean processing
+        boolean processing,
+        boolean allowTagSubstitution
     ) {
         public static final StreamCodec<RegistryFriendlyByteBuf, CraftablePatternData> STREAM_CODEC = StreamCodec.composite(
             ItemStack.OPTIONAL_STREAM_CODEC, CraftablePatternData::output,
@@ -60,9 +62,13 @@ public record NetworkCraftingPayload(
             FluidStack.OPTIONAL_STREAM_CODEC, CraftablePatternData::fluidOutput,
             FluidStack.OPTIONAL_STREAM_CODEC.apply(ByteBufCodecs.list()), CraftablePatternData::fluidInputs,
             ByteBufCodecs.BOOL, CraftablePatternData::processing,
+            ByteBufCodecs.BOOL, CraftablePatternData::allowTagSubstitution,
             CraftablePatternData::new
         );
 
+        public CraftablePatternData(ItemStack output, List<ItemStack> inputs, FluidStack fluidOutput, List<FluidStack> fluidInputs, boolean processing) {
+            this(output, inputs, fluidOutput, fluidInputs, processing, false);
+        }
         public boolean isFluidPattern() {
             return output.isEmpty() && !fluidOutput.isEmpty();
         }
@@ -177,38 +183,36 @@ public record NetworkCraftingPayload(
 
     private static List<ActiveJobData> collectActiveJobs(List<ProcessorBlockEntity> processors) {
         List<ActiveJobData> merged = new ArrayList<>();
+        List<Integer> initTotals = new ArrayList<>();
+        List<Long> doneUnits = new ArrayList<>();
         for (ProcessorBlockEntity proc : processors) {
             for (ProcessorBlockEntity.ActiveJobSnapshot snap : proc.getActiveJobSnapshots()) {
                 boolean isFluid = snap.output().isEmpty() && !snap.fluidOutput().isEmpty();
-                int units = isFluid
-                    ? Math.max(1, snap.fluidOutput().getAmount()) * snap.batchesRemaining()
-                    : Math.max(1, snap.output().getCount()) * snap.batchesRemaining();
+                int perBatch = isFluid ? Math.max(1, snap.fluidOutput().getAmount()) : Math.max(1, snap.output().getCount());
+                int units = perBatch * snap.batchesRemaining();
+                int initTotal = Math.max(units, snap.initialTotal());
+                long done = Math.max(0L, (long) (initTotal - units)) + ((long) perBatch * snap.currentBatchPermille()) / 1000L;
+                int permille = initTotal > 0 ? (int) Math.min(1000L, (done * 1000L) / initTotal) : 0;
                 boolean found = false;
                 for (int i = 0; i < merged.size(); i++) {
-                    ActiveJobData existing = merged.get(i);
-                    boolean sameItem = !isFluid && !existing.output().isEmpty()
-                        && ItemStack.isSameItemSameComponents(existing.output(), snap.output());
-                    boolean sameFluid = isFluid && existing.output().isEmpty() && !existing.fluidOutput().isEmpty()
-                        && FluidStack.isSameFluidSameComponents(existing.fluidOutput(), snap.fluidOutput());
+                    ActiveJobData ex = merged.get(i);
+                    boolean sameItem = !isFluid && !ex.output().isEmpty() && ItemStack.isSameItemSameComponents(ex.output(), snap.output());
+                    boolean sameFluid = isFluid && ex.output().isEmpty() && !ex.fluidOutput().isEmpty() && FluidStack.isSameFluidSameComponents(ex.fluidOutput(), snap.fluidOutput());
                     if (sameItem || sameFluid) {
-                        int combinedStatus = (existing.statusCode() == ProcessorBlockEntity.STATUS_CRAFTING || snap.statusCode() == ProcessorBlockEntity.STATUS_CRAFTING)
-                            ? ProcessorBlockEntity.STATUS_CRAFTING
-                            : Math.max(existing.statusCode(), snap.statusCode());
-                        merged.set(i, new ActiveJobData(
-                            existing.output(),
-                            existing.fluidOutput(),
-                            existing.totalItems() + units,
-                            existing.batchesRemaining() + snap.batchesRemaining(),
-                            combinedStatus
-                        ));
+                        int st = (ex.statusCode() == ProcessorBlockEntity.STATUS_CRAFTING || snap.statusCode() == ProcessorBlockEntity.STATUS_CRAFTING) ? ProcessorBlockEntity.STATUS_CRAFTING : Math.max(ex.statusCode(), snap.statusCode());
+                        int nInit = initTotals.get(i) + initTotal;
+                        long nDone = doneUnits.get(i) + done;
+                        initTotals.set(i, nInit);
+                        doneUnits.set(i, nDone);
+                        merged.set(i, new ActiveJobData(ex.output(), ex.fluidOutput(), ex.totalItems() + units, ex.batchesRemaining() + snap.batchesRemaining(), st, nInit > 0 ? (int) Math.min(1000L, (nDone * 1000L) / nInit) : 0));
                         found = true;
                         break;
                     }
                 }
                 if (!found) {
-                    ItemStack display = snap.output().isEmpty() ? ItemStack.EMPTY : snap.output().copyWithCount(1);
-                    FluidStack fDisplay = snap.fluidOutput().isEmpty() ? FluidStack.EMPTY : snap.fluidOutput().copyWithAmount(1);
-                    merged.add(new ActiveJobData(display, fDisplay, units, snap.batchesRemaining(), snap.statusCode()));
+                    merged.add(new ActiveJobData(snap.output().isEmpty() ? ItemStack.EMPTY : snap.output().copyWithCount(1), snap.fluidOutput().isEmpty() ? FluidStack.EMPTY : snap.fluidOutput().copyWithAmount(1), units, snap.batchesRemaining(), snap.statusCode(), permille));
+                    initTotals.add(initTotal);
+                    doneUnits.add(done);
                 }
             }
         }
@@ -229,7 +233,7 @@ if (!hasItemOut && primaryFluidOut.isEmpty()) continue;
 boolean exists = false;
 for (CraftablePatternData existing : result) {
 if (hasItemOut && !existing.output().isEmpty() && ItemStack.isSameItemSameComponents(existing.output(), card.output())) {
-exists = true;
+if (card.allowTagSubstitution() && !existing.allowTagSubstitution()) result.remove(existing); else { exists = true; }
 break;
 }
 if (!hasItemOut && existing.output().isEmpty() && !existing.fluidOutput().isEmpty()
@@ -252,7 +256,8 @@ hasItemOut ? card.output().copy() : ItemStack.EMPTY,
 nonEmptyInputs,
 primaryFluidOut,
 nonEmptyFluidInputs,
-card.processing()
+card.processing(),
+card.allowTagSubstitution()
 ));
 }
 }
@@ -322,7 +327,7 @@ CraftingPlanHelper.CraftPlan plan = CraftingPlanHelper.computePlan(
 rootPattern,
 batches,
 allPatterns,
-stack -> probeProc.countAvailableInNetwork(serverLevel, stack)
+(stack, allowSubst) -> probeProc.countAvailableInNetwork(serverLevel, stack, allowSubst)
 );
 if (!plan.canCraft()) {
 player.sendSystemMessage(
@@ -363,7 +368,7 @@ CraftingPlanHelper.CraftPlan plan = CraftingPlanHelper.computePlan(
 rootPattern,
 batches,
 allPatterns,
-stack -> probeProc.countAvailableInNetwork(serverLevel, stack)
+(stack, allowSubst) -> probeProc.countAvailableInNetwork(serverLevel, stack, allowSubst)
 );
 if (!plan.canCraft()) {
 player.sendSystemMessage(

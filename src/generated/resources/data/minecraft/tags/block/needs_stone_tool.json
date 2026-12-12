@@ -12,6 +12,7 @@
     "tomsdigitalstorage:chunk_loader",
     "tomsdigitalstorage:item_sign",
     "tomsdigitalstorage:fluid_sign",
+    "tomsdigitalstorage:fluid_level_emitter",
     "tomsdigitalstorage:processor",
     "tomsdigitalstorage:xp_storage_unit"
   ]

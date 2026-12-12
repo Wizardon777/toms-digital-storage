@@ -50,7 +50,8 @@ public class DiskDriveScreen extends AbstractContainerScreen<DiskDriveMenu> {
         super.extractBackground(graphics, mouseX, mouseY, partialTick);
         int x = this.leftPos;
         int y = this.topPos;
-        graphics.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, x, y, 0, 0, this.imageWidth, this.imageHeight, 256, 256);
+        ModGuiHelper.drawRoundedPanel(graphics, x, y, this.imageWidth, this.imageHeight);
+        graphics.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, x + 4, y + 4, 4, 4, this.imageWidth - 8, this.imageHeight - 8, 256, 256);
 
         DriveTotals totals = getDriveTotals();
         if (totals.hasBoth()) {

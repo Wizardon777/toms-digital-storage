@@ -40,6 +40,9 @@ public class ModMenus {
     	    MENUS.register("processor", () -> IMenuTypeExtension.create(ProcessorMenu::new));
 
 
+    public static final DeferredHolder<MenuType<?>, MenuType<FluidLevelEmitterMenu>> FLUID_LEVEL_EMITTER_MENU =
+        MENUS.register("fluid_level_emitter", () -> IMenuTypeExtension.create(FluidLevelEmitterMenu::new));
+
     public static final DeferredHolder<MenuType<?>, MenuType<XpStorageUnitMenu>> XP_STORAGE_UNIT_MENU =
         MENUS.register("xp_storage_unit", () -> IMenuTypeExtension.create(XpStorageUnitMenu::new));
 }

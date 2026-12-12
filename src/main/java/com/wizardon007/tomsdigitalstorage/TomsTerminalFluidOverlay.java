@@ -195,7 +195,7 @@ public class TomsTerminalFluidOverlay {
         }
 
         int cols = 9;
-        int rows = Math.max(1, screen.textureSlotCount);
+        int rows = Math.max(1, Math.max(screen.textureSlotCount, screen.getMenu().storageSlotList.size() / 9));
         int startX = screen.leftPos + screen.slotStartX;
         int startY = screen.topPos + screen.slotStartY;
 
@@ -279,7 +279,7 @@ public class TomsTerminalFluidOverlay {
         }
     }
 
-    @SubscribeEvent
+    @SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.HIGHEST)
     public static void onMouseClick(ScreenEvent.MouseButtonPressed.Pre event) {
         if (!(event.getScreen() instanceof AbstractStorageTerminalScreen<?> screen)) return;
         if (getTabBounds(screen).contains(event.getMouseX(), event.getMouseY())) {
@@ -308,7 +308,7 @@ public class TomsTerminalFluidOverlay {
             }
         }
         int cols = 9;
-        int rows = Math.max(1, screen.textureSlotCount);
+        int rows = Math.max(1, Math.max(screen.textureSlotCount, screen.getMenu().storageSlotList.size() / 9));
         int startX = screen.leftPos + screen.slotStartX;
         int startY = screen.topPos + screen.slotStartY;
         int relX = (int) event.getMouseX() - startX;

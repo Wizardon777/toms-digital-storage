@@ -34,6 +34,7 @@ public record ProgrammerActionPayload(
     public static final int ACTION_JEI_TRANSFER = 3;
     public static final int ACTION_SET_FLUID_SLOT = 4;
     public static final int ACTION_SET_ITEM_AMOUNT = 5;
+    public static final int ACTION_TOGGLE_TAG_SUBST = 6;
 
     public static final Type<ProgrammerActionPayload> TYPE =
         new Type<>(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "programmer_action"));
@@ -51,6 +52,9 @@ public record ProgrammerActionPayload(
         FluidStack.OPTIONAL_STREAM_CODEC.apply(ByteBufCodecs.list(2)), ProgrammerActionPayload::fluidOutputs,
         ProgrammerActionPayload::new
     );
+    public static void sendToggleTagSubst(boolean allow) {
+        ClientPacketDistributor.sendToServer(new ProgrammerActionPayload(ACTION_TOGGLE_TAG_SUBST, allow, 0, 0, List.of(), List.of(), List.of(), List.of(), List.of(), List.of()));
+    }
     public static void sendToggleMode(boolean processing) {
         ClientPacketDistributor.sendToServer(new ProgrammerActionPayload(ACTION_TOGGLE_MODE, processing, 0, 0, List.of(), List.of(), List.of(), List.of(), List.of(), List.of()));
     }
@@ -100,6 +104,7 @@ public record ProgrammerActionPayload(
                     }
                 }
                 case ACTION_SET_ITEM_AMOUNT -> menu.setCustomItemAmount(payload.flag(), payload.slotIndex(), payload.amount());
+                case ACTION_TOGGLE_TAG_SUBST -> menu.setAllowTagSubstitution(payload.flag());
             }
         });
     }

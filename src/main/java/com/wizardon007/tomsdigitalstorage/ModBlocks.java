@@ -64,6 +64,11 @@ public class ModBlocks {
     	        .noOcclusion())
     	);
 
+    public static final DeferredBlock<FluidLevelEmitterBlock> FLUID_LEVEL_EMITTER = BLOCKS.registerBlock(
+        "fluid_level_emitter",
+        props -> new FluidLevelEmitterBlock(props.mapColor(MapColor.COLOR_ORANGE).sound(SoundType.METAL).strength(2.0f, 4.0f).noOcclusion())
+    );
+
     public static final DeferredBlock<FluidSignBlock> FLUID_SIGN = BLOCKS.registerBlock(
     	    "fluid_sign",
     	    props -> new FluidSignBlock(props
