@@ -280,20 +280,23 @@ bestProc = proc;
 return bestProc;
 }
 private static PunchCardData findCardOnProcessor(ProcessorBlockEntity proc, CraftablePatternData pattern) {
+PunchCardData fallback = null;
 for (PunchCardData card : proc.getEncodedCards()) {
 if (!card.isEncoded()) continue;
 if (!pattern.output().isEmpty() && ItemStack.isSameItemSameComponents(card.output(), pattern.output())) {
-return card;
+if (card.allowTagSubstitution() == pattern.allowTagSubstitution()) return card;
+if (fallback == null) fallback = card;
 }
 if (pattern.isFluidPattern() && card.output().isEmpty()) {
 for (FluidStack fo : card.fluidOutputs()) {
 if (!fo.isEmpty() && FluidStack.isSameFluidSameComponents(fo, pattern.fluidOutput())) {
-return card;
+if (card.allowTagSubstitution() == pattern.allowTagSubstitution()) return card;
+if (fallback == null) fallback = card;
 }
 }
 }
 }
-return null;
+return fallback;
 }
 private static void dispatchCraftJob(ServerLevel serverLevel, ServerPlayer player, List<ProcessorBlockEntity> processors,
 ItemStack target, FluidStack targetFluid, int requestedAmount) {

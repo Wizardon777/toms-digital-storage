@@ -17,6 +17,7 @@ import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.RenderTooltipEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 
@@ -131,6 +132,13 @@ menu.scrollTo(0.0f);
 }
 }
 @SubscribeEvent
+    public static void onRenderTooltipPre(RenderTooltipEvent.Pre event) {
+        if (isModalActive() && Minecraft.getInstance().screen instanceof AbstractStorageTerminalScreen<?>) {
+            event.setCanceled(true);
+        }
+    }
+
+@SubscribeEvent
 public static void onScreenClosing(ScreenEvent.Closing event) {
 if (event.getScreen() instanceof AbstractStorageTerminalScreen<?>) {
 patterns = List.of();
@@ -232,6 +240,29 @@ total += entry.getQuantity();
 return total;
 }
 
+private record TagPreview(ItemStack displayIcon, String resolvedNames) {}
+
+private static TagPreview resolveTagPreview(StorageTerminalMenu menu, ItemStack template, String tagId, long needed) {
+    if (menu == null || template.isEmpty()) return new TagPreview(template, "");
+    List<TerminalItemStack> list = menu.itemListClient != null ? menu.itemListClient : menu.itemListClientSorted;
+    if (list == null) return new TagPreview(template, "");
+    long remaining = Math.max(1L, needed);
+    ItemStack firstIcon = ItemStack.EMPTY;
+    List<String> names = new ArrayList<>();
+    for (TerminalItemStack entry : list) {
+        if (entry == null || entry.getStack().isEmpty() || entry.getQuantity() <= 0) continue;
+        if (PunchCardData.matchesIngredient(template, entry.getStack(), true, tagId)) {
+            if (firstIcon.isEmpty()) firstIcon = entry.getStack().copyWithCount(1);
+            String n = entry.getStack().getHoverName().getString();
+            if (!names.contains(n)) names.add(n);
+            remaining -= entry.getQuantity();
+            if (remaining <= 0) break;
+        }
+    }
+    if (firstIcon.isEmpty()) return new TagPreview(template, "");
+    return new TagPreview(firstIcon, String.join(", ", names));
+}
+
 private record PlanDisplayRow(
     ItemStack stack,
     long count,
@@ -245,13 +276,33 @@ private record PlanDisplayRow(
 
 private static List<PlanDisplayRow> buildDisplayRows(CraftingPlanHelper.CraftPlan plan) {
     List<PlanDisplayRow> rows = new ArrayList<>();
+    boolean allowTag = activeModalPattern != null && activeModalPattern.allowTagSubstitution();
+    StorageTerminalMenu menu = (Minecraft.getInstance().player != null && Minecraft.getInstance().player.containerMenu instanceof StorageTerminalMenu tm) ? tm : null;
+    for (CraftingPlanHelper.RawRequirement req : plan.rawRequirements()) {
+        String tag = allowTag ? PunchCardData.resolvePrimaryTag(req.stack()) : "";
+        TagPreview prev = !tag.isEmpty() ? resolveTagPreview(menu, req.stack(), tag, req.needed()) : new TagPreview(req.stack(), "");
+        boolean merged = false;
+        for (int i = 0; i < rows.size(); i++) {
+            PlanDisplayRow ex = rows.get(i);
+            if (ex.isSubCraft()) continue;
+            String exTag = allowTag ? PunchCardData.resolvePrimaryTag(ex.stack()) : "";
+            TagPreview exPrev = !exTag.isEmpty() ? resolveTagPreview(menu, ex.stack(), exTag, ex.count()) : new TagPreview(ex.stack(), "");
+            boolean sameDisplay = ItemStack.isSameItemSameComponents(exPrev.displayIcon(), prev.displayIcon())
+                || (!tag.isEmpty() && tag.equals(exTag));
+            if (sameDisplay) {
+                rows.set(i, new PlanDisplayRow(ex.stack(), ex.count() + req.needed(), Math.max(ex.available(), req.available()), false));
+                merged = true;
+                break;
+            }
+        }
+        if (!merged) {
+            rows.add(new PlanDisplayRow(req.stack(), req.needed(), req.available(), false));
+        }
+    }
     for (CraftingPlanHelper.CraftStep step : plan.steps()) {
         if (step.isSubCraft()) {
             rows.add(new PlanDisplayRow(step.pattern().output(), step.totalOutput(), step.totalOutput(), true));
         }
-    }
-    for (CraftingPlanHelper.RawRequirement req : plan.rawRequirements()) {
-        rows.add(new PlanDisplayRow(req.stack(), req.needed(), req.available(), false));
     }
     return rows;
 }
@@ -401,14 +452,7 @@ graphics.nextStratum();
 graphics.fill(screen.leftPos, screen.topPos,
 screen.leftPos + screen.imageWidth, screen.topPos + screen.imageHeight, 0x80000000);
 
-// Classic Minecraft / Tom's Storage beveled #C6C6C6 dialog panel
-graphics.fill(m.x(), m.y(), m.x() + m.w(), m.y() + m.h(), 0xFF000000);
-graphics.fill(m.x() + 1, m.y() + 1, m.x() + m.w() - 1, m.y() + m.h() - 1, 0xFFC6C6C6);
-// Outer top/left white highlight & bottom/right #555555 shadow
-graphics.fill(m.x() + 1, m.y() + 1, m.x() + m.w() - 2, m.y() + 2, 0xFFFFFFFF);
-graphics.fill(m.x() + 1, m.y() + 1, m.x() + 2, m.y() + m.h() - 2, 0xFFFFFFFF);
-graphics.fill(m.x() + 2, m.y() + m.h() - 2, m.x() + m.w() - 1, m.y() + m.h() - 1, 0xFF555555);
-graphics.fill(m.x() + m.w() - 2, m.y() + 2, m.x() + m.w() - 1, m.y() + m.h() - 1, 0xFF555555);
+ModGuiHelper.drawRoundedPanel(graphics, m.x(), m.y(), m.w(), m.h());
 
 // Title in classic GUI dark gray (#404040)
 graphics.text(font, Component.literal("Network Craft Request"),
@@ -504,26 +548,33 @@ for (int row = 0; row < visibleRows; row++) {
     graphics.text(font, Component.literal(countPrefix), curX, rowY + 1, textColor, true);
     curX += font.width(countPrefix);
 
+    boolean isTaggedRow = !entry.isSubCraft() && activeModalPattern != null && activeModalPattern.allowTagSubstitution();
+    String rowTag = isTaggedRow ? PunchCardData.resolvePrimaryTag(entry.stack()) : "";
+    TagPreview preview = !rowTag.isEmpty()
+        ? resolveTagPreview(screen.getMenu(), entry.stack(), rowTag, entry.count())
+        : new TagPreview(entry.stack(), "");
+
     graphics.pose().pushMatrix();
     float iconScale = 0.625f;
     graphics.pose().scale(iconScale, iconScale);
-    graphics.item(entry.stack(), (int) (curX / iconScale), (int) (rowY / iconScale));
+    graphics.item(preview.displayIcon(), (int) (curX / iconScale), (int) (rowY / iconScale));
     graphics.pose().popMatrix();
     curX += 12;
 
     String statusSuffix = entry.isSubCraft()
-        ? " (Craft)"
+        ? " (To Craft)"
         : (entry.isMissing() ? " (" + entry.available() + "/" + entry.count() + ")" : "");
     int suffixW = font.width(statusSuffix);
     int availW = contentMaxX - curX - suffixW;
     if (availW > 4) {
         String rawName = entry.stack().getHoverName().getString();
-        if (!entry.isSubCraft() && activeModalPattern != null && activeModalPattern.allowTagSubstitution()) {
-            String tag = PunchCardData.resolvePrimaryTag(entry.stack());
-            if (!tag.isEmpty()) rawName = "#" + tag;
+        if (!rowTag.isEmpty()) {
+            rawName = !preview.resolvedNames().isEmpty()
+                ? preview.resolvedNames()
+                : ("#" + rowTag);
         }
         String nameStr = font.plainSubstrByWidth(rawName, availW);
-        int nameColor = (!entry.isMissing() && rawName.startsWith("#")) ? 0xFFFFD700 : textColor;
+        int nameColor = (!entry.isMissing() && !rowTag.isEmpty()) ? 0xFFFFD700 : textColor;
         graphics.text(font, Component.literal(nameStr), curX, rowY + 1, nameColor, true);
         curX += font.width(nameStr);
     }

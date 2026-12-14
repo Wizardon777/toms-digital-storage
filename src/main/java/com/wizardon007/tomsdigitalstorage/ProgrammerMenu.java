@@ -24,13 +24,17 @@ import java.util.Arrays;
 import java.util.List;
 
 public class ProgrammerMenu extends AbstractContainerMenu {
-    public static final int INPUT_SLOTS = 18;
+    public static final int INPUT_SLOTS = 81;
     public static final int OUTPUT_SLOTS = 3;
-    public static final int FLUID_IN_SLOTS = 4;
-    public static final int FLUID_OUT_SLOTS = 2;
+    public static final int MAX_SCROLL_ROW = 24;
+    private int scrollRow = 0;
+    public static final int FLUID_IN_SLOTS = 81;
+    public static final int FLUID_OUT_SLOTS = 3;
 
     private final int handheldSlotIndex;
-    private final SimpleContainer ghostContainer = new SimpleContainer(21); // 0..17 inputs, 18..20 outputs
+    private final SimpleContainer ghostContainer = new SimpleContainer(84); // 0..80 inputs, 81..83 outputs
+    private final SimpleContainer visibleInputs = new SimpleContainer(9);
+    private final SimpleContainer visibleOutputs = new SimpleContainer(3);
     private final SimpleContainer cardContainer = new SimpleContainer(1) {
         @Override
         public void setChanged() {
@@ -41,6 +45,7 @@ public class ProgrammerMenu extends AbstractContainerMenu {
     private boolean processingMode = false;
     private boolean allowTagSubstitution = false;
     private final int[] customInputCounts = new int[INPUT_SLOTS];
+    private final int[] selectedTagIndices = new int[INPUT_SLOTS];
     private final int[] customOutputCounts = new int[OUTPUT_SLOTS];
     private final FluidStack[] fluidInputs = new FluidStack[FLUID_IN_SLOTS];
     private final FluidStack[] fluidOutputs = new FluidStack[FLUID_OUT_SLOTS];
@@ -59,21 +64,23 @@ public class ProgrammerMenu extends AbstractContainerMenu {
         this.handheldSlotIndex = handheldSlotIndex;
         Arrays.fill(fluidInputs, FluidStack.EMPTY);
         Arrays.fill(fluidOutputs, FluidStack.EMPTY);
+        this.scrollRow = 0;
         Arrays.fill(syncedFInIds, -1);
         Arrays.fill(syncedFOutIds, -1);
 
-        // 0..17: Processing Input Ghost Slots (6x3 grid, active in Processing mode)
-        for (int i = 0; i < INPUT_SLOTS; i++) {
-            this.addSlot(new GhostSlot(ghostContainer, i, 8 + (i % 6) * 18, 22 + (i / 6) * 18, () -> processingMode));
+        // 0..17: Processing Input Ghost Slots (0..8 visible 3x3 window backed by visibleInputs, 9..17 inactive)
+        for (int i = 0; i < 18; i++) {
+            final int visIdx = i;
+            this.addSlot(new GhostSlot(visibleInputs, i % 9, 18 + (i % 3) * 18, 22 + (i / 3) * 18, () -> processingMode && visIdx < 9));
         }
 
-        // 18..20: Processing Output Ghost Slots (active in Processing mode)
+        // 18..20: Processing Output Ghost Slots (backed by visibleOutputs)
         for (int i = 0; i < OUTPUT_SLOTS; i++) {
-            this.addSlot(new GhostSlot(ghostContainer, 18 + i, 132, 22 + i * 18, () -> processingMode));
+            this.addSlot(new GhostSlot(visibleOutputs, i, 110, 22 + i * 18, () -> processingMode));
         }
 
         // 21: Real Punch Card Slot
-        this.addSlot(new Slot(cardContainer, 0, 199, 20) {
+        this.addSlot(new Slot(cardContainer, 0, 150, 22) {
             @Override public boolean mayPlace(@NotNull ItemStack stack) { return stack.getItem() instanceof PunchCardItem; }
             @Override public int getMaxStackSize() { return 1; }
         });
@@ -81,22 +88,22 @@ public class ProgrammerMenu extends AbstractContainerMenu {
         // Player Inventory (22..48) & Hotbar (49..57)
         for (int r = 0; r < 3; r++) {
             for (int c = 0; c < 9; c++) {
-                this.addSlot(new Slot(playerInv, c + r * 9 + 9, 32 + c * 18, 110 + r * 18));
+                this.addSlot(new Slot(playerInv, c + r * 9 + 9, 8 + c * 18, 110 + r * 18));
             }
         }
         for (int c = 0; c < 9; c++) {
             final int slotIdx = c;
-            this.addSlot(new Slot(playerInv, c, 32 + c * 18, 168) {
+            this.addSlot(new Slot(playerInv, c, 8 + c * 18, 168) {
                 @Override public boolean mayPickup(@NotNull Player p) { return slotIdx != handheldSlotIndex; }
             });
         }
 
         // 58..66: Assembly 3x3 Input Ghost Slots (active in Assembly mode, backed by ghostContainer 0..8)
         for (int i = 0; i < 9; i++) {
-            this.addSlot(new GhostSlot(ghostContainer, i, 34 + (i % 3) * 18, 22 + (i / 3) * 18, () -> !processingMode));
+            this.addSlot(new GhostSlot(visibleInputs, i, 18 + (i % 3) * 18, 22 + (i / 3) * 18, () -> !processingMode));
         }
         // 67: Assembly Output Ghost Slot (active in Assembly mode, backed by ghostContainer 18)
-        this.addSlot(new GhostSlot(ghostContainer, 18, 122, 40, () -> !processingMode));
+        this.addSlot(new GhostSlot(visibleOutputs, 0, 102, 40, () -> !processingMode));
         registerDataSlots();
         updateSlotPositions();
     }
@@ -109,11 +116,19 @@ public class ProgrammerMenu extends AbstractContainerMenu {
             @Override public int get() { return allowTagSubstitution ? 1 : 0; }
             @Override public void set(int v) { allowTagSubstitution = (v == 1); }
         });
+        this.addDataSlot(new DataSlot() {
+            @Override public int get() { return scrollRow; }
+            @Override public void set(int v) { scrollRow = Math.max(0, Math.min(MAX_SCROLL_ROW, v)); }
+        });
         for (int i = 0; i < INPUT_SLOTS; i++) {
             final int idx = i;
             this.addDataSlot(new DataSlot() {
                 @Override public int get() { return customInputCounts[idx]; }
                 @Override public void set(int v) { customInputCounts[idx] = v; }
+            });
+            this.addDataSlot(new DataSlot() {
+                @Override public int get() { return selectedTagIndices[idx]; }
+                @Override public void set(int v) { selectedTagIndices[idx] = v; }
             });
         }
         for (int i = 0; i < OUTPUT_SLOTS; i++) {
@@ -166,7 +181,76 @@ public class ProgrammerMenu extends AbstractContainerMenu {
     }
 
     public boolean isProcessingMode() { return processingMode; }
+    public int getScrollRow() { return scrollRow; }
+    public void setScrollRow(int r) {
+        this.scrollRow = Math.max(0, Math.min(MAX_SCROLL_ROW, r));
+        syncVisibleWindow();
+    }
+
+    private void syncVisibleWindow() {
+        int base = processingMode ? (scrollRow * 3) : 0;
+        for (int i = 0; i < 9; i++) {
+            visibleInputs.setItem(i, ghostContainer.getItem(base + i).copy());
+        }
+        for (int i = 0; i < OUTPUT_SLOTS; i++) {
+            visibleOutputs.setItem(i, ghostContainer.getItem(81 + i).copy());
+        }
+    }
     public boolean isAllowTagSubstitution() { return allowTagSubstitution; }
+    public String getSelectedInputTag(int idx) {
+        if (idx < 0 || idx >= INPUT_SLOTS) return "";
+        List<String> tags = PunchCardData.getCandidateTags(ghostContainer.getItem(idx));
+        return tags.isEmpty() ? "" : tags.get(Math.floorMod(selectedTagIndices[idx], tags.size()));
+    }
+    public int getSelectedInputTagIndex(int idx) {
+        if (idx < 0 || idx >= INPUT_SLOTS) return 0;
+        List<String> tags = PunchCardData.getCandidateTags(ghostContainer.getItem(idx));
+        return tags.isEmpty() ? 0 : Math.floorMod(selectedTagIndices[idx], tags.size());
+    }
+    public boolean cycleInputTag(int idx) {
+        if (!allowTagSubstitution || idx < 0 || idx >= INPUT_SLOTS) return false;
+        ItemStack clicked = ghostContainer.getItem(idx);
+        List<String> tags = PunchCardData.getCandidateTags(clicked);
+        if (tags.size() <= 1) return false;
+        int nextSel = (Math.floorMod(selectedTagIndices[idx], tags.size()) + 1) % tags.size();
+        String chosenTag = tags.get(nextSel);
+        selectedTagIndices[idx] = nextSel;
+        int maxIn = processingMode ? INPUT_SLOTS : 9;
+        for (int i = 0; i < maxIn; i++) {
+            if (i == idx) continue;
+            ItemStack other = ghostContainer.getItem(i);
+            if (other.isEmpty()) continue;
+            List<String> otherTags = PunchCardData.getCandidateTags(other);
+            int matchIdx = otherTags.indexOf(chosenTag);
+            if (matchIdx >= 0) {
+                selectedTagIndices[i] = matchIdx;
+            } else if (ItemStack.isSameItemSameComponents(other, clicked) && nextSel < otherTags.size()) {
+                selectedTagIndices[i] = nextSel;
+            }
+        }
+        ItemStack card = cardContainer.getItem(0);
+        if (card.getItem() instanceof PunchCardItem) {
+            PunchCardData existing = card.get(ModDataComponents.PUNCH_CARD_DATA.get());
+            if (existing != null && existing.isEncoded()) {
+                card.set(ModDataComponents.PUNCH_CARD_DATA.get(), new PunchCardData(
+                    existing.processing(), existing.inputs(), existing.output(),
+                    existing.fluidInputs(), existing.fluidOutputs(), existing.inputCounts(),
+                    existing.extraOutputs(), existing.outputCounts(), allowTagSubstitution,
+                    buildCurrentInputTags(existing.inputs().size())
+                ));
+                cardContainer.setChanged();
+            }
+        }
+        syncVisibleWindow();
+        broadcastFullState();
+        return true;
+    }
+    private List<String> buildCurrentInputTags(int count) {
+        if (!allowTagSubstitution) return List.of();
+        List<String> list = new ArrayList<>(count);
+        for (int i = 0; i < count; i++) list.add(getSelectedInputTag(i));
+        return list;
+    }
     public void setAllowTagSubstitution(boolean allow) {
         this.allowTagSubstitution = allow;
         ItemStack card = cardContainer.getItem(0);
@@ -176,25 +260,44 @@ public class ProgrammerMenu extends AbstractContainerMenu {
                 card.set(ModDataComponents.PUNCH_CARD_DATA.get(), new PunchCardData(
                     existing.processing(), existing.inputs(), existing.output(),
                     existing.fluidInputs(), existing.fluidOutputs(), existing.inputCounts(),
-                    existing.extraOutputs(), existing.outputCounts(), allow
+                    existing.extraOutputs(), existing.outputCounts(), allow,
+                    allow ? buildCurrentInputTags(existing.inputs().size()) : List.of()
                 ));
                 cardContainer.setChanged();
             }
         }
+        syncVisibleWindow();
         broadcastFullState();
     }
-    public int getDisplayInputCount(int idx) { return ghostContainer.getItem(idx).isEmpty() ? 0 : Math.max(1, customInputCounts[idx]); }
-    public int getDisplayOutputCount(int idx) { return ghostContainer.getItem(18 + idx).isEmpty() ? 0 : Math.max(1, customOutputCounts[idx]); }
+    public int getDisplayInputCount(int idx) { return (idx >= 0 && idx < INPUT_SLOTS) ? Math.max(1, customInputCounts[idx]) : 1; }
+    public int getDisplayOutputCount(int idx) { return (idx >= 0 && idx < OUTPUT_SLOTS) ? Math.max(1, customOutputCounts[idx]) : 1; }
     public FluidStack getFluidInput(int idx) { return (idx >= 0 && idx < FLUID_IN_SLOTS) ? fluidInputs[idx] : FluidStack.EMPTY; }
     public FluidStack getFluidOutput(int idx) { return (idx >= 0 && idx < FLUID_OUT_SLOTS) ? fluidOutputs[idx] : FluidStack.EMPTY; }
     public FluidStack getFluidInput() { return fluidInputs[0]; }
     public FluidStack getFluidOutput() { return fluidOutputs[0]; }
+    public void setGhostItemDirect(boolean isOutput, int slotIndex, ItemStack stack) {
+        if (isOutput && slotIndex >= 0 && slotIndex < OUTPUT_SLOTS) {
+            int cSlot = 81 + slotIndex;
+            ghostContainer.setItem(cSlot, stack.isEmpty() ? ItemStack.EMPTY : stack.copyWithCount(1));
+            customOutputCounts[slotIndex] = stack.isEmpty() ? 0 : 1;
+            fluidOutputs[slotIndex] = FluidStack.EMPTY;
+        } else if (!isOutput && slotIndex >= 0 && slotIndex < INPUT_SLOTS) {
+            ghostContainer.setItem(slotIndex, stack.isEmpty() ? ItemStack.EMPTY : stack.copyWithCount(1));
+            customInputCounts[slotIndex] = stack.isEmpty() ? 0 : 1;
+            selectedTagIndices[slotIndex] = 0;
+            fluidInputs[slotIndex] = FluidStack.EMPTY;
+        }
+        if (!processingMode) recomputeAssemblyOutput();
+        syncVisibleWindow();
+        broadcastFullState();
+    }
+
     public void setCustomItemAmount(boolean isOutput, int slotIndex, int amount) {
         int clamped = Math.max(1, Math.min(999999, amount));
         if (isOutput && slotIndex >= 0 && slotIndex < OUTPUT_SLOTS) {
-            if (!ghostContainer.getItem(18 + slotIndex).isEmpty()) {
+            if (!ghostContainer.getItem(81 + slotIndex).isEmpty()) {
                 customOutputCounts[slotIndex] = clamped;
-                ghostContainer.getItem(18 + slotIndex).setCount(clamped > 64 ? 1 : clamped);
+                ghostContainer.getItem(81 + slotIndex).setCount(clamped > 64 ? 1 : clamped);
             }
         } else if (!isOutput && slotIndex >= 0 && slotIndex < INPUT_SLOTS) {
             if (!ghostContainer.getItem(slotIndex).isEmpty()) {
@@ -202,20 +305,34 @@ public class ProgrammerMenu extends AbstractContainerMenu {
                 ghostContainer.getItem(slotIndex).setCount(clamped > 64 ? 1 : clamped);
             }
         }
+        syncVisibleWindow();
         broadcastFullState();
     }
 
     public void setFluidInput(int index, FluidStack stack) {
         if (index < 0 || index >= FLUID_IN_SLOTS) return;
         fluidInputs[index] = (stack == null || stack.isEmpty()) ? FluidStack.EMPTY : stack.copy();
-        if (!fluidInputs[index].isEmpty()) { processingMode = true; updateSlotPositions(); }
+        if (!fluidInputs[index].isEmpty()) {
+            processingMode = true;
+            ghostContainer.setItem(index, ItemStack.EMPTY);
+            customInputCounts[index] = 0;
+            selectedTagIndices[index] = 0;
+            updateSlotPositions();
+        }
+        syncVisibleWindow();
         broadcastFullState();
     }
 
     public void setFluidOutput(int index, FluidStack stack) {
         if (index < 0 || index >= FLUID_OUT_SLOTS) return;
         fluidOutputs[index] = (stack == null || stack.isEmpty()) ? FluidStack.EMPTY : stack.copy();
-        if (!fluidOutputs[index].isEmpty()) { processingMode = true; updateSlotPositions(); }
+        if (!fluidOutputs[index].isEmpty()) {
+            processingMode = true;
+            ghostContainer.setItem(81 + index, ItemStack.EMPTY);
+            customOutputCounts[index] = 0;
+            updateSlotPositions();
+        }
+        syncVisibleWindow();
         broadcastFullState();
     }
 
@@ -227,9 +344,10 @@ public class ProgrammerMenu extends AbstractContainerMenu {
             Arrays.fill(fluidOutputs, FluidStack.EMPTY);
             for (int i = 9; i < INPUT_SLOTS; i++) { ghostContainer.setItem(i, ItemStack.EMPTY); customInputCounts[i] = 0; }
             for (int i = 0; i < 9; i++) { if (!ghostContainer.getItem(i).isEmpty()) { ghostContainer.getItem(i).setCount(1); customInputCounts[i] = 1; } }
-            for (int i = 1; i < OUTPUT_SLOTS; i++) { ghostContainer.setItem(18 + i, ItemStack.EMPTY); customOutputCounts[i] = 0; }
+            for (int i = 1; i < OUTPUT_SLOTS; i++) { ghostContainer.setItem(81 + i, ItemStack.EMPTY); customOutputCounts[i] = 0; }
             recomputeAssemblyOutput();
         }
+        syncVisibleWindow();
         broadcastFullState();
     }
     public void setFullPattern(boolean processing, List<ItemStack> inputs, List<Integer> inCounts, List<ItemStack> outputs, List<Integer> outCounts, List<FluidStack> fIns, List<FluidStack> fOuts) {
@@ -250,27 +368,44 @@ public class ProgrammerMenu extends AbstractContainerMenu {
                 ItemStack out = (outputs != null && i < outputs.size()) ? outputs.get(i).copy() : ItemStack.EMPTY;
                 int cnt = out.isEmpty() ? 0 : ((outCounts != null && i < outCounts.size() && outCounts.get(i) > 0) ? outCounts.get(i) : out.getCount());
                 customOutputCounts[i] = cnt;
-                ghostContainer.setItem(18 + i, out.isEmpty() ? ItemStack.EMPTY : out.copyWithCount(cnt > 64 ? 1 : cnt));
+                ghostContainer.setItem(81 + i, out.isEmpty() ? ItemStack.EMPTY : out.copyWithCount(cnt > 64 ? 1 : cnt));
             }
-            if (fIns != null) for (int i = 0; i < Math.min(FLUID_IN_SLOTS, fIns.size()); i++) fluidInputs[i] = fIns.get(i).copy();
-            if (fOuts != null) for (int i = 0; i < Math.min(FLUID_OUT_SLOTS, fOuts.size()); i++) fluidOutputs[i] = fOuts.get(i).copy();
+            if (fIns != null) {
+                int fIdx = 0;
+                for (int i = 0; i < INPUT_SLOTS && fIdx < fIns.size(); i++) {
+                    if (ghostContainer.getItem(i).isEmpty()) {
+                        fluidInputs[i] = fIns.get(fIdx++).copy();
+                    }
+                }
+            }
+            if (fOuts != null) {
+                int fIdx = 0;
+                for (int i = 0; i < OUTPUT_SLOTS && fIdx < fOuts.size(); i++) {
+                    if (ghostContainer.getItem(81 + i).isEmpty()) {
+                        fluidOutputs[i] = fOuts.get(fIdx++).copy();
+                    }
+                }
+            }
         } else {
-            for (int i = 0; i < OUTPUT_SLOTS; i++) { ghostContainer.setItem(18 + i, ItemStack.EMPTY); customOutputCounts[i] = 0; }
+            for (int i = 0; i < OUTPUT_SLOTS; i++) { ghostContainer.setItem(81 + i, ItemStack.EMPTY); customOutputCounts[i] = 0; }
             recomputeAssemblyOutput();
-            if (ghostContainer.getItem(18).isEmpty() && outputs != null && !outputs.isEmpty() && !outputs.get(0).isEmpty()) {
-                ghostContainer.setItem(18, outputs.get(0).copy());
+            if (ghostContainer.getItem(81).isEmpty() && outputs != null && !outputs.isEmpty() && !outputs.get(0).isEmpty()) {
+                ghostContainer.setItem(81, outputs.get(0).copy());
                 customOutputCounts[0] = Math.max(1, outputs.get(0).getCount());
             }
         }
+        syncVisibleWindow();
         broadcastFullState();
     }
 
     public void clearPattern() {
-        for (int i = 0; i < 21; i++) ghostContainer.setItem(i, ItemStack.EMPTY);
+        for (int i = 0; i < 84; i++) ghostContainer.setItem(i, ItemStack.EMPTY);
         Arrays.fill(customInputCounts, 0);
+        Arrays.fill(selectedTagIndices, 0);
         Arrays.fill(customOutputCounts, 0);
         Arrays.fill(fluidInputs, FluidStack.EMPTY);
         Arrays.fill(fluidOutputs, FluidStack.EMPTY);
+        syncVisibleWindow();
         broadcastFullState();
     }
     public void encodeCard() {
@@ -288,7 +423,7 @@ public class ProgrammerMenu extends AbstractContainerMenu {
         if (processingMode) for (FluidStack fs : fluidInputs) if (!fs.isEmpty()) fIns.add(fs.copy());
         if (ins.stream().allMatch(ItemStack::isEmpty) && fIns.isEmpty()) return;
 
-        ItemStack mainOut = ghostContainer.getItem(18);
+        ItemStack mainOut = ghostContainer.getItem(81);
         int mainOutCnt = mainOut.isEmpty() ? 0 : Math.max(1, customOutputCounts[0]);
         ItemStack encodedMainOut = mainOut.isEmpty() ? ItemStack.EMPTY : mainOut.copyWithCount(Math.min(64, mainOutCnt));
         List<ItemStack> extraOuts = new ArrayList<>();
@@ -296,7 +431,7 @@ public class ProgrammerMenu extends AbstractContainerMenu {
         outCnts.add(mainOutCnt);
         if (processingMode) {
             for (int i = 1; i < OUTPUT_SLOTS; i++) {
-                ItemStack ex = ghostContainer.getItem(18 + i);
+                ItemStack ex = ghostContainer.getItem(81 + i);
                 int cnt = ex.isEmpty() ? 0 : Math.max(1, customOutputCounts[i]);
                 if (!ex.isEmpty()) { extraOuts.add(ex.copyWithCount(cnt > 64 ? 1 : cnt)); outCnts.add(cnt); }
             }
@@ -305,8 +440,9 @@ public class ProgrammerMenu extends AbstractContainerMenu {
         if (processingMode) for (FluidStack fs : fluidOutputs) if (!fs.isEmpty()) fOuts.add(fs.copy());
         if (encodedMainOut.isEmpty() && extraOuts.isEmpty() && fOuts.isEmpty()) return;
 
-        card.set(ModDataComponents.PUNCH_CARD_DATA.get(), new PunchCardData(processingMode, ins, encodedMainOut, fIns, fOuts, inCnts, extraOuts, outCnts, allowTagSubstitution));
+        card.set(ModDataComponents.PUNCH_CARD_DATA.get(), new PunchCardData(processingMode, ins, encodedMainOut, fIns, fOuts, inCnts, extraOuts, outCnts, allowTagSubstitution, buildCurrentInputTags(maxIn)));
         cardContainer.setChanged();
+        syncVisibleWindow();
         broadcastFullState();
     }
 
@@ -329,38 +465,41 @@ public class ProgrammerMenu extends AbstractContainerMenu {
         CraftingInput input = CraftingInput.of(3, 3, grid);
         var opt = sl.recipeAccess().getRecipeFor(RecipeType.CRAFTING, input, sl);
         ItemStack res = opt.isPresent() ? opt.get().value().assemble(input) : ItemStack.EMPTY;
-        ghostContainer.setItem(18, res);
+        ghostContainer.setItem(81, res);
         customOutputCounts[0] = res.isEmpty() ? 0 : res.getCount();
     }
     @Override
     public void clicked(int slotId, int button, @NotNull ContainerInput clickType, @NotNull Player p) {
         if ((slotId >= 0 && slotId < 21) || (slotId >= 58 && slotId <= 67)) {
-            int mapped = (slotId >= 58 && slotId <= 66) ? (slotId - 58) : (slotId == 67 ? 18 : slotId);
-            if (mapped >= 18 && !processingMode) return;
-            if (mapped >= 9 && mapped < 18 && !processingMode) return;
-            boolean isOut = mapped >= 18;
-            int localIdx = isOut ? (mapped - 18) : mapped;
+            if (slotId >= 9 && slotId < 18) return;
+            if (slotId >= 18 && slotId < 21 && !processingMode) return;
+            boolean isOut = (slotId >= 18 && slotId < 21) || slotId == 67;
+            int localIdx = isOut ? (slotId == 67 ? 0 : (slotId - 18)) : (slotId >= 58 ? (slotId - 58) : (scrollRow * 3 + slotId));
+            int containerSlot = isOut ? (81 + localIdx) : localIdx;
             ItemStack carried = getCarried();
             if (carried.isEmpty()) {
                 if (button == 1 && processingMode) {
                     int cur = isOut ? customOutputCounts[localIdx] : customInputCounts[localIdx];
                     if (cur > 1) setCustomItemAmount(isOut, localIdx, cur - 1);
-                    else { ghostContainer.setItem(mapped, ItemStack.EMPTY); if (isOut) customOutputCounts[localIdx] = 0; else customInputCounts[localIdx] = 0; }
+                    else { ghostContainer.setItem(containerSlot, ItemStack.EMPTY); if (isOut) customOutputCounts[localIdx] = 0; else customInputCounts[localIdx] = 0; }
                 } else {
-                    ghostContainer.setItem(mapped, ItemStack.EMPTY);
-                    if (isOut) customOutputCounts[localIdx] = 0; else customInputCounts[localIdx] = 0;
+                    ghostContainer.setItem(containerSlot, ItemStack.EMPTY);
+                    if (isOut) customOutputCounts[localIdx] = 0; else { customInputCounts[localIdx] = 0; selectedTagIndices[localIdx] = 0; }
                 }
             } else {
                 int add = (button == 1) ? 1 : carried.getCount();
                 if (!processingMode) add = 1;
-                ItemStack existing = ghostContainer.getItem(mapped);
+                ItemStack existing = ghostContainer.getItem(containerSlot);
                 int cur = isOut ? customOutputCounts[localIdx] : customInputCounts[localIdx];
                 int next = (processingMode && !existing.isEmpty() && ItemStack.isSameItemSameComponents(existing, carried)) ? Math.min(999999, cur + add) : add;
-                ghostContainer.setItem(mapped, carried.copyWithCount(next > 64 ? 1 : next));
-                if (isOut) customOutputCounts[localIdx] = next; else customInputCounts[localIdx] = next;
+                if (!isOut && (existing.isEmpty() || !ItemStack.isSameItemSameComponents(existing, carried))) selectedTagIndices[localIdx] = 0;
+                ghostContainer.setItem(containerSlot, carried.copyWithCount(next > 64 ? 1 : next));
+                if (isOut) { customOutputCounts[localIdx] = next; fluidOutputs[localIdx] = FluidStack.EMPTY; }
+                else { customInputCounts[localIdx] = next; fluidInputs[localIdx] = FluidStack.EMPTY; }
             }
             if (!processingMode) recomputeAssemblyOutput();
-            broadcastFullState();
+            syncVisibleWindow();
+        broadcastFullState();
             return;
         }
         super.clicked(slotId, button, clickType, p);

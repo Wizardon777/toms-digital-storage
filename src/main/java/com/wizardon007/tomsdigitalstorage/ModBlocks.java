@@ -88,6 +88,15 @@ public class ModBlocks {
     	        .requiresCorrectToolForDrops())
     	);
 
+    public static final DeferredBlock<ProcessorBlock> ADVANCED_PROCESSOR = BLOCKS.registerBlock(
+            "advanced_processor",
+            props -> new ProcessorBlock(props
+                .mapColor(MapColor.DIAMOND)
+                .sound(SoundType.METAL)
+                .strength(4.0f, 8.0f)
+                .requiresCorrectToolForDrops(), true)
+        );
+
     public static final DeferredBlock<FluidHopperBlock> FLUID_HOPPER = BLOCKS.registerBlock(
     	    "fluid_inventory_hopper",
     	    FluidHopperBlock::new,

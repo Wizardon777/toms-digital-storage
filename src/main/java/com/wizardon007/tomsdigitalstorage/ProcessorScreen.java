@@ -30,8 +30,8 @@ public class ProcessorScreen extends AbstractContainerScreen<ProcessorMenu> {
     private String lastSyncedCustomName = "";
 
     public ProcessorScreen(ProcessorMenu menu, Inventory inv, Component title) {
-        super(menu, inv, title, 176, 176);
-        this.inventoryLabelY = 82;
+        super(menu, inv, title, 176, menu.isAdvanced() ? 212 : 176);
+        this.inventoryLabelY = menu.isAdvanced() ? 118 : 82;
     }
 
     @Override
@@ -46,7 +46,7 @@ public class ProcessorScreen extends AbstractContainerScreen<ProcessorMenu> {
 
         this.waitOutputBtn = addRenderableWidget(Button.builder(getWaitOutputLabel(), b ->
             ProcessorActionPayload.send(ProcessorActionPayload.ACTION_TOGGLE_WAIT_OUTPUT)
-        ).bounds(left + 94, top + 44, 72, 16)
+        ).bounds(left + 94, top + 44, 48, 16)
          .tooltip(Tooltip.create(Component.literal("Processing Cards: ON waits for machine output per batch; OFF continuously pushes all batches as space allows.")))
          .build());
 
@@ -213,12 +213,14 @@ public class ProcessorScreen extends AbstractContainerScreen<ProcessorMenu> {
             }
         }
 
-        for (int r = 0; r < 2; r++) {
+        int rows = this.menu.isAdvanced() ? 4 : 2;
+        for (int r = 0; r < rows; r++) {
             for (int c = 0; c < 4; c++) {
                 drawSlotBox(graphics, left + 15 + c * 18, top + 25 + r * 18);
             }
         }
         drawSlotBox(graphics, left + 147, top + 25);
+        drawSlotBox(graphics, left + 147, top + 43);
 
         int barX = left + 94, barY = top + 65, barW = 74, barH = 12;
         graphics.fill(barX, barY, barX + barW, barY + barH, 0xFF373737);
@@ -239,13 +241,14 @@ public class ProcessorScreen extends AbstractContainerScreen<ProcessorMenu> {
             graphics.text(this.font, statusLine, barX + 3, barY + 2, 0xFFFFFFFF, true);
         }
 
+        int invOff = this.menu.isAdvanced() ? 36 : 0;
         for (int r = 0; r < 3; r++) {
             for (int c = 0; c < 9; c++) {
-                drawSlotBox(graphics, left + 7 + c * 18, top + 93 + r * 18);
+                drawSlotBox(graphics, left + 7 + c * 18, top + 93 + invOff + r * 18);
             }
         }
         for (int c = 0; c < 9; c++) {
-            drawSlotBox(graphics, left + 7 + c * 18, top + 151);
+            drawSlotBox(graphics, left + 7 + c * 18, top + 151 + invOff);
         }
     }
 

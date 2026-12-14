@@ -44,14 +44,22 @@ public class PortableTerminalScreen extends AbstractContainerScreen<PortableTerm
     @Override
     public void extractBackground(@NotNull GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         super.extractBackground(graphics, mouseX, mouseY, partialTick);
-        graphics.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, this.leftPos, this.topPos, 0, 0, this.imageWidth, this.imageHeight, 256, 256);
+        ModGuiHelper.drawRoundedPanel(graphics, this.leftPos, this.topPos, this.imageWidth, this.imageHeight);
 
-        // Draw Auto-Pickup Upgrade Slot frame at (leftPos + 7, topPos + 39) right below the Disk Slot
-        int sx = this.leftPos + 7;
-        int sy = this.topPos + 39;
-        graphics.fill(sx, sy, sx + 18, sy + 18, 0xFF373737);
-        graphics.fill(sx + 1, sy + 1, sx + 18, sy + 18, 0xFFFFFFFF);
-        graphics.fill(sx + 1, sy + 1, sx + 17, sy + 17, 0xFF8B8B8B);
+        for (Slot slot : this.menu.slots) {
+            drawSlotFrame(graphics, this.leftPos + slot.x - 1, this.topPos + slot.y - 1, 18, 18);
+        }
+
+        // Scrollbar track beside the 5x9 storage grid
+        drawSlotFrame(graphics, this.leftPos + 195, this.topPos + 17, 10, 90);
+    }
+
+    private static void drawSlotFrame(GuiGraphicsExtractor graphics, int x, int y, int w, int h) {
+        graphics.fill(x, y, x + w, y + h, 0xFF8B8B8B);
+        graphics.fill(x, y, x + w - 1, y + 1, 0xFF373737);
+        graphics.fill(x, y, x + 1, y + h - 1, 0xFF373737);
+        graphics.fill(x + 1, y + h - 1, x + w, y + h, 0xFFFFFFFF);
+        graphics.fill(x + w - 1, y + 1, x + w, y + h, 0xFFFFFFFF);
     }
 
     @Override

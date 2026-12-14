@@ -411,6 +411,17 @@ public class ModDataGen {
         .unlockedBy("has_silicon", has(ModItems.SILICON.get()))
         .save(output);
 
+        shaped(RecipeCategory.MISC, ModItems.PARALLEL_UPGRADE.get())
+        .pattern("SDS")
+        .pattern("DPD")
+        .pattern("SRS")
+        .define('S', ModItems.SILICON.get())
+        .define('D', Items.DIAMOND)
+        .define('P', ModItems.OVERCLOCK_UPGRADE.get())
+        .define('R', Items.REDSTONE_BLOCK)
+        .unlockedBy("has_overclock_upgrade", has(ModItems.OVERCLOCK_UPGRADE.get()))
+        .save(output);
+
         shaped(RecipeCategory.MISC, ModItems.PROGRAMMER.get())
         .pattern("IGI")
         .pattern("RSR")
@@ -445,6 +456,17 @@ public class ModDataGen {
         .define('P', Items.PISTON)
         .define('R', Items.REDSTONE_BLOCK)
         .unlockedBy("has_punch_card", has(ModItems.PUNCH_CARD.get()))
+        .save(output);
+
+        shaped(RecipeCategory.MISC, ModBlocks.ADVANCED_PROCESSOR.get())
+        .pattern("DSD")
+        .pattern("PGP")
+        .pattern("DSD")
+        .define('D', Items.DIAMOND)
+        .define('S', ModItems.SILICON.get())
+        .define('P', ModBlocks.PROCESSOR.get())
+        .define('G', Items.GOLD_INGOT)
+        .unlockedBy("has_processor", has(ModBlocks.PROCESSOR.get()))
         .save(output);
 
 
@@ -537,6 +559,7 @@ public class ModDataGen {
                 new PunchCardItemModel.Unbaked(net.minecraft.client.data.models.model.ItemModelUtils.plainModel(punchCardFlatModel))
             );
             itemModels.generateFlatItem(ModItems.OVERCLOCK_UPGRADE.get(), ModelTemplates.FLAT_ITEM);
+        itemModels.generateFlatItem(ModItems.PARALLEL_UPGRADE.get(), ModelTemplates.FLAT_ITEM);
             itemModels.generateFlatItem(ModItems.PROGRAMMER.get(), ModelTemplates.FLAT_ITEM);
             itemModels.generateFlatItem(ModFluids.LIQUID_XP_BUCKET.get(), ModelTemplates.FLAT_ITEM);
 
@@ -646,7 +669,33 @@ Identifier processorActiveModel = ModelTemplates.CUBE.createWithSuffix(
                 			itemModels.itemModelOutput.accept(
                 			    ModBlocks.PROCESSOR.asItem(),
                 			    net.minecraft.client.data.models.model.ItemModelUtils.plainModel(processorModel)
-                			);                	 blockModels.blockStateOutput.accept(
+                			);
+                        TextureMapping advProcessorTex = new TextureMapping()
+                            .put(TextureSlot.NORTH, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/advanced_processor_front")))
+                            .put(TextureSlot.SOUTH, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/advanced_processor_top")))
+                            .put(TextureSlot.UP, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/advanced_processor_top_arrow")))
+                            .put(TextureSlot.DOWN, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/advanced_processor_bottom_arrow")))
+                            .put(TextureSlot.WEST, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/advanced_processor_side_w")))
+                            .put(TextureSlot.EAST, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/advanced_processor_side_e")))
+                            .put(TextureSlot.PARTICLE, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/advanced_processor_top")));
+                        TextureMapping advProcessorActiveTex = new TextureMapping()
+                            .put(TextureSlot.NORTH, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/advanced_processor_front_active")))
+                            .put(TextureSlot.SOUTH, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/advanced_processor_top")))
+                            .put(TextureSlot.UP, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/advanced_processor_top_arrow")))
+                            .put(TextureSlot.DOWN, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/advanced_processor_bottom_arrow")))
+                            .put(TextureSlot.WEST, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/advanced_processor_side_w")))
+                            .put(TextureSlot.EAST, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/advanced_processor_side_e")))
+                            .put(TextureSlot.PARTICLE, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/advanced_processor_top")));
+                        Identifier advProcessorModel = ModelTemplates.CUBE.create(ModBlocks.ADVANCED_PROCESSOR.get(), advProcessorTex, blockModels.modelOutput);
+                        Identifier advProcessorActiveModel = ModelTemplates.CUBE.createWithSuffix(ModBlocks.ADVANCED_PROCESSOR.get(), "_active", advProcessorActiveTex, blockModels.modelOutput);
+                        blockModels.blockStateOutput.accept(
+                            net.minecraft.client.data.models.blockstates.MultiVariantGenerator.dispatch(ModBlocks.ADVANCED_PROCESSOR.get())
+                                .with(net.minecraft.client.data.models.blockstates.PropertyDispatch.initial(ProcessorBlock.ACTIVE)
+                                    .select(false, BlockModelGenerators.plainVariant(advProcessorModel))
+                                    .select(true, BlockModelGenerators.plainVariant(advProcessorActiveModel)))
+                                .with(BlockModelGenerators.ROTATION_FACING)
+                        );
+                        itemModels.itemModelOutput.accept(ModBlocks.ADVANCED_PROCESSOR.asItem(), net.minecraft.client.data.models.model.ItemModelUtils.plainModel(advProcessorModel));                	 blockModels.blockStateOutput.accept(
                 	     net.minecraft.client.data.models.blockstates.MultiVariantGenerator.dispatch(ModBlocks.WIRELESS_CONNECTOR.get())
                 	         .with(net.minecraft.client.data.models.blockstates.PropertyDispatch.initial(WirelessConnectorBlock.ACTIVE)
                 	             .select(false, BlockModelGenerators.plainVariant(wcModel))
@@ -929,8 +978,10 @@ Identifier processorActiveModel = ModelTemplates.CUBE.createWithSuffix(
                     add("advancement.tomsdigitalstorage.fluid_sign.desc", "Craft a Fluid Sign Link to display live network fluid volumes in the world");
                     addItem(ModItems.PUNCH_CARD, "Punch Card");
                     addItem(ModItems.OVERCLOCK_UPGRADE, "Overclock Upgrade");
+                    addItem(ModItems.PARALLEL_UPGRADE, "Parallel Co-Processor Upgrade");
                     addItem(ModItems.PROGRAMMER, "Programmer");
                     addBlock(ModBlocks.PROCESSOR, "Processor");
+                    addBlock(ModBlocks.ADVANCED_PROCESSOR, "Advanced Processor");
                     addBlock(ModBlocks.XP_STORAGE_UNIT, "XP Storage Unit");
                     addItem(ModFluids.LIQUID_XP_BUCKET, "Liquid XP Bucket");
                     add("fluid.tomsdigitalstorage.liquid_xp", "Liquid XP");
@@ -958,6 +1009,7 @@ Identifier processorActiveModel = ModelTemplates.CUBE.createWithSuffix(
             		dropSelf(ModBlocks.FLUID_SIGN.get());
                             dropSelf(ModBlocks.FLUID_LEVEL_EMITTER.get());
             		dropSelf(ModBlocks.PROCESSOR.get());
+                           dropSelf(ModBlocks.ADVANCED_PROCESSOR.get());
             		add(ModBlocks.XP_STORAGE_UNIT.get(), block -> net.minecraft.world.level.storage.loot.LootTable.lootTable().withPool(
             		    this.applyExplosionCondition(block, net.minecraft.world.level.storage.loot.LootPool.lootPool()
             		        .setRolls(net.minecraft.world.level.storage.loot.providers.number.ConstantValue.exactly(1.0F))
@@ -992,6 +1044,7 @@ Identifier processorActiveModel = ModelTemplates.CUBE.createWithSuffix(
             	            .add(ModBlocks.FLUID_SIGN.get())
                                 .add(ModBlocks.FLUID_LEVEL_EMITTER.get())
             	            .add(ModBlocks.PROCESSOR.get())
+                               .add(ModBlocks.ADVANCED_PROCESSOR.get())
             	            .add(ModBlocks.XP_STORAGE_UNIT.get())
             	        ;
 
@@ -1010,6 +1063,7 @@ Identifier processorActiveModel = ModelTemplates.CUBE.createWithSuffix(
             	            .add(ModBlocks.FLUID_SIGN.get())
                                 .add(ModBlocks.FLUID_LEVEL_EMITTER.get())
             	            .add(ModBlocks.PROCESSOR.get())
+                               .add(ModBlocks.ADVANCED_PROCESSOR.get())
             	            .add(ModBlocks.XP_STORAGE_UNIT.get())
            	        ;
            	        }

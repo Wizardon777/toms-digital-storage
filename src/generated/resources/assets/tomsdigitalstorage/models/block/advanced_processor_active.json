@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "down": "tomsdigitalstorage:block/advanced_processor_bottom_arrow",
+    "east": "tomsdigitalstorage:block/advanced_processor_side_e",
+    "north": "tomsdigitalstorage:block/advanced_processor_front_active",
+    "particle": "tomsdigitalstorage:block/advanced_processor_top",
+    "south": "tomsdigitalstorage:block/advanced_processor_top",
+    "up": "tomsdigitalstorage:block/advanced_processor_top_arrow",
+    "west": "tomsdigitalstorage:block/advanced_processor_side_w"
+  }
+}

@@ -67,7 +67,7 @@ public class ModBlockEntities {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ProcessorBlockEntity>> PROCESSOR =
     	    BLOCK_ENTITIES.register("processor", () -> new BlockEntityType<>(
     	        ProcessorBlockEntity::new,
-    	        Set.of(ModBlocks.PROCESSOR.get())
+    	        Set.of(ModBlocks.PROCESSOR.get(), ModBlocks.ADVANCED_PROCESSOR.get())
     	    ));
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<FluidHopperBlockEntity>> FLUID_HOPPER =

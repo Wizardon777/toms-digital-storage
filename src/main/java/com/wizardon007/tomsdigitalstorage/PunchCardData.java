@@ -68,17 +68,49 @@ public record PunchCardData(
         PunchCardData::new
     );
 
+    private static final java.util.Set<String> BROAD_C_PARENTS = java.util.Set.of(
+        "ingots", "nuggets", "dusts", "gems", "ores", "raw_materials",
+        "storage_blocks", "rods", "plates", "gears", "wires", "dyes", "crops", "seeds", "foods", "drinks", "tools", "armors", "weapons"
+    );
+
+    public static List<String> getCandidateTags(ItemStack stack) {
+        if (stack.isEmpty()) return List.of();
+        var raw = stack.tags().filter(PunchCardData::isSubstitutableTag).toList();
+        if (raw.isEmpty()) return List.of();
+        List<String> ordered = new ArrayList<>(raw.size());
+        // 1. Specific top-level c: tags (e.g., c:obsidians, c:glass_blocks, c:chests)
+        for (var t : raw) {
+            String p = t.location().getPath();
+            if (t.location().getNamespace().equals("c") && !p.contains("/") && !BROAD_C_PARENTS.contains(p)) {
+                ordered.add(t.location().toString());
+            }
+        }
+        // 2. Typed c: sub-tags (e.g., c:ingots/iron, c:dyes/red, c:storage_blocks/iron, c:obsidians/normal)
+        for (var t : raw) {
+            String id = t.location().toString();
+            if (t.location().getNamespace().equals("c") && t.location().getPath().contains("/") && !ordered.contains(id)) {
+                ordered.add(id);
+            }
+        }
+        // 3. Vanilla minecraft: tags (e.g., minecraft:planks, minecraft:logs)
+        for (var t : raw) {
+            String id = t.location().toString();
+            if (t.location().getNamespace().equals("minecraft") && !ordered.contains(id)) {
+                ordered.add(id);
+            }
+        }
+        // 4. Any remaining tags (broad c: parents or mod-specific tags)
+        for (var t : raw) {
+            String id = t.location().toString();
+            if (!ordered.contains(id)) {
+                ordered.add(id);
+            }
+        }
+        return ordered;
+    }
     public static String resolvePrimaryTag(ItemStack stack) {
-        if (stack.isEmpty()) return "";
-        var tags = stack.tags().filter(PunchCardData::isSubstitutableTag).toList();
-        if (tags.isEmpty()) return "";
-        for (var t : tags) {
-            if (t.location().getNamespace().equals("c") && t.location().getPath().contains("/")) return t.location().toString();
-        }
-        for (var t : tags) {
-            if (t.location().getNamespace().equals("minecraft")) return t.location().toString();
-        }
-        return tags.get(0).location().toString();
+        List<String> tags = getCandidateTags(stack);
+        return tags.isEmpty() ? "" : tags.get(0);
     }
 
     public static List<String> resolveDefaultTags(List<ItemStack> inputs, boolean allowTagSubst) {
@@ -106,14 +138,15 @@ public record PunchCardData(
     }
 
     public static boolean matchesIngredient(ItemStack template, ItemStack candidate, boolean allowTagSubst) {
+        return matchesIngredient(template, candidate, allowTagSubst, "");
+    }
+    public static boolean matchesIngredient(ItemStack template, ItemStack candidate, boolean allowTagSubst, String specificTagId) {
         if (template.isEmpty() || candidate.isEmpty()) return false;
         if (ItemStack.isSameItemSameComponents(template, candidate)) return true;
         if (!allowTagSubst) return false;
+        if (specificTagId != null && !specificTagId.isEmpty()) return candidate.tags().anyMatch(t -> t.location().toString().equals(specificTagId));
         var templateTags = template.tags().filter(PunchCardData::isSubstitutableTag).toList();
-        if (templateTags.isEmpty()) return false;
-        for (var tag : templateTags) {
-            if (candidate.is(tag)) return true;
-        }
+        for (var tag : templateTags) if (candidate.is(tag)) return true;
         return false;
     }
     public boolean isEncoded() {
@@ -144,17 +177,36 @@ public record PunchCardData(
     public boolean hasFluidIngredients() { return fluidInputs.stream().anyMatch(s -> !s.isEmpty()); }
     public boolean hasFluidOutputs() { return fluidOutputs.stream().anyMatch(s -> !s.isEmpty()); }
 
-    public ArrayList<ItemStack> condensedInputs() {
-        ArrayList<ItemStack> condensed = new ArrayList<>();
+    public record TaggedIngredient(ItemStack template, int count, String tagId) {}
+
+    public ArrayList<TaggedIngredient> condensedTaggedInputs() {
+        ArrayList<TaggedIngredient> condensed = new ArrayList<>();
         for (int i = 0; i < inputs.size(); i++) {
             ItemStack in = inputs.get(i);
             if (in.isEmpty()) continue;
             int amt = getInputCount(i);
+            String tag = getInputTag(i);
             boolean merged = false;
-            for (ItemStack existing : condensed) {
-                if (matchesIngredient(existing, in, allowTagSubstitution)) { existing.grow(amt); merged = true; break; }
+            for (int j = 0; j < condensed.size(); j++) {
+                TaggedIngredient ex = condensed.get(j);
+                boolean same = allowTagSubstitution && !tag.isEmpty()
+                    ? tag.equals(ex.tagId())
+                    : (!allowTagSubstitution || ex.tagId().isEmpty()) && ItemStack.isSameItemSameComponents(ex.template(), in);
+                if (same) {
+                    condensed.set(j, new TaggedIngredient(ex.template(), ex.count() + amt, ex.tagId()));
+                    merged = true;
+                    break;
+                }
             }
-            if (!merged) condensed.add(in.copyWithCount(amt));
+            if (!merged) condensed.add(new TaggedIngredient(in.copyWithCount(1), amt, tag));
+        }
+        return condensed;
+    }
+
+    public ArrayList<ItemStack> condensedInputs() {
+        ArrayList<ItemStack> condensed = new ArrayList<>();
+        for (TaggedIngredient ti : condensedTaggedInputs()) {
+            condensed.add(ti.template().copyWithCount(ti.count()));
         }
         return condensed;
     }

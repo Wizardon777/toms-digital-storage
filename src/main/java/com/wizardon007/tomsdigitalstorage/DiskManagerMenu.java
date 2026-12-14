@@ -9,6 +9,7 @@ import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.transfer.item.ResourceHandlerSlot;
 import org.jetbrains.annotations.NotNull;
 
 public class DiskManagerMenu extends AbstractContainerMenu {
@@ -36,6 +37,19 @@ public class DiskManagerMenu extends AbstractContainerMenu {
         // Slot 0: Source Disk (left) | Slot 1: Destination Disk (right)
         this.addSlot(new DiskSlot(handler, 0, 44, 35));
         this.addSlot(new DiskSlot(handler, 1, 116, 35));
+
+        // Slot 2: Overclock Upgrade (up to 4)
+        this.addSlot(new ResourceHandlerSlot(blockEntity.getUpgrades(), blockEntity.getUpgrades()::set, 0, 150, 35) {
+            @Override
+            public boolean mayPlace(@NotNull ItemStack stack) {
+                return stack.getItem() instanceof OverclockUpgradeItem;
+            }
+
+            @Override
+            public int getMaxStackSize() {
+                return 4;
+            }
+        });
 
         // Player Inventory
         for (int row = 0; row < 3; row++) {
@@ -96,8 +110,12 @@ public class DiskManagerMenu extends AbstractContainerMenu {
             ItemStack stackInSlot = slot.getItem();
             result = stackInSlot.copy();
 
-            if (index < 2) {
-                if (!this.moveItemStackTo(stackInSlot, 2, 38, true)) {
+            if (index < 3) {
+                if (!this.moveItemStackTo(stackInSlot, 3, 39, true)) {
+                    return ItemStack.EMPTY;
+                }
+            } else if (stackInSlot.getItem() instanceof OverclockUpgradeItem) {
+                if (!this.moveItemStackTo(stackInSlot, 2, 3, false)) {
                     return ItemStack.EMPTY;
                 }
             } else if (stackInSlot.getItem() instanceof StorageDiskItem || stackInSlot.getItem() instanceof FluidStorageDiskItem) {

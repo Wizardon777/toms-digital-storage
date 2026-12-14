@@ -35,6 +35,9 @@ public record ProgrammerActionPayload(
     public static final int ACTION_SET_FLUID_SLOT = 4;
     public static final int ACTION_SET_ITEM_AMOUNT = 5;
     public static final int ACTION_TOGGLE_TAG_SUBST = 6;
+    public static final int ACTION_CYCLE_TAG = 7;
+    public static final int ACTION_SET_SCROLL = 8;
+    public static final int ACTION_SET_GHOST_ITEM = 9;
 
     public static final Type<ProgrammerActionPayload> TYPE =
         new Type<>(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "programmer_action"));
@@ -44,14 +47,17 @@ public record ProgrammerActionPayload(
         ByteBufCodecs.BOOL, ProgrammerActionPayload::flag,
         ByteBufCodecs.VAR_INT, ProgrammerActionPayload::slotIndex,
         ByteBufCodecs.VAR_INT, ProgrammerActionPayload::amount,
-        ItemStack.OPTIONAL_STREAM_CODEC.apply(ByteBufCodecs.list(18)), ProgrammerActionPayload::inputs,
-        ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list(18)), ProgrammerActionPayload::inputCounts,
+        ItemStack.OPTIONAL_STREAM_CODEC.apply(ByteBufCodecs.list(81)), ProgrammerActionPayload::inputs,
+        ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list(81)), ProgrammerActionPayload::inputCounts,
         ItemStack.OPTIONAL_STREAM_CODEC.apply(ByteBufCodecs.list(3)), ProgrammerActionPayload::outputs,
         ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list(3)), ProgrammerActionPayload::outputCounts,
-        FluidStack.OPTIONAL_STREAM_CODEC.apply(ByteBufCodecs.list(4)), ProgrammerActionPayload::fluidInputs,
-        FluidStack.OPTIONAL_STREAM_CODEC.apply(ByteBufCodecs.list(2)), ProgrammerActionPayload::fluidOutputs,
+        FluidStack.OPTIONAL_STREAM_CODEC.apply(ByteBufCodecs.list(81)), ProgrammerActionPayload::fluidInputs,
+        FluidStack.OPTIONAL_STREAM_CODEC.apply(ByteBufCodecs.list(3)), ProgrammerActionPayload::fluidOutputs,
         ProgrammerActionPayload::new
     );
+    public static void sendSetGhostItem(boolean isOut, int slotIndex, ItemStack stack) { ClientPacketDistributor.sendToServer(new ProgrammerActionPayload(ACTION_SET_GHOST_ITEM, isOut, slotIndex, 1, List.of(stack), List.of(1), List.of(), List.of(), List.of(), List.of())); }
+    public static void sendSetScroll(int row) { ClientPacketDistributor.sendToServer(new ProgrammerActionPayload(ACTION_SET_SCROLL, false, row, 0, List.of(), List.of(), List.of(), List.of(), List.of(), List.of())); }
+    public static void sendCycleTag(int slotIndex) { ClientPacketDistributor.sendToServer(new ProgrammerActionPayload(ACTION_CYCLE_TAG, false, slotIndex, 0, List.of(), List.of(), List.of(), List.of(), List.of(), List.of())); }
     public static void sendToggleTagSubst(boolean allow) {
         ClientPacketDistributor.sendToServer(new ProgrammerActionPayload(ACTION_TOGGLE_TAG_SUBST, allow, 0, 0, List.of(), List.of(), List.of(), List.of(), List.of(), List.of()));
     }
@@ -105,6 +111,9 @@ public record ProgrammerActionPayload(
                 }
                 case ACTION_SET_ITEM_AMOUNT -> menu.setCustomItemAmount(payload.flag(), payload.slotIndex(), payload.amount());
                 case ACTION_TOGGLE_TAG_SUBST -> menu.setAllowTagSubstitution(payload.flag());
+                case ACTION_SET_SCROLL -> menu.setScrollRow(payload.slotIndex());
+                case ACTION_SET_GHOST_ITEM -> menu.setGhostItemDirect(payload.flag(), payload.slotIndex(), payload.inputs().isEmpty() ? ItemStack.EMPTY : payload.inputs().get(0));
+                case ACTION_CYCLE_TAG -> { if (menu.cycleInputTag(payload.slotIndex())) player.level().playSound(null, player.blockPosition(), SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.PLAYERS, 0.5f, 1.4f); }
             }
         });
     }

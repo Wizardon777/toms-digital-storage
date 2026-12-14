@@ -44,7 +44,8 @@ public record ProcessorTerminalPayload(
         ItemStack targetIcon,
         boolean enabled,
         List<ItemStack> cards,
-        ItemStack upgrade
+        ItemStack upgrade,
+        ItemStack parallelUpgrade
     ) {
         public static final StreamCodec<RegistryFriendlyByteBuf, ProcessorEntry> CODEC = StreamCodec.composite(
             GlobalPos.STREAM_CODEC, ProcessorEntry::pos,
@@ -53,6 +54,7 @@ public record ProcessorTerminalPayload(
             ByteBufCodecs.BOOL, ProcessorEntry::enabled,
             ItemStack.OPTIONAL_STREAM_CODEC.apply(ByteBufCodecs.list()), ProcessorEntry::cards,
             ItemStack.OPTIONAL_STREAM_CODEC, ProcessorEntry::upgrade,
+            ItemStack.OPTIONAL_STREAM_CODEC, ProcessorEntry::parallelUpgrade,
             ProcessorEntry::new
         );
     }
@@ -90,7 +92,7 @@ public record ProcessorTerminalPayload(
 
             List<ProcessorBlockEntity> procs = collectConnectedProcessors(termLevel, terminal.getBlockPos());
 
-            if (payload.action == ACTION_CLICK_SLOT && payload.slotIndex >= 0 && payload.slotIndex <= 8) {
+            if (payload.action == ACTION_CLICK_SLOT && payload.slotIndex >= 0 && payload.slotIndex <= 17) {
                 for (ProcessorBlockEntity proc : procs) {
                     if (proc.getLevel() != null
                         && proc.getLevel().dimension().equals(payload.targetProc.dimension())
@@ -107,8 +109,10 @@ public record ProcessorTerminalPayload(
     }
 
     private static void handleSlotClick(ServerPlayer player, StorageTerminalMenu menu, ProcessorBlockEntity proc, int slotIndex, boolean rightClick) {
-        ModItemStackHandler handler = slotIndex < 8 ? proc.getCards() : proc.getUpgrades();
-        int localSlot = slotIndex < 8 ? slotIndex : 0;
+        int cardSlots = proc.getCards().getSlots();
+        if (slotIndex < 0 || slotIndex > cardSlots + 1) return;
+        ModItemStackHandler handler = slotIndex < cardSlots ? proc.getCards() : proc.getUpgrades();
+        int localSlot = slotIndex < cardSlots ? slotIndex : (slotIndex - cardSlots);
         ItemStack carried = menu.getCarried();
         ItemStack inSlot = handler.getStackInSlot(localSlot);
 
@@ -148,7 +152,7 @@ public record ProcessorTerminalPayload(
         for (ProcessorBlockEntity proc : procs) {
             if (proc.getLevel() == null) continue;
             ItemStack icon = ItemStack.EMPTY;
-            String groupName = "Processor";
+            String groupName = proc.isAdvanced() ? "Advanced Processor" : "Processor";
             BlockPos invPos = proc.getPointedInventoryPos();
             if (invPos != null) {
                 BlockState st = proc.getLevel().getBlockState(invPos);
@@ -167,18 +171,21 @@ public record ProcessorTerminalPayload(
                     groupName = compName.getString();
                 }
             }
-            List<ItemStack> cards = new ArrayList<>(8);
-            for (int i = 0; i < 8; i++) {
+            int cardSlots = proc.getCards().getSlots();
+            List<ItemStack> cards = new ArrayList<>(cardSlots);
+            for (int i = 0; i < cardSlots; i++) {
                 cards.add(proc.getCards().getStackInSlot(i).copy());
             }
             ItemStack upgrade = proc.getUpgrades().getStackInSlot(0).copy();
+            ItemStack parallelUpgrade = proc.getUpgrades().getStackInSlot(1).copy();
             list.add(new ProcessorEntry(
                 GlobalPos.of(proc.getLevel().dimension(), proc.getBlockPos()),
                 groupName,
                 icon,
                 proc.isEnabled(),
                 cards,
-                upgrade
+                upgrade,
+                parallelUpgrade
             ));
         }
         list.sort(Comparator.comparing(ProcessorEntry::groupName, String.CASE_INSENSITIVE_ORDER)

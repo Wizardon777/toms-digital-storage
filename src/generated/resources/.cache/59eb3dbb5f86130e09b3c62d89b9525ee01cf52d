@@ -1,5 +1,6 @@
-// 26.1.2	2026-12-12T12:06:40.806421606	Loot Tables
+// 26.1.2	2026-12-14T23:26:24.746564113	Loot Tables
 cda24f21391f260c9ded205140b847419dea7675 data/tomsdigitalstorage/loot_table/blocks/advanced_inventory_hopper.json
+6101e0f5090976694626170630333270653c2d3b data/tomsdigitalstorage/loot_table/blocks/advanced_processor.json
 1eddf5453312a5dce50fae934567ac6fb416b443 data/tomsdigitalstorage/loot_table/blocks/chunk_loader.json
 35313d589bc47720f497a367068ff6d37849ea7f data/tomsdigitalstorage/loot_table/blocks/disk_drive.json
 932439b4dda3df64521dead3a283fca5a5890090 data/tomsdigitalstorage/loot_table/blocks/disk_manager.json

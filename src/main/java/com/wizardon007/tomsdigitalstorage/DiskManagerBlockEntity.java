@@ -93,12 +93,46 @@ public class DiskManagerBlockEntity extends BlockEntity implements MenuProvider 
         }
     };
 
+    private final ModItemStackHandler upgrades = new ModItemStackHandler(1) {
+        @Override
+        protected void onContentsChanged(int slot) {
+            setChanged();
+        }
+
+        @Override
+        public boolean isItemValid(int slot, @NotNull ItemStack stack) {
+            return stack.getItem() instanceof OverclockUpgradeItem;
+        }
+
+        @Override
+        public int getSlotLimit(int slot) {
+            return 4;
+        }
+    };
+
     public DiskManagerBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.DISK_MANAGER.get(), pos, state);
     }
 
     public ModItemStackHandler getInventory() {
         return inventory;
+    }
+
+    public ModItemStackHandler getUpgrades() {
+        return upgrades;
+    }
+
+    public int getOverclockCount() {
+        ItemStack stack = upgrades.getStackInSlot(0);
+        return stack.getItem() instanceof OverclockUpgradeItem ? Math.min(4, stack.getCount()) : 0;
+    }
+
+    public int getItemTransferRate() {
+        return 16 << getOverclockCount();
+    }
+
+    public int getFluidTransferRateMb() {
+        return 4000 << getOverclockCount();
     }
 
     public ContainerData getContainerData() {
@@ -154,7 +188,7 @@ public class DiskManagerBlockEntity extends BlockEntity implements MenuProvider 
                 if (fs == null || fs.storedMb() <= 0) {
                     initialBatchSize = 0; remainingToMove = 0; unableToTransfer = false; return;
                 }
-                int movedMb = dumpFluidDiskToNetwork(level, src, fItem, 4000);
+                int movedMb = dumpFluidDiskToNetwork(level, src, fItem, getFluidTransferRateMb());
                 if (movedMb == 0) {
                     initialBatchSize = 0; remainingToMove = 0; unableToTransfer = true;
                 } else {
@@ -170,7 +204,7 @@ public class DiskManagerBlockEntity extends BlockEntity implements MenuProvider 
             if (srcStats == null || srcStats.storedCount() <= 0) {
                 initialBatchSize = 0; remainingToMove = 0; unableToTransfer = false; return;
             }
-            int moved = dumpDiskToNetwork(level, src, 16);
+            int moved = dumpDiskToNetwork(level, src, getItemTransferRate());
             if (moved == 0) {
                 initialBatchSize = 0; remainingToMove = 0; unableToTransfer = true;
             } else {
@@ -206,7 +240,7 @@ public class DiskManagerBlockEntity extends BlockEntity implements MenuProvider 
             int buckets = (int) Math.max(1L, Math.min(fs.storedMb(), freeMb) / 1000L);
             if (initialBatchSize == 0) initialBatchSize = buckets;
             remainingToMove = buckets;
-            int movedMb = DiskStorageManager.get(level).transferFluids(src, dst, 4000);
+            int movedMb = DiskStorageManager.get(level).transferFluids(src, dst, getFluidTransferRateMb());
             if (movedMb > 0) {
                 remainingToMove = Math.max(0, buckets - Math.max(1, movedMb / 1000));
                 setChanged();
@@ -240,7 +274,7 @@ public class DiskManagerBlockEntity extends BlockEntity implements MenuProvider 
         }
         remainingToMove = canMoveTotal;
 
-        int moved = DiskStorageManager.get(level).transferItems(src, dst, 16);
+        int moved = DiskStorageManager.get(level).transferItems(src, dst, getItemTransferRate());
         if (moved > 0) {
             remainingToMove = Math.max(0, canMoveTotal - moved);
             setChanged();

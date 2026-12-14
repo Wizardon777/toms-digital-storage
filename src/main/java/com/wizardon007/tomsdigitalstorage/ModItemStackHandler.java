@@ -7,8 +7,32 @@ import net.neoforged.neoforge.transfer.item.ItemStacksResourceHandler;
 import org.jetbrains.annotations.NotNull;
 
 public class ModItemStackHandler extends ItemStacksResourceHandler {
+    private final int minSize;
+
     public ModItemStackHandler(int size) {
         super(size);
+        this.minSize = size;
+    }
+
+    @Override
+    protected void setStacks(NonNullList<ItemStack> stacks) {
+        if (stacks.size() < minSize) {
+            NonNullList<ItemStack> padded = NonNullList.withSize(minSize, ItemStack.EMPTY);
+            for (int i = 0; i < stacks.size(); i++) padded.set(i, stacks.get(i));
+            super.setStacks(padded);
+            return;
+        }
+        super.setStacks(stacks);
+    }
+
+    @Override
+    public void deserialize(@NotNull net.minecraft.world.level.storage.ValueInput input) {
+        super.deserialize(input);
+        if (this.stacks.size() < minSize) {
+            NonNullList<ItemStack> padded = NonNullList.withSize(minSize, ItemStack.EMPTY);
+            for (int i = 0; i < this.stacks.size(); i++) padded.set(i, this.stacks.get(i));
+            setStacks(padded);
+        }
     }
 
     public void setSize(int size) {

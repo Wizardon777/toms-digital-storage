@@ -16,6 +16,7 @@ import org.jetbrains.annotations.NotNull;
 public class ProcessorMenu extends AbstractContainerMenu {
     private final ProcessorBlockEntity blockEntity;
     private final ContainerData data;
+    private final boolean advanced;
 
     public ProcessorMenu(int containerId, Inventory playerInv, FriendlyByteBuf extraData) {
         this(containerId, playerInv, getBlockEntity(playerInv, extraData.readBlockPos()));
@@ -31,10 +32,13 @@ public class ProcessorMenu extends AbstractContainerMenu {
     public ProcessorMenu(int containerId, Inventory playerInv, ProcessorBlockEntity be) {
         super(ModMenus.PROCESSOR_MENU.get(), containerId);
         this.blockEntity = be;
+        this.advanced = be != null && be.isAdvanced();
         this.data = be != null ? be.getContainerData() : new SimpleContainerData(9);
 
-        // Slots 0..7: 2x4 Punch Card Slots (x = 16 + col * 18, y = 26 + row * 18)
-        for (int r = 0; r < 2; r++) {
+        int rows = this.advanced ? 4 : 2;
+        int invOffsetY = this.advanced ? 36 : 0;
+
+        for (int r = 0; r < rows; r++) {
             for (int c = 0; c < 4; c++) {
                 int idx = c + r * 4;
                 this.addSlot(new ResourceHandlerSlot(be.getCards(), be.getCards()::set, idx, 16 + c * 18, 26 + r * 18) {
@@ -51,7 +55,7 @@ public class ProcessorMenu extends AbstractContainerMenu {
             }
         }
 
-        // Slot 8: Overclock Upgrade Slot (x = 148, y = 26)
+        // Overclock Upgrade Slot
         this.addSlot(new ResourceHandlerSlot(be.getUpgrades(), be.getUpgrades()::set, 0, 148, 26) {
             @Override
             public boolean mayPlace(@NotNull ItemStack stack) {
@@ -64,24 +68,29 @@ public class ProcessorMenu extends AbstractContainerMenu {
             }
         });
 
-        // Player Inventory (9..35)
+        this.addSlot(new ResourceHandlerSlot(be.getUpgrades(), be.getUpgrades()::set, 1, 148, 44) {
+            @Override public boolean mayPlace(@NotNull ItemStack s) { return s.getItem() instanceof ParallelUpgradeItem; }
+            @Override public int getMaxStackSize() { return 4; }
+        });
+
+        // Player Inventory
         for (int r = 0; r < 3; r++) {
             for (int c = 0; c < 9; c++) {
-                this.addSlot(new Slot(playerInv, c + r * 9 + 9, 8 + c * 18, 94 + r * 18));
+                this.addSlot(new Slot(playerInv, c + r * 9 + 9, 8 + c * 18, 94 + invOffsetY + r * 18));
             }
         }
 
-        // Player Hotbar (36..44)
+        // Player Hotbar
         for (int c = 0; c < 9; c++) {
-            this.addSlot(new Slot(playerInv, c, 8 + c * 18, 152));
+            this.addSlot(new Slot(playerInv, c, 8 + c * 18, 152 + invOffsetY));
         }
 
         this.addDataSlots(this.data);
     }
 
-    public ProcessorBlockEntity getBlockEntity() {
-        return blockEntity;
-    }
+    public ProcessorBlockEntity getBlockEntity() { return blockEntity; }
+    public boolean isAdvanced() { return advanced; }
+    public int getCardSlotCount() { return advanced ? 16 : 8; }
 
     public int getProgress() { return data.get(0); }
     public int getMaxProgress() { return Math.max(1, data.get(1)); }
@@ -99,33 +108,32 @@ public class ProcessorMenu extends AbstractContainerMenu {
         if (!slot.hasItem()) return ItemStack.EMPTY;
         ItemStack stack = slot.getItem();
         ItemStack copy = stack.copy();
+        int cardSlots = getCardSlotCount();
+        int upgradeSlot = cardSlots;
+        int invStart = cardSlots + 2;
+        int invEnd = invStart + 36;
 
-        if (index < 9) {
-            if (!this.moveItemStackTo(stack, 9, 45, true)) {
-                return ItemStack.EMPTY;
-            }
+        if (index < invStart) {
+            if (!this.moveItemStackTo(stack, invStart, invEnd, true)) return ItemStack.EMPTY;
         } else if (stack.getItem() instanceof PunchCardItem) {
-            if (!this.moveItemStackTo(stack, 0, 8, false)) {
-                return ItemStack.EMPTY;
-            }
+            if (!this.moveItemStackTo(stack, 0, cardSlots, false)) return ItemStack.EMPTY;
         } else if (stack.getItem() instanceof OverclockUpgradeItem) {
-            if (!this.moveItemStackTo(stack, 8, 9, false)) {
-                return ItemStack.EMPTY;
-            }
+            if (!this.moveItemStackTo(stack, upgradeSlot, upgradeSlot + 1, false)) return ItemStack.EMPTY;
+        } else if (stack.getItem() instanceof ParallelUpgradeItem) {
+            if (!this.moveItemStackTo(stack, upgradeSlot + 1, upgradeSlot + 2, false)) return ItemStack.EMPTY;
         } else {
             return ItemStack.EMPTY;
         }
 
-        if (stack.isEmpty()) {
-            slot.set(ItemStack.EMPTY);
-        } else {
-            slot.setChanged();
-        }
+        if (stack.isEmpty()) slot.set(ItemStack.EMPTY);
+        else slot.setChanged();
         return copy;
     }
 
     @Override
     public boolean stillValid(@NotNull Player player) {
-        return stillValid(ContainerLevelAccess.create(blockEntity.getLevel(), blockEntity.getBlockPos()), player, ModBlocks.PROCESSOR.get());
+        if (blockEntity == null || blockEntity.getLevel() == null) return false;
+        return stillValid(ContainerLevelAccess.create(blockEntity.getLevel(), blockEntity.getBlockPos()),
+            player, advanced ? ModBlocks.ADVANCED_PROCESSOR.get() : ModBlocks.PROCESSOR.get());
     }
 }

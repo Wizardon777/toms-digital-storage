@@ -60,6 +60,12 @@ public class DiskManagerScreen extends AbstractContainerScreen<DiskManagerMenu> 
         ModGuiHelper.drawRoundedPanel(graphics, this.leftPos, this.topPos, this.imageWidth, this.imageHeight);
         graphics.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, this.leftPos + 4, this.topPos + 4, 4, 4, this.imageWidth - 8, this.imageHeight - 8, 256, 256);
 
+        int ux = this.leftPos + 149;
+        int uy = this.topPos + 34;
+        graphics.fill(ux, uy, ux + 18, uy + 18, 0xFF373737);
+        graphics.fill(ux + 1, uy + 1, ux + 18, uy + 18, 0xFFFFFFFF);
+        graphics.fill(ux + 1, uy + 1, ux + 17, uy + 17, 0xFF8B8B8B);
+
         int ax = this.leftPos + 76;
         int ay = this.topPos + 35;
         int aw = 24;
@@ -111,9 +117,21 @@ public class DiskManagerScreen extends AbstractContainerScreen<DiskManagerMenu> 
             graphics.text(this.font, Component.literal(status), bx + 4, by + 1, 0xFFFF5555, false);
         }
 
-        // Hover tooltip on the center progress bar
         int relX = mouseX - this.leftPos;
         int relY = mouseY - this.topPos;
+        if (relX >= 149 && relX < 167 && relY >= 34 && relY < 52 && this.menu.slots.get(2).getItem().isEmpty()) {
+            graphics.setComponentTooltipForNextFrame(
+                this.font,
+                List.of(
+                    Component.literal("Overclock Upgrade Slot").withStyle(ChatFormatting.GOLD),
+                    Component.literal("Speed: 1x -> 2x -> 4x -> 8x -> 16x").withStyle(ChatFormatting.GRAY)
+                ),
+                mouseX,
+                mouseY
+            );
+        }
+
+        // Hover tooltip on the center progress bar
         if (relX >= 76 && relX < 100 && relY >= 35 && relY < 51) {
             if (this.menu.isTransferring()) {
                 int total = this.menu.getTotalBatchItems();

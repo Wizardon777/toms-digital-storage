@@ -86,6 +86,7 @@ public class JeiCompat implements IModPlugin {
     @Override
     public void registerRecipeCatalysts(@NotNull mezz.jei.api.registration.IRecipeCatalystRegistration registration) {
         registration.addCraftingStation(RecipeTypes.CRAFTING, ModBlocks.PROCESSOR.get().asItem().getDefaultInstance());
+        registration.addCraftingStation(RecipeTypes.CRAFTING, ModBlocks.ADVANCED_PROCESSOR.get().asItem().getDefaultInstance());
         registration.addCraftingStation(RecipeTypes.CRAFTING, ModItems.PROGRAMMER.get().getDefaultInstance());
     }
     @Override
@@ -148,17 +149,17 @@ public class JeiCompat implements IModPlugin {
                 }
                 if (!resolvedFluid.isEmpty() && m.isProcessingMode()) {
                     final FluidStack fluidToDrop = resolvedFluid.copy();
-                    for (int i = 0; i < ProgrammerMenu.FLUID_IN_SLOTS; i++) {
-                        final int idx = i;
-                        Rect2i area = new Rect2i(left + ProgrammerScreen.getFluidSlotX(false, i), top + ProgrammerScreen.getFluidSlotY(false, i), 18, 18);
+                    for (int i = 0; i < 9; i++) {
+                        final int visIdx = i;
+                        Rect2i area = new Rect2i(left + ProgrammerScreen.getUnifiedSlotX(false, i), top + ProgrammerScreen.getUnifiedSlotY(false, i), 18, 18);
                         targets.add(new Target<>() {
                             @Override public @NotNull Rect2i getArea() { return area; }
-                            @Override public void accept(@NotNull I ing) { ProgrammerActionPayload.sendSetFluidSlot(false, idx, fluidToDrop.copy()); }
+                            @Override public void accept(@NotNull I ing) { ProgrammerActionPayload.sendSetFluidSlot(false, m.getScrollRow() * 3 + visIdx, fluidToDrop.copy()); }
                         });
                     }
-                    for (int i = 0; i < ProgrammerMenu.FLUID_OUT_SLOTS; i++) {
+                    for (int i = 0; i < ProgrammerMenu.OUTPUT_SLOTS; i++) {
                         final int idx = i;
-                        Rect2i area = new Rect2i(left + ProgrammerScreen.getFluidSlotX(true, i), top + ProgrammerScreen.getFluidSlotY(true, i), 18, 18);
+                        Rect2i area = new Rect2i(left + ProgrammerScreen.getUnifiedSlotX(true, i), top + ProgrammerScreen.getUnifiedSlotY(true, i), 18, 18);
                         targets.add(new Target<>() {
                             @Override public @NotNull Rect2i getArea() { return area; }
                             @Override public void accept(@NotNull I ing) { ProgrammerActionPayload.sendSetFluidSlot(true, idx, fluidToDrop.copy()); }
@@ -167,23 +168,22 @@ public class JeiCompat implements IModPlugin {
                 }
                 if (optStack.isEmpty() || optStack.get().isEmpty()) return targets;
                 ItemStack dropped = optStack.get().copyWithCount(1);
-                int inCount = m.isProcessingMode() ? ProgrammerMenu.INPUT_SLOTS : 9;
-                for (int i = 0; i < inCount; i++) {
-                    final int idx = i;
-                    int sx = m.isProcessingMode() ? (8 + (i % 6) * 18) : (34 + (i % 3) * 18);
-                    int sy = m.isProcessingMode() ? (22 + (i / 6) * 18) : (22 + (i / 3) * 18);
+                for (int i = 0; i < 9; i++) {
+                    final int visIdx = i;
+                    int sx = 18 + (i % 3) * 18;
+                    int sy = 22 + (i / 3) * 18;
                     Rect2i area = new Rect2i(left + sx - 1, top + sy - 1, 18, 18);
                     targets.add(new Target<>() {
-                        @Override public @NotNull Rect2i getArea() { return area; }
-                        @Override public void accept(@NotNull I ing) {
-                            sendGhostItemDrop(m, idx, dropped);
-                        }
-                    });
-                }
+@Override public @NotNull Rect2i getArea() { return area; }
+@Override public void accept(@NotNull I ing) {
+sendGhostItemDrop(m, m.isProcessingMode() ? (m.getScrollRow() * 3 + visIdx) : visIdx, dropped);
+}
+});
+}
                 int outCount = m.isProcessingMode() ? ProgrammerMenu.OUTPUT_SLOTS : 1;
                 for (int i = 0; i < outCount; i++) {
-                    final int idx = 18 + i;
-                    int sx = m.isProcessingMode() ? 132 : 122;
+                    final int idx = 81 + i;
+                    int sx = m.isProcessingMode() ? 110 : 102;
                     int sy = m.isProcessingMode() ? (22 + i * 18) : 40;
                     Rect2i area = new Rect2i(left + sx - 1, top + sy - 1, 18, 18);
                     targets.add(new Target<>() {
@@ -333,22 +333,8 @@ public class JeiCompat implements IModPlugin {
     }
 
     private static void sendGhostItemDrop(ProgrammerMenu m, int targetSlot, ItemStack dropped) {
-        List<ItemStack> grid = new ArrayList<>();
-        List<Integer> inCnts = new ArrayList<>();
-        for (int i = 0; i < ProgrammerMenu.INPUT_SLOTS; i++) {
-            if (i == targetSlot) { grid.add(dropped.copy()); inCnts.add(1); }
-            else { ItemStack s = m.getSlot(i).getItem(); grid.add(s.copy()); inCnts.add(m.getDisplayInputCount(i)); }
-        }
-        List<ItemStack> outs = new ArrayList<>();
-        List<Integer> outCnts = new ArrayList<>();
-        for (int i = 0; i < ProgrammerMenu.OUTPUT_SLOTS; i++) {
-            if (18 + i == targetSlot) { outs.add(dropped.copy()); outCnts.add(1); }
-            else { ItemStack s = m.getSlot(18 + i).getItem(); outs.add(s.copy()); outCnts.add(m.getDisplayOutputCount(i)); }
-        }
-        List<FluidStack> fIns = new ArrayList<>();
-        for (int i = 0; i < ProgrammerMenu.FLUID_IN_SLOTS; i++) fIns.add(m.getFluidInput(i));
-        List<FluidStack> fOuts = new ArrayList<>();
-        for (int i = 0; i < ProgrammerMenu.FLUID_OUT_SLOTS; i++) fOuts.add(m.getFluidOutput(i));
-        ProgrammerActionPayload.sendJeiTransfer(m.isProcessingMode(), grid, inCnts, outs, outCnts, fIns, fOuts);
+        boolean isOut = targetSlot >= 81;
+        int localIdx = isOut ? (targetSlot - 81) : targetSlot;
+        ProgrammerActionPayload.sendSetGhostItem(isOut, localIdx, dropped.copyWithCount(1));
     }
 }

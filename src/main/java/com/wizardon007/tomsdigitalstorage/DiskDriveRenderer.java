@@ -34,6 +34,29 @@ public class DiskDriveRenderer implements BlockEntityRenderer<DiskDriveBlockEnti
         state.facing = be.getBlockState().getValue(HorizontalDirectionalBlock.FACING);
         System.arraycopy(be.getLedStates(), 0, state.leds, 0, 8);
         System.arraycopy(be.getDiskTypes(), 0, state.diskTypes, 0, 8);
+        long posSeed = be.getBlockPos().asLong() * 6364136223846793005L;
+        long now = System.currentTimeMillis() + ((posSeed >>> 48) & 0xFFFL);
+        long cycleLen = 2500L;
+        long epoch = now / cycleLen;
+        long phase = now % cycleLen;
+        if (phase < 160L) {
+            int[] active = new int[8];
+            int count = 0;
+            for (int i = 0; i < 8; i++) {
+                if (state.leds[i] != DiskLedState.EMPTY) active[count++] = i;
+            }
+            if (count > 0) {
+                long mix = (epoch * 0x9E3779B97F4A7C15L) ^ posSeed;
+                mix ^= (mix >>> 30);
+                mix *= 0xBF58476D1CE4E5B9L;
+                mix ^= (mix >>> 27);
+                state.blinkSlot = active[(int) Math.floorMod(mix, count)];
+            } else {
+                state.blinkSlot = -1;
+            }
+        } else {
+            state.blinkSlot = -1;
+        }
     }
 
     @Override
@@ -61,7 +84,7 @@ public class DiskDriveRenderer implements BlockEntityRenderer<DiskDriveBlockEnti
                         float ly2 = y1 + (1.0f / 16.0f);
                         float lz = 1.002f;
 
-                        int color = led.getColor();
+                        int color = (idx == state.blinkSlot) ? 0xFF14181C : led.getColor();
                         consumer.addVertex(matrix, lx1, y1, lz).setColor(color).setUv(0, 1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightCoordsUtil.FULL_BRIGHT).setNormal(pose, 0, 0, 1);
                         consumer.addVertex(matrix, lx2, y1, lz).setColor(color).setUv(1, 1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightCoordsUtil.FULL_BRIGHT).setNormal(pose, 0, 0, 1);
                         consumer.addVertex(matrix, lx2, ly2, lz).setColor(color).setUv(1, 0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightCoordsUtil.FULL_BRIGHT).setNormal(pose, 0, 0, 1);

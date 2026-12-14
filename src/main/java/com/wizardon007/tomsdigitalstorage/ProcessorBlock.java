@@ -24,11 +24,15 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 public class ProcessorBlock extends DirectionalBlock implements EntityBlock, IInventoryCable {
-    public static final MapCodec<ProcessorBlock> CODEC = simpleCodec(ProcessorBlock::new);
+    public static final MapCodec<ProcessorBlock> CODEC = simpleCodec(p -> new ProcessorBlock(p, false));
+    private final boolean advanced;
     public static final BooleanProperty ACTIVE = BooleanProperty.create("active");
 
-    public ProcessorBlock(Properties properties) {
+    public ProcessorBlock(Properties properties) { this(properties, false); }
+
+    public ProcessorBlock(Properties properties, boolean advanced) {
         super(properties);
+        this.advanced = advanced;
         this.registerDefaultState(this.stateDefinition.any()
             .setValue(FACING, Direction.NORTH)
             .setValue(ACTIVE, false));
@@ -108,6 +112,8 @@ public class ProcessorBlock extends DirectionalBlock implements EntityBlock, IIn
     public boolean canConnectFrom(BlockState state, Direction dir) {
         return true;
     }
+
+    public boolean isAdvanced() { return advanced; }
 
     @Override
     public boolean isFunctionalNode() {

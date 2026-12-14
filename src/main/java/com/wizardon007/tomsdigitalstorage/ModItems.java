@@ -40,10 +40,16 @@ public class ModItems {
         ITEMS.registerItem("punch_card", PunchCardItem::new);
     public static final DeferredItem<OverclockUpgradeItem> OVERCLOCK_UPGRADE =
         ITEMS.registerItem("overclock_upgrade", OverclockUpgradeItem::new);
+
+    public static final DeferredItem<ParallelUpgradeItem> PARALLEL_UPGRADE =
+      ITEMS.registerItem("parallel_upgrade", ParallelUpgradeItem::new);
     public static final DeferredItem<ProgrammerItem> PROGRAMMER =
         ITEMS.registerItem("programmer", ProgrammerItem::new);
     public static final DeferredItem<BlockItem> PROCESSOR =
     	ITEMS.registerSimpleBlockItem("processor", ModBlocks.PROCESSOR);
+
+    public static final DeferredItem<BlockItem> ADVANCED_PROCESSOR =
+      ITEMS.registerSimpleBlockItem("advanced_processor", ModBlocks.ADVANCED_PROCESSOR);
 
     // Storage Parts
     public static final DeferredItem<Item> PART_1K = ITEMS.registerSimpleItem("1k_storage_part");

@@ -31,6 +31,7 @@ public class ProgrammerScreen extends AbstractContainerScreen<ProgrammerMenu> {
 
     // Inline Amount Editor state (middle-click any item or fluid slot in Processing mode)
     private boolean editingAmount = false;
+    private boolean draggingScrollbar = false;
     private boolean editingFluid = false;
     private boolean editingOutput = false;
     private int editingSlotIndex = 0;
@@ -38,17 +39,17 @@ public class ProgrammerScreen extends AbstractContainerScreen<ProgrammerMenu> {
     private final List<Button> popupButtons = new ArrayList<>();
 
     public ProgrammerScreen(ProgrammerMenu menu, Inventory inv, Component title) {
-        super(menu, inv, title, 224, 192);
-        this.inventoryLabelX = 32;
+        super(menu, inv, title, 176, 192);
+        this.inventoryLabelX = 8;
         this.inventoryLabelY = 99;
     }
 
-    public static int getFluidSlotX(boolean isOut, int idx) {
-        return isOut ? 198 : (162 + (idx % 2) * 18);
+    public static int getUnifiedSlotX(boolean isOut, int visIdx) {
+        return isOut ? 109 : (17 + (visIdx % 3) * 18);
     }
 
-    public static int getFluidSlotY(boolean isOut, int idx) {
-        return isOut ? (42 + idx * 18) : (42 + (idx / 2) * 18);
+    public static int getUnifiedSlotY(boolean isOut, int visIdx) {
+        return isOut ? (21 + visIdx * 18) : (21 + (visIdx / 3) * 18);
     }
     @Override
     protected void init() {
@@ -56,18 +57,18 @@ public class ProgrammerScreen extends AbstractContainerScreen<ProgrammerMenu> {
         int left = this.leftPos, top = this.topPos;
         this.modeBtn = addRenderableWidget(Button.builder(getModeLabel(), b -> {
             ProgrammerActionPayload.sendToggleMode(!this.menu.isProcessingMode());
-        }).bounds(left + 124, top + 6, 70, 14).build());
+        }).bounds(left + 98, top + 6, 70, 14).build());
         this.tagSubstBtn = addRenderableWidget(Button.builder(getTagSubstLabel(), b -> {
             ProgrammerActionPayload.sendToggleTagSubst(!this.menu.isAllowTagSubstitution());
-        }).bounds(left + 7, top + 82, 58, 15).build());
+        }).bounds(left + 8, top + 81, 72, 15).build());
         this.encodeBtn = addRenderableWidget(Button.builder(Component.literal("Encode"), b -> {
             ProgrammerActionPayload.sendEncode();
-        }).bounds(left + 132, top + 82, 46, 15).build());
+        }).bounds(left + 84, top + 81, 44, 15).build());
         this.clearBtn = addRenderableWidget(Button.builder(Component.literal("Clear"), b -> {
             ProgrammerActionPayload.sendClear();
-        }).bounds(left + 180, top + 82, 36, 15).build());
+        }).bounds(left + 130, top + 81, 38, 15).build());
 
-        this.amountBox = new EditBox(this.font, left + 72, top + 46, 80, 16, Component.literal("Amount"));
+        this.amountBox = new EditBox(this.font, left + 48, top + 46, 80, 16, Component.literal("Amount"));
         this.amountBox.setMaxLength(8);
         this.amountBox.setFilter(s -> s.matches("\\d*"));
         this.amountBox.visible = false;
@@ -85,13 +86,13 @@ public class ProgrammerScreen extends AbstractContainerScreen<ProgrammerMenu> {
             final int delta = steps[i];
             String lbl = (delta > 0 ? "+" : "") + delta;
             Button stepBtn = addRenderableWidget(Button.builder(Component.literal(lbl), b -> adjustPopupAmount(delta))
-                .bounds(left + 44 + i * 35, top + 65, 33, 14).build());
+                .bounds(left + 20 + i * 35, top + 65, 33, 14).build());
             popupButtons.add(stepBtn);
         }
         popupButtons.add(addRenderableWidget(Button.builder(Component.literal("Set"), b -> applyAmountEditor())
-            .bounds(left + 72, top + 82, 38, 14).build()));
+            .bounds(left + 48, top + 82, 38, 14).build()));
         popupButtons.add(addRenderableWidget(Button.builder(Component.literal("Cancel"), b -> closeAmountEditor())
-            .bounds(left + 114, top + 82, 42, 14).build()));
+            .bounds(left + 90, top + 82, 42, 14).build()));
     }
 
     private void adjustPopupAmount(int delta) {
@@ -161,43 +162,56 @@ public class ProgrammerScreen extends AbstractContainerScreen<ProgrammerMenu> {
         ModGuiHelper.drawRoundedPanel(graphics, left, top, this.imageWidth, this.imageHeight);
 
         if (this.menu.isProcessingMode()) {
-            for (int i = 0; i < ProgrammerMenu.INPUT_SLOTS; i++) {
-                drawSlotBox(graphics, left + 7 + (i % 6) * 18, top + 21 + (i / 6) * 18);
+            int base = this.menu.getScrollRow() * 3;
+            for (int i = 0; i < 9; i++) {
+                drawUnifiedSlotBox(graphics, left + getUnifiedSlotX(false, i), top + getUnifiedSlotY(false, i), this.menu.getFluidInput(base + i));
             }
-            graphics.text(this.font, "→", left + 118, top + 44, 0xFF404040, false);
+            // Clickable & draggable scrollbar track & thumb (matching Processors GUI style)
+            int sx = left + 73, sy = top + 21, sw = 12, sh = 54;
+            graphics.fill(sx, sy, sx + sw, sy + sh, 0xFF373737);
+            graphics.fill(sx + 1, sy + 1, sx + sw, sy + sh, 0xFFFFFFFF);
+            graphics.fill(sx + 1, sy + 1, sx + sw - 1, sy + sh - 1, 0xFF8B8B8B);
+            int thumbH = 15;
+            int innerH = sh - 2;
+            int thumbY = sy + 1 + (int) ((innerH - thumbH) * (this.menu.getScrollRow() / (float) ProgrammerMenu.MAX_SCROLL_ROW));
+            int tx = sx + 1, tw = sw - 2;
+            graphics.fill(tx, thumbY, tx + tw, thumbY + thumbH, 0xFFC6C6C6);
+            graphics.fill(tx, thumbY, tx + tw - 1, thumbY + 1, 0xFFFFFFFF);
+            graphics.fill(tx, thumbY, tx + 1, thumbY + thumbH - 1, 0xFFFFFFFF);
+            graphics.fill(tx + 1, thumbY + thumbH - 1, tx + tw, thumbY + thumbH, 0xFF555555);
+            graphics.fill(tx + tw - 1, thumbY + 1, tx + tw, thumbY + thumbH, 0xFF555555);
+            for (int gy = thumbY + 4; gy <= thumbY + thumbH - 5; gy += 2) {
+                graphics.fill(tx + 2, gy, tx + tw - 2, gy + 1, 0xFF555555);
+            }
+
+            graphics.text(this.font, "→", left + 91, top + 44, 0xFF404040, false);
             for (int i = 0; i < ProgrammerMenu.OUTPUT_SLOTS; i++) {
-                drawSlotBox(graphics, left + 131, top + 21 + i * 18);
-            }
-            for (int i = 0; i < ProgrammerMenu.FLUID_IN_SLOTS; i++) {
-                drawFluidSlotBox(graphics, left + getFluidSlotX(false, i), top + getFluidSlotY(false, i), this.menu.getFluidInput(i), "IN" + (i + 1));
-            }
-            for (int i = 0; i < ProgrammerMenu.FLUID_OUT_SLOTS; i++) {
-                drawFluidSlotBox(graphics, left + getFluidSlotX(true, i), top + getFluidSlotY(true, i), this.menu.getFluidOutput(i), "OUT" + (i + 1));
+                drawUnifiedSlotBox(graphics, left + getUnifiedSlotX(true, i), top + getUnifiedSlotY(true, i), this.menu.getFluidOutput(i));
             }
         } else {
             for (int r = 0; r < 3; r++) {
                 for (int c = 0; c < 3; c++) {
-                    drawSlotBox(graphics, left + 33 + c * 18, top + 21 + r * 18);
+                    drawSlotBox(graphics, left + 17 + c * 18, top + 21 + r * 18);
                 }
             }
-            graphics.text(this.font, "→", left + 98, top + 44, 0xFF404040, false);
-            drawSlotBox(graphics, left + 121, top + 39);
+            graphics.text(this.font, "→", left + 82, top + 44, 0xFF404040, false);
+            drawSlotBox(graphics, left + 101, top + 39);
         }
 
         // Punch Card Slot
-        drawSlotBox(graphics, left + 198, top + 19);
+        drawSlotBox(graphics, left + 149, top + 21);
 
         // Player Inventory & Hotbar
         for (int r = 0; r < 3; r++) {
-            for (int c = 0; c < 9; c++) drawSlotBox(graphics, left + 31 + c * 18, top + 109 + r * 18);
+            for (int c = 0; c < 9; c++) drawSlotBox(graphics, left + 7 + c * 18, top + 109 + r * 18);
         }
-        for (int c = 0; c < 9; c++) drawSlotBox(graphics, left + 31 + c * 18, top + 167);
+        for (int c = 0; c < 9; c++) drawSlotBox(graphics, left + 7 + c * 18, top + 167);
     }
-    private void drawFluidSlotBox(GuiGraphicsExtractor graphics, int x, int y, FluidStack fluid, String tag) {
+    private void drawUnifiedSlotBox(GuiGraphicsExtractor graphics, int x, int y, FluidStack fluid) {
         drawSlotBox(graphics, x, y);
-        graphics.fill(x, y, x + 18, y + 1, 0xFF3182CE);
-        graphics.fill(x, y + 17, x + 18, y + 18, 0xFF3182CE);
         if (!fluid.isEmpty()) {
+            graphics.fill(x, y, x + 18, y + 1, 0xFF3182CE);
+            graphics.fill(x, y + 17, x + 18, y + 18, 0xFF3182CE);
             Fluid f = fluid.getFluid();
             var model = Minecraft.getInstance().getModelManager().getFluidStateModelSet().get(f.defaultFluidState());
             TextureAtlasSprite sprite = model.stillMaterial().sprite();
@@ -209,12 +223,6 @@ public class ProgrammerScreen extends AbstractContainerScreen<ProgrammerMenu> {
             graphics.pose().translate(x + 17, y + 11);
             graphics.pose().scale(0.55f, 0.55f);
             graphics.text(this.font, label, -this.font.width(label), 0, 0xFFFFFFFF, true);
-            graphics.pose().popMatrix();
-        } else {
-            graphics.pose().pushMatrix();
-            graphics.pose().translate(x + 9, y + 6);
-            graphics.pose().scale(0.5f, 0.5f);
-            graphics.text(this.font, tag, -this.font.width(tag) / 2, 0, 0xFF4A5568, false);
             graphics.pose().popMatrix();
         }
     }
@@ -240,6 +248,22 @@ public class ProgrammerScreen extends AbstractContainerScreen<ProgrammerMenu> {
         graphics.fill(x + 17, y + 1, x + 18, y + 18, 0xFFFFFFFF);
     }
     @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (this.menu.isProcessingMode() && !editingAmount) {
+            int gx = leftPos + 17, gy = topPos + 21;
+            if (mouseX >= gx && mouseX < gx + 68 && mouseY >= gy && mouseY < gy + 54) {
+                int next = Math.max(0, Math.min(ProgrammerMenu.MAX_SCROLL_ROW, this.menu.getScrollRow() + (scrollY > 0 ? -1 : 1)));
+                if (next != this.menu.getScrollRow()) {
+                    this.menu.setScrollRow(next);
+                    ProgrammerActionPayload.sendSetScroll(next);
+                }
+                return true;
+            }
+        }
+        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+    }
+
+    @Override
     public boolean keyPressed(@NotNull KeyEvent event) {
         if (editingAmount) {
             if (event.key() == GLFW.GLFW_KEY_ENTER || event.key() == GLFW.GLFW_KEY_KP_ENTER) {
@@ -261,37 +285,41 @@ public class ProgrammerScreen extends AbstractContainerScreen<ProgrammerMenu> {
         if (editingAmount) {
             return super.mouseClicked(event, doubleClick);
         }
-        if (this.menu.isProcessingMode()) {
-            double mx = event.x(), my = event.y();
-            int btn = event.button();
-            boolean openEditor = (btn == 2) || (btn == 0 && Minecraft.getInstance().hasShiftDown());
-
-            // Check 4 Fluid Inputs & 2 Fluid Outputs
-            for (int i = 0; i < ProgrammerMenu.FLUID_IN_SLOTS; i++) {
-                int fx = leftPos + getFluidSlotX(false, i), fy = topPos + getFluidSlotY(false, i);
-                if (mx >= fx && mx < fx + 18 && my >= fy && my < fy + 18) {
-                    if (openEditor && !menu.getFluidInput(i).isEmpty()) openAmountEditor(true, false, i, menu.getFluidInput(i).getAmount());
-                    else handleFluidSlotClick(false, i, btn);
-                    return true;
-                }
-            }
-            for (int i = 0; i < ProgrammerMenu.FLUID_OUT_SLOTS; i++) {
-                int fx = leftPos + getFluidSlotX(true, i), fy = topPos + getFluidSlotY(true, i);
-                if (mx >= fx && mx < fx + 18 && my >= fy && my < fy + 18) {
-                    if (openEditor && !menu.getFluidOutput(i).isEmpty()) openAmountEditor(true, true, i, menu.getFluidOutput(i).getAmount());
-                    else handleFluidSlotClick(true, i, btn);
-                    return true;
-                }
-            }
-
-            // Middle-click / Shift-click on any Item Input (0..17) or Item Output (18..20) opens Amount Editor
-            if (openEditor && this.hoveredSlot != null && this.hoveredSlot.index >= 0 && this.hoveredSlot.index < 21 && this.hoveredSlot.hasItem()) {
-                boolean isOut = this.hoveredSlot.index >= 18;
-                int localIdx = isOut ? (this.hoveredSlot.index - 18) : this.hoveredSlot.index;
-                int cur = isOut ? menu.getDisplayOutputCount(localIdx) : menu.getDisplayInputCount(localIdx);
-                openAmountEditor(false, isOut, localIdx, cur);
+        if (this.menu.isProcessingMode() && event.button() == 0) {
+            int sx = leftPos + 73, sy = topPos + 21, sw = 12, sh = 54;
+            if (event.x() >= sx && event.x() < sx + sw && event.y() >= sy && event.y() < sy + sh) {
+                this.draggingScrollbar = true;
+                updateScrollFromMouseY(event.y());
                 return true;
             }
+        }
+        if (this.menu.isAllowTagSubstitution() && event.button() == 1 && Minecraft.getInstance().hasShiftDown() && this.hoveredSlot != null && this.hoveredSlot.hasItem()) {
+            int idx = this.hoveredSlot.index;
+            int inputIdx = (this.menu.isProcessingMode() && idx >= 0 && idx < 9) ? (this.menu.getScrollRow() * 3 + idx) : (!this.menu.isProcessingMode() && idx >= 58 && idx <= 66 ? (idx - 58) : -1);
+            if (inputIdx >= 0 && PunchCardData.getCandidateTags(this.hoveredSlot.getItem()).size() > 1) {
+                ProgrammerActionPayload.sendCycleTag(inputIdx);
+                return true;
+            }
+        }
+        if (this.menu.isProcessingMode() && this.hoveredSlot != null && ((this.hoveredSlot.index >= 0 && this.hoveredSlot.index < 9) || (this.hoveredSlot.index >= 18 && this.hoveredSlot.index < 21))) {
+            int btn = event.button();
+            boolean isOut = this.hoveredSlot.index >= 18;
+            int localIdx = isOut ? (this.hoveredSlot.index - 18) : (this.menu.getScrollRow() * 3 + this.hoveredSlot.index);
+            FluidStack curFluid = isOut ? menu.getFluidOutput(localIdx) : menu.getFluidInput(localIdx);
+            boolean openEditor = (btn == 2) || (btn == 0 && Minecraft.getInstance().hasShiftDown());
+
+            if (openEditor) {
+                if (!curFluid.isEmpty()) { openAmountEditor(true, isOut, localIdx, curFluid.getAmount()); return true; }
+                if (this.hoveredSlot.hasItem()) {
+                    openAmountEditor(false, isOut, localIdx, isOut ? menu.getDisplayOutputCount(localIdx) : menu.getDisplayInputCount(localIdx));
+                    return true;
+                }
+            }
+            ItemStack carried = this.menu.getCarried();
+            if (!carried.isEmpty()) {
+                Fluid extracted = FluidHopperBlockEntity.extractFluidFromFilterItem(carried);
+                if (extracted != null && extracted != Fluids.EMPTY) { handleFluidSlotClick(isOut, localIdx, btn); return true; }
+            } else if (!curFluid.isEmpty()) { handleFluidSlotClick(isOut, localIdx, btn); return true; }
         }
         return super.mouseClicked(event, doubleClick);
     }
@@ -319,10 +347,12 @@ public class ProgrammerScreen extends AbstractContainerScreen<ProgrammerMenu> {
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
 
         if (this.menu.isProcessingMode()) {
+            int base = menu.getScrollRow() * 3;
             for (int i = 0; i < 21; i++) {
+                if (i >= 9 && i < 18) continue;
                 Slot s = this.menu.slots.get(i);
                 if (!s.hasItem() || s.x < 0) continue;
-                int exact = (i < 18) ? menu.getDisplayInputCount(i) : menu.getDisplayOutputCount(i - 18);
+                int exact = (i < 9) ? menu.getDisplayInputCount(base + i) : menu.getDisplayOutputCount(i - 18);
                 if (exact > 64) {
                     String lbl = formatItemCount(exact);
                     graphics.pose().pushMatrix();
@@ -334,8 +364,7 @@ public class ProgrammerScreen extends AbstractContainerScreen<ProgrammerMenu> {
             }
         }
         if (this.menu.isAllowTagSubstitution()) {
-            int maxIn = this.menu.isProcessingMode() ? 18 : 9;
-            for (int i = 0; i < maxIn; i++) {
+            for (int i = 0; i < 9; i++) {
                 Slot s = this.menu.slots.get(this.menu.isProcessingMode() ? i : (58 + i));
                 if (!s.hasItem() || PunchCardData.resolvePrimaryTag(s.getItem()).isEmpty()) continue;
                 graphics.pose().pushMatrix();
@@ -347,15 +376,10 @@ public class ProgrammerScreen extends AbstractContainerScreen<ProgrammerMenu> {
         }
 
         if (editingAmount) {
-            int px = leftPos + 38, py = topPos + 30, pw = 148, ph = 72;
-            graphics.fill(px - 2, py - 2, px + pw + 2, py + ph + 2, 0xFF000000);
-            graphics.fill(px - 1, py - 1, px + pw + 1, py + ph + 1, 0xFFC6C6C6);
-            graphics.fill(px - 1, py - 1, px + pw, py, 0xFFFFFFFF);
-            graphics.fill(px - 1, py - 1, px, py + ph, 0xFFFFFFFF);
-            graphics.fill(px, py + ph, px + pw + 1, py + ph + 1, 0xFF555555);
-            graphics.fill(px + pw, py, px + pw + 1, py + ph + 1, 0xFF555555);
+            int px = leftPos + 12, py = topPos + 28, pw = 152, ph = 76;
+            ModGuiHelper.drawRoundedPanel(graphics, px, py, pw, ph);
             String title = editingFluid ? "Fluid Amount (mB)" : "Item Count";
-            graphics.text(this.font, title, px + (pw - this.font.width(title)) / 2, py + 5, 0xFF404040, false);
+            graphics.text(this.font, title, px + (pw - this.font.width(title)) / 2, py + 6, 0xFF404040, false);
             this.amountBox.extractRenderState(graphics, mouseX, mouseY, partialTick);
             for (Button b : popupButtons) {
                 b.extractRenderState(graphics, mouseX, mouseY, partialTick);
@@ -363,48 +387,79 @@ public class ProgrammerScreen extends AbstractContainerScreen<ProgrammerMenu> {
             return;
         }
 
-        if (this.menu.isProcessingMode()) {
-            for (int i = 0; i < ProgrammerMenu.FLUID_IN_SLOTS; i++) {
-                int fx = leftPos + getFluidSlotX(false, i), fy = topPos + getFluidSlotY(false, i);
-                if (mouseX >= fx && mouseX < fx + 18 && mouseY >= fy && mouseY < fy + 18) {
-                    renderFluidTooltip(graphics, mouseX, mouseY, menu.getFluidInput(i), "Fluid Input #" + (i + 1));
-                    return;
-                }
-            }
-            for (int i = 0; i < ProgrammerMenu.FLUID_OUT_SLOTS; i++) {
-                int fx = leftPos + getFluidSlotX(true, i), fy = topPos + getFluidSlotY(true, i);
-                if (mouseX >= fx && mouseX < fx + 18 && mouseY >= fy && mouseY < fy + 18) {
-                    renderFluidTooltip(graphics, mouseX, mouseY, menu.getFluidOutput(i), "Fluid Output #" + (i + 1));
-                    return;
-                }
-            }
-        }
-        if (this.menu.isProcessingMode() && this.hoveredSlot != null && this.hoveredSlot.index >= 0 && this.hoveredSlot.index < 21 && this.hoveredSlot.hasItem()) {
-            int exact = (this.hoveredSlot.index < 18)
-                ? menu.getDisplayInputCount(this.hoveredSlot.index)
-                : menu.getDisplayOutputCount(this.hoveredSlot.index - 18);
-            if (exact > 64) {
-                List<Component> lines = new ArrayList<>(this.getTooltipFromContainerItem(this.hoveredSlot.getItem()));
-                lines.add(Component.literal("Count: " + exact).withStyle(ChatFormatting.GREEN));
-                lines.add(Component.literal("Middle-Click / Shift-Click to edit").withStyle(ChatFormatting.DARK_GRAY));
-                graphics.setComponentTooltipForNextFrame(this.font, lines, mouseX, mouseY);
-                return;
-            }
-        }
-        if (this.menu.isAllowTagSubstitution() && this.hoveredSlot != null && this.hoveredSlot.hasItem()) {
-            int idx = this.hoveredSlot.index;
-            boolean isInputSlot = (this.menu.isProcessingMode() && idx >= 0 && idx < 18) || (!this.menu.isProcessingMode() && idx >= 58 && idx <= 66);
-            if (isInputSlot) {
-                String tag = PunchCardData.resolvePrimaryTag(this.hoveredSlot.getItem());
-                if (!tag.isEmpty()) {
-                    List<Component> lines = new ArrayList<>(this.getTooltipFromContainerItem(this.hoveredSlot.getItem()));
-                    lines.add(Component.literal("Accepts Tag: #" + tag).withStyle(ChatFormatting.GOLD));
-                    graphics.setComponentTooltipForNextFrame(this.font, lines, mouseX, mouseY);
-                    return;
-                }
-            }
+        if (this.menu.isProcessingMode() && this.hoveredSlot != null && ((this.hoveredSlot.index >= 0 && this.hoveredSlot.index < 9) || (this.hoveredSlot.index >= 18 && this.hoveredSlot.index < 21))) {
+            boolean isOut = this.hoveredSlot.index >= 18;
+            int localIdx = isOut ? (this.hoveredSlot.index - 18) : (menu.getScrollRow() * 3 + this.hoveredSlot.index);
+            FluidStack fs = isOut ? menu.getFluidOutput(localIdx) : menu.getFluidInput(localIdx);
+            if (!fs.isEmpty()) { renderFluidTooltip(graphics, mouseX, mouseY, fs, (isOut ? "Fluid Output #" : "Fluid Input #") + (localIdx + 1)); return; }
         }
         this.extractTooltip(graphics, mouseX, mouseY);
+    }
+
+    private void updateScrollFromMouseY(double mouseY) {
+        int sy = topPos + 22, sh = 52, thumbH = 15;
+        float ratio = (float) ((mouseY - sy - thumbH / 2.0) / (double) (sh - thumbH));
+        int next = Math.max(0, Math.min(ProgrammerMenu.MAX_SCROLL_ROW, Math.round(ratio * ProgrammerMenu.MAX_SCROLL_ROW)));
+        if (next != this.menu.getScrollRow()) {
+            this.menu.setScrollRow(next);
+            ProgrammerActionPayload.sendSetScroll(next);
+        }
+    }
+
+    @Override
+    public boolean mouseDragged(@NotNull MouseButtonEvent event, double dragX, double dragY) {
+        if (this.draggingScrollbar && this.menu.isProcessingMode()) {
+            updateScrollFromMouseY(event.y());
+            return true;
+        }
+        return super.mouseDragged(event, dragX, dragY);
+    }
+
+    @Override
+    public boolean mouseReleased(@NotNull MouseButtonEvent event) {
+        if (this.draggingScrollbar && event.button() == 0) {
+            this.draggingScrollbar = false;
+            return true;
+        }
+        return super.mouseReleased(event);
+    }
+
+    @Override
+    protected void extractTooltip(@NotNull GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+        if (editingAmount) return;
+        super.extractTooltip(graphics, mouseX, mouseY);
+    }
+
+    @Override
+    protected @NotNull List<Component> getTooltipFromContainerItem(@NotNull ItemStack stack) {
+        List<Component> lines = new ArrayList<>(super.getTooltipFromContainerItem(stack));
+        if (this.hoveredSlot != null && this.hoveredSlot.hasItem()) {
+            int idx = this.hoveredSlot.index;
+            if (this.menu.isProcessingMode() && ((idx >= 0 && idx < 9) || (idx >= 18 && idx < 21))) {
+                boolean isOut = idx >= 18;
+                int localIdx = isOut ? (idx - 18) : (menu.getScrollRow() * 3 + idx);
+                int exact = isOut ? menu.getDisplayOutputCount(localIdx) : menu.getDisplayInputCount(localIdx);
+                String header = (isOut ? "Item Output #" : "Item Input #") + (localIdx + 1) + ": ";
+                lines.set(0, Component.literal(header).withStyle(ChatFormatting.GRAY)
+                    .append(stack.getHoverName().copy().withStyle(ChatFormatting.AQUA)));
+                lines.add(1, Component.literal("Amount: " + exact).withStyle(ChatFormatting.WHITE));
+                lines.add(2, Component.literal("Middle-Click / Shift-Click to set count").withStyle(ChatFormatting.GOLD));
+                lines.add(3, Component.literal("Left-Click to clear, Right-Click +/- 1").withStyle(ChatFormatting.DARK_GRAY));
+            }
+            int inputIdx = (this.menu.isProcessingMode() && idx >= 0 && idx < 9) ? (menu.getScrollRow() * 3 + idx) : (!this.menu.isProcessingMode() && idx >= 58 && idx <= 66 ? (idx - 58) : -1);
+            if (this.menu.isAllowTagSubstitution() && inputIdx >= 0) {
+                List<String> tags = PunchCardData.getCandidateTags(stack);
+                if (!tags.isEmpty()) {
+                    int selIdx = menu.getSelectedInputTagIndex(inputIdx);
+                    String tag = tags.get(selIdx);
+                    lines.add(Component.literal("Active Tag: #" + tag + (tags.size() > 1 ? " (" + (selIdx + 1) + "/" + tags.size() + ")" : "")).withStyle(ChatFormatting.GOLD));
+                    if (tags.size() > 1) {
+                        lines.add(Component.literal("Shift+Right-Click to cycle tag").withStyle(ChatFormatting.DARK_GRAY));
+                    }
+                }
+            }
+        }
+        return lines;
     }
 
     private void renderFluidTooltip(GuiGraphicsExtractor graphics, int mouseX, int mouseY, FluidStack fluid, String header) {

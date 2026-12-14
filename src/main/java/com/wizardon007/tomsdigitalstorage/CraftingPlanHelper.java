@@ -140,11 +140,12 @@ public final class CraftingPlanHelper {
         return null;
     }
 
-    private static void addRawRequirement(List<RawRequirement> rawReqs, ItemStack item, long needed, long initialAvailable) {
+    private static void addRawRequirement(List<RawRequirement> rawReqs, ItemStack item, long needed, long initialAvailable, boolean allowTagSubst) {
         for (int i = 0; i < rawReqs.size(); i++) {
             RawRequirement existing = rawReqs.get(i);
-            if (ItemStack.isSameItemSameComponents(existing.stack(), item)) {
-                rawReqs.set(i, new RawRequirement(existing.stack(), existing.needed() + needed, existing.available()));
+            if (ItemStack.isSameItemSameComponents(existing.stack(), item)
+                || (allowTagSubst && PunchCardData.matchesIngredient(existing.stack(), item, true))) {
+                rawReqs.set(i, new RawRequirement(existing.stack(), existing.needed() + needed, Math.max(existing.available(), initialAvailable)));
                 return;
             }
         }
@@ -194,7 +195,7 @@ public final class CraftingPlanHelper {
                 poolEntry.available -= usedFromStock;
                 long initialTotal = Math.max(0L, initialLookup.count(req, pattern.allowTagSubstitution()));
                 if (initialTotal > 0) {
-                    addRawRequirement(rawReqs, req, usedFromStock, initialTotal);
+                    addRawRequirement(rawReqs, req, usedFromStock, initialTotal, pattern.allowTagSubstitution());
                 }
             }
 
@@ -216,7 +217,7 @@ public final class CraftingPlanHelper {
                     }
                 } else {
                     long initialTotal = Math.max(0L, initialLookup.count(req, pattern.allowTagSubstitution()));
-                    addRawRequirement(rawReqs, req, deficit, initialTotal);
+                    addRawRequirement(rawReqs, req, deficit, initialTotal, pattern.allowTagSubstitution());
                 }
             }
         }

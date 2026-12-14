@@ -32,7 +32,7 @@ public class TomsTerminalProcessorOverlay {
 
     private sealed interface DisplayRow permits GroupHeaderRow, ProcessorSlotsRow {}
     private record GroupHeaderRow(String name, ItemStack icon, int count) implements DisplayRow {}
-    private record ProcessorSlotsRow(ProcessorTerminalPayload.ProcessorEntry entry, int indexInGroup) implements DisplayRow {}
+    private record ProcessorSlotsRow(ProcessorTerminalPayload.ProcessorEntry entry, int indexInGroup, int slotOffset) implements DisplayRow {}
 
     public static boolean isModalActive() { return modalOpen; }
     public static void updateEntries(List<ProcessorTerminalPayload.ProcessorEntry> list) {
@@ -78,6 +78,7 @@ public class TomsTerminalProcessorOverlay {
             boolean matches = q.isEmpty()
                 || e.groupName().toLowerCase(Locale.ROOT).contains(q)
                 || (!e.upgrade().isEmpty() && e.upgrade().getHoverName().getString().toLowerCase(Locale.ROOT).contains(q))
+                || (!e.parallelUpgrade().isEmpty() && e.parallelUpgrade().getHoverName().getString().toLowerCase(Locale.ROOT).contains(q))
                 || e.cards().stream().anyMatch(c -> {
                     if (c.isEmpty()) return false;
                     if (c.getHoverName().getString().toLowerCase(Locale.ROOT).contains(q)) return true;
@@ -95,7 +96,13 @@ public class TomsTerminalProcessorOverlay {
             List<ProcessorTerminalPayload.ProcessorEntry> list = group.getValue();
             ItemStack icon = list.stream().map(ProcessorTerminalPayload.ProcessorEntry::targetIcon).filter(s -> !s.isEmpty()).findFirst().orElse(ItemStack.EMPTY);
             rows.add(new GroupHeaderRow(group.getKey(), icon, list.size()));
-            for (int i = 0; i < list.size(); i++) rows.add(new ProcessorSlotsRow(list.get(i), i + 1));
+            for (int i = 0; i < list.size(); i++) {
+                ProcessorTerminalPayload.ProcessorEntry pe = list.get(i);
+                int totalCards = Math.max(8, pe.cards().size());
+                for (int off = 0; off < totalCards; off += 8) {
+                    rows.add(new ProcessorSlotsRow(pe, i + 1, off));
+                }
+            }
         }
         return rows;
     }
@@ -143,7 +150,7 @@ public class TomsTerminalProcessorOverlay {
         List<Component> hoveredExtraTip = null;
         if (rows.isEmpty()) graphics.text(font, Component.literal("No processors found."), listX + 3, listY + 6, 0xFF606060, false);
 
-        int slotsStartX = listX + 2, slotStep = 17, upgradeX = slotsStartX + 8 * slotStep + 4;
+        int slotsStartX = listX + 2, slotStep = 17, upgradeX = slotsStartX + 8 * slotStep + 2;
         for (int r = 0; r < visibleRows; r++) {
             int idx = scrollOffset + r;
             if (idx >= rows.size()) break;
@@ -163,29 +170,59 @@ public class TomsTerminalProcessorOverlay {
                 String label = gh.name() + " (" + gh.count() + ")";
                 graphics.text(font, Component.literal(font.plainSubstrByWidth(label, listW - (tx - listX) - 2)), tx, ry + 6, 0xFFFFFFFF, true);
             } else if (row instanceof ProcessorSlotsRow pr) {
-                graphics.fill(listX, ry + 1, listX + listW, ry + rowH - 1, 0x33000000);
                 ProcessorTerminalPayload.ProcessorEntry pe = pr.entry();
+                int off = pr.slotOffset();
+                boolean twoRows = pe.cards().size() > 8;
+                int bgTop = (twoRows && off == 8 && r > 0) ? ry : ry + 1;
+                int bgBot = (twoRows && off == 0 && r + 1 < visibleRows) ? ry + rowH : ry + rowH - 1;
+                graphics.fill(listX, bgTop, listX + listW, bgBot, 0x33000000);
                 for (int s = 0; s < 8; s++) {
+                    int cardIdx = off + s;
                     int sx = slotsStartX + s * slotStep, sy = ry + 2;
                     drawCompactSlot(graphics, sx, sy);
-                    ItemStack st = s < pe.cards().size() ? pe.cards().get(s) : ItemStack.EMPTY;
+                    ItemStack st = cardIdx < pe.cards().size() ? pe.cards().get(cardIdx) : ItemStack.EMPTY;
                     if (!st.isEmpty()) drawCompactItem(graphics, font, st, sx, sy);
                     if (mouseX >= sx && mouseX < sx + 17 && mouseY >= sy && mouseY < sy + 16) {
                         graphics.fill(sx + 1, sy + 1, sx + 17, sy + 17, 0x66FFFFFF);
                         hoveredStack = st;
-                        hoveredExtraTip = List.of(Component.literal(pe.groupName() + " (#" + pr.indexInGroup() + ") - Card " + (s + 1)).withStyle(ChatFormatting.AQUA),
+                        hoveredExtraTip = List.of(Component.literal(pe.groupName() + " (#" + pr.indexInGroup() + ") - Card " + (cardIdx + 1)).withStyle(ChatFormatting.AQUA),
                             Component.literal(pe.pos().pos().toShortString() + " (" + pe.pos().dimension().identifier().getPath() + ")").withStyle(ChatFormatting.DARK_GRAY));
                     }
                 }
                 int uy = ry + 2;
-                drawCompactSlot(graphics, upgradeX, uy);
-                ItemStack upg = pe.upgrade();
-                if (!upg.isEmpty()) drawCompactItem(graphics, font, upg, upgradeX, uy);
-                if (mouseX >= upgradeX && mouseX < upgradeX + 18 && mouseY >= uy && mouseY < uy + 18) {
-                    graphics.fill(upgradeX + 1, uy + 1, upgradeX + 17, uy + 17, 0x66FFFFFF);
-                    hoveredStack = upg;
-                    hoveredExtraTip = List.of(Component.literal(pe.groupName() + " (#" + pr.indexInGroup() + ") - Upgrade").withStyle(ChatFormatting.GOLD),
-                        Component.literal(pe.pos().pos().toShortString() + " (" + pe.pos().dimension().identifier().getPath() + ")").withStyle(ChatFormatting.DARK_GRAY));
+                if (!twoRows) {
+                    drawCompactSlot(graphics, upgradeX, uy);
+                    ItemStack upg = pe.upgrade();
+                    if (!upg.isEmpty()) drawCompactItem(graphics, font, upg, upgradeX, uy);
+                    if (mouseX >= upgradeX && mouseX < upgradeX + 18 && mouseY >= uy && mouseY < uy + 18) {
+                        graphics.fill(upgradeX + 1, uy + 1, upgradeX + 17, uy + 17, 0x66FFFFFF);
+                        hoveredStack = upg;
+                        hoveredExtraTip = List.of(Component.literal(pe.groupName() + " (#" + pr.indexInGroup() + ") - Overclock Upgrade").withStyle(ChatFormatting.GOLD),
+                            Component.literal(pe.pos().pos().toShortString() + " (" + pe.pos().dimension().identifier().getPath() + ")").withStyle(ChatFormatting.DARK_GRAY));
+                    }
+                    int px = upgradeX + 18;
+                    drawCompactSlot(graphics, px, uy);
+                    ItemStack par = pe.parallelUpgrade();
+                    if (!par.isEmpty()) drawCompactItem(graphics, font, par, px, uy);
+                    if (mouseX >= px && mouseX < px + 18 && mouseY >= uy && mouseY < uy + 18) {
+                        graphics.fill(px + 1, uy + 1, px + 17, uy + 17, 0x66FFFFFF);
+                        hoveredStack = par;
+                        hoveredExtraTip = List.of(Component.literal(pe.groupName() + " (#" + pr.indexInGroup() + ") - Parallel Upgrade").withStyle(ChatFormatting.AQUA),
+                            Component.literal(pe.pos().pos().toShortString() + " (" + pe.pos().dimension().identifier().getPath() + ")").withStyle(ChatFormatting.DARK_GRAY));
+                    }
+                } else {
+                    int ux = upgradeX + 9;
+                    drawCompactSlot(graphics, ux, uy);
+                    ItemStack upg = off == 0 ? pe.upgrade() : pe.parallelUpgrade();
+                    if (!upg.isEmpty()) drawCompactItem(graphics, font, upg, ux, uy);
+                    if (mouseX >= ux && mouseX < ux + 18 && mouseY >= uy && mouseY < uy + 18) {
+                        graphics.fill(ux + 1, uy + 1, ux + 17, uy + 17, 0x66FFFFFF);
+                        hoveredStack = upg;
+                        String label = off == 0 ? " - Overclock Upgrade" : " - Parallel Upgrade";
+                        ChatFormatting col = off == 0 ? ChatFormatting.GOLD : ChatFormatting.AQUA;
+                        hoveredExtraTip = List.of(Component.literal(pe.groupName() + " (#" + pr.indexInGroup() + ")" + label).withStyle(col),
+                            Component.literal(pe.pos().pos().toShortString() + " (" + pe.pos().dimension().identifier().getPath() + ")").withStyle(ChatFormatting.DARK_GRAY));
+                    }
                 }
             }
         }
@@ -271,24 +308,42 @@ public class TomsTerminalProcessorOverlay {
                 return;
             }
         }
-        int slotsStartX = listX + 2, slotStep = 17, upgradeX = slotsStartX + 8 * slotStep + 4;
+        int slotsStartX = listX + 2, slotStep = 17, upgradeX = slotsStartX + 8 * slotStep + 2;
         for (int r = 0; r < visibleRows; r++) {
             int idx = scrollOffset + r;
             if (idx >= rows.size() || !(rows.get(idx) instanceof ProcessorSlotsRow pr)) continue;
             int ry = listY + r * rowH;
+            int off = pr.slotOffset();
             for (int s = 0; s < 8; s++) {
                 int sx = slotsStartX + s * slotStep, sy = ry + 2;
                 if (mx >= sx && mx < sx + 17 && my >= sy && my < sy + 16) {
-                    ProcessorTerminalPayload.sendClickSlot(pr.entry().pos(), s, button == GLFW.GLFW_MOUSE_BUTTON_RIGHT);
+                    ProcessorTerminalPayload.sendClickSlot(pr.entry().pos(), off + s, button == GLFW.GLFW_MOUSE_BUTTON_RIGHT);
                     event.setCanceled(true);
                     return;
                 }
             }
+            boolean twoRows = pr.entry().cards().size() > 8;
             int uy = ry + 2;
-            if (mx >= upgradeX && mx < upgradeX + 18 && my >= uy && my < uy + 18) {
-                ProcessorTerminalPayload.sendClickSlot(pr.entry().pos(), 8, button == GLFW.GLFW_MOUSE_BUTTON_RIGHT);
-                event.setCanceled(true);
-                return;
+            int baseUpgIdx = Math.max(8, pr.entry().cards().size());
+            if (!twoRows) {
+                if (mx >= upgradeX && mx < upgradeX + 18 && my >= uy && my < uy + 18) {
+                    ProcessorTerminalPayload.sendClickSlot(pr.entry().pos(), baseUpgIdx, button == GLFW.GLFW_MOUSE_BUTTON_RIGHT);
+                    event.setCanceled(true);
+                    return;
+                }
+                int px = upgradeX + 18;
+                if (mx >= px && mx < px + 18 && my >= uy && my < uy + 18) {
+                    ProcessorTerminalPayload.sendClickSlot(pr.entry().pos(), baseUpgIdx + 1, button == GLFW.GLFW_MOUSE_BUTTON_RIGHT);
+                    event.setCanceled(true);
+                    return;
+                }
+            } else {
+                int ux = upgradeX + 9;
+                if (mx >= ux && mx < ux + 18 && my >= uy && my < uy + 18) {
+                    ProcessorTerminalPayload.sendClickSlot(pr.entry().pos(), baseUpgIdx + (off == 0 ? 0 : 1), button == GLFW.GLFW_MOUSE_BUTTON_RIGHT);
+                    event.setCanceled(true);
+                    return;
+                }
             }
         }
         event.setCanceled(true);

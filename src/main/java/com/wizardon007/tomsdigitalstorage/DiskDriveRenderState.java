@@ -10,4 +10,5 @@ public class DiskDriveRenderState extends BlockEntityRenderState {
         DiskLedState.EMPTY, DiskLedState.EMPTY, DiskLedState.EMPTY, DiskLedState.EMPTY
     };
     public int[] diskTypes = new int[] { 0, 0, 0, 0, 0, 0, 0, 0 };
+    public int blinkSlot = -1;
 }
