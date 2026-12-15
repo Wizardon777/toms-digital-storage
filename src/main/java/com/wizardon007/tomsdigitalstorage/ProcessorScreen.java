@@ -1,6 +1,9 @@
 package com.wizardon007.tomsdigitalstorage;
 
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.resources.Identifier;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
@@ -221,6 +224,13 @@ public class ProcessorScreen extends AbstractContainerScreen<ProcessorMenu> {
         }
         drawSlotBox(graphics, left + 147, top + 25);
         drawSlotBox(graphics, left + 147, top + 43);
+        int upgBase = this.menu.isAdvanced() ? 16 : 8;
+        if (!this.menu.getSlot(upgBase).hasItem()) {
+            graphics.blit(RenderPipelines.GUI_TEXTURED, Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "textures/item/overclock_upgrade.png"), left + this.menu.getSlot(upgBase).x, top + this.menu.getSlot(upgBase).y, 0.0F, 0.0F, 16, 16, 16, 16, 0x35FFFFFF);
+        }
+        if (!this.menu.getSlot(upgBase + 1).hasItem()) {
+            graphics.blit(RenderPipelines.GUI_TEXTURED, Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "textures/item/parallel_upgrade.png"), left + this.menu.getSlot(upgBase + 1).x, top + this.menu.getSlot(upgBase + 1).y, 0.0F, 0.0F, 16, 16, 16, 16, 0x35FFFFFF);
+        }
 
         int barX = left + 94, barY = top + 65, barW = 74, barH = 12;
         graphics.fill(barX, barY, barX + barW, barY + barH, 0xFF373737);
@@ -276,7 +286,20 @@ public class ProcessorScreen extends AbstractContainerScreen<ProcessorMenu> {
             lines.add(Component.literal("Click ✎ to set a custom Processor name"));
             graphics.setComponentTooltipForNextFrame(this.font, lines, mouseX, mouseY);
         } else {
-            this.extractTooltip(graphics, mouseX, mouseY);
+            int upgBase = this.menu.isAdvanced() ? 16 : 8;
+            if (this.hoveredSlot != null && !this.hoveredSlot.hasItem() && this.hoveredSlot.index == upgBase) {
+                graphics.setComponentTooltipForNextFrame(this.font, List.of(
+                    Component.literal("Overclock Upgrade Slot").withStyle(ChatFormatting.GOLD),
+                    Component.literal("Increases processing speed").withStyle(ChatFormatting.GRAY)
+                ), mouseX, mouseY);
+            } else if (this.hoveredSlot != null && !this.hoveredSlot.hasItem() && this.hoveredSlot.index == upgBase + 1) {
+                graphics.setComponentTooltipForNextFrame(this.font, List.of(
+                    Component.literal("Parallel Upgrade Slot").withStyle(ChatFormatting.AQUA),
+                    Component.literal("Processes multiple batches simultaneously").withStyle(ChatFormatting.GRAY)
+                ), mouseX, mouseY);
+            } else {
+                this.extractTooltip(graphics, mouseX, mouseY);
+            }
         }
     }
 

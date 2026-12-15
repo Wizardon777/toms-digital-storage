@@ -98,6 +98,10 @@ public class PortableTerminalScreen extends AbstractContainerScreen<PortableTerm
             );
         }
 
+        if (!this.menu.getSlot(1).hasItem()) {
+            graphics.blit(RenderPipelines.GUI_TEXTURED, Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "textures/item/auto_pickup_upgrade.png"), this.leftPos + this.menu.getSlot(1).x, this.topPos + this.menu.getSlot(1).y, 0.0F, 0.0F, 16, 16, 16, 16, 0x35FFFFFF);
+        }
+
         // Tooltip for empty Upgrade Slot (Slot 1)
         if (this.hoveredSlot != null && this.hoveredSlot.index == 1 && !this.hoveredSlot.hasItem()) {
             graphics.setComponentTooltipForNextFrame(

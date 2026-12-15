@@ -5,6 +5,8 @@ import com.tom.storagemod.screen.AbstractStorageTerminalScreen;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.resources.Identifier;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
@@ -35,6 +37,7 @@ public class TomsTerminalProcessorOverlay {
     private record ProcessorSlotsRow(ProcessorTerminalPayload.ProcessorEntry entry, int indexInGroup, int slotOffset) implements DisplayRow {}
 
     public static boolean isModalActive() { return modalOpen; }
+    public static void closeModal() { modalOpen = false; }
     public static void updateEntries(List<ProcessorTerminalPayload.ProcessorEntry> list) {
         entries = list != null ? list : List.of();
         lastSyncMs = System.currentTimeMillis();
@@ -150,7 +153,7 @@ public class TomsTerminalProcessorOverlay {
         List<Component> hoveredExtraTip = null;
         if (rows.isEmpty()) graphics.text(font, Component.literal("No processors found."), listX + 3, listY + 6, 0xFF606060, false);
 
-        int slotsStartX = listX + 2, slotStep = 17, upgradeX = slotsStartX + 8 * slotStep + 2;
+        int slotsStartX = listX + 1, slotStep = 16, upgradeX = slotsStartX + 8 * slotStep + 1;
         for (int r = 0; r < visibleRows; r++) {
             int idx = scrollOffset + r;
             if (idx >= rows.size()) break;
@@ -194,16 +197,18 @@ public class TomsTerminalProcessorOverlay {
                     drawCompactSlot(graphics, upgradeX, uy);
                     ItemStack upg = pe.upgrade();
                     if (!upg.isEmpty()) drawCompactItem(graphics, font, upg, upgradeX, uy);
+                    else drawGhostTexture(graphics, "overclock_upgrade.png", upgradeX, uy);
                     if (mouseX >= upgradeX && mouseX < upgradeX + 18 && mouseY >= uy && mouseY < uy + 18) {
                         graphics.fill(upgradeX + 1, uy + 1, upgradeX + 17, uy + 17, 0x66FFFFFF);
                         hoveredStack = upg;
                         hoveredExtraTip = List.of(Component.literal(pe.groupName() + " (#" + pr.indexInGroup() + ") - Overclock Upgrade").withStyle(ChatFormatting.GOLD),
                             Component.literal(pe.pos().pos().toShortString() + " (" + pe.pos().dimension().identifier().getPath() + ")").withStyle(ChatFormatting.DARK_GRAY));
                     }
-                    int px = upgradeX + 18;
+                    int px = upgradeX + 17;
                     drawCompactSlot(graphics, px, uy);
                     ItemStack par = pe.parallelUpgrade();
                     if (!par.isEmpty()) drawCompactItem(graphics, font, par, px, uy);
+                    else drawGhostTexture(graphics, "parallel_upgrade.png", px, uy);
                     if (mouseX >= px && mouseX < px + 18 && mouseY >= uy && mouseY < uy + 18) {
                         graphics.fill(px + 1, uy + 1, px + 17, uy + 17, 0x66FFFFFF);
                         hoveredStack = par;
@@ -211,10 +216,11 @@ public class TomsTerminalProcessorOverlay {
                             Component.literal(pe.pos().pos().toShortString() + " (" + pe.pos().dimension().identifier().getPath() + ")").withStyle(ChatFormatting.DARK_GRAY));
                     }
                 } else {
-                    int ux = upgradeX + 9;
+                    int ux = upgradeX + 8;
                     drawCompactSlot(graphics, ux, uy);
                     ItemStack upg = off == 0 ? pe.upgrade() : pe.parallelUpgrade();
                     if (!upg.isEmpty()) drawCompactItem(graphics, font, upg, ux, uy);
+                    else drawGhostTexture(graphics, off == 0 ? "overclock_upgrade.png" : "parallel_upgrade.png", ux, uy);
                     if (mouseX >= ux && mouseX < ux + 18 && mouseY >= uy && mouseY < uy + 18) {
                         graphics.fill(ux + 1, uy + 1, ux + 17, uy + 17, 0x66FFFFFF);
                         hoveredStack = upg;
@@ -276,6 +282,7 @@ public class TomsTerminalProcessorOverlay {
         int button = event.getButton();
         if (!modalOpen) {
             if (!TomsTerminalCraftingOverlay.isModalActive() && getButtonBounds(screen).contains(mx, my) && button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+                TomsTerminalNetworkOverlay.closeModal();
                 modalOpen = true; scrollOffset = 0; searchFilter = "";
                 ProcessorTerminalPayload.requestSync();
                 event.setCanceled(true);
@@ -308,7 +315,7 @@ public class TomsTerminalProcessorOverlay {
                 return;
             }
         }
-        int slotsStartX = listX + 2, slotStep = 17, upgradeX = slotsStartX + 8 * slotStep + 2;
+        int slotsStartX = listX + 1, slotStep = 16, upgradeX = slotsStartX + 8 * slotStep + 1;
         for (int r = 0; r < visibleRows; r++) {
             int idx = scrollOffset + r;
             if (idx >= rows.size() || !(rows.get(idx) instanceof ProcessorSlotsRow pr)) continue;
@@ -331,14 +338,14 @@ public class TomsTerminalProcessorOverlay {
                     event.setCanceled(true);
                     return;
                 }
-                int px = upgradeX + 18;
+                int px = upgradeX + 17;
                 if (mx >= px && mx < px + 18 && my >= uy && my < uy + 18) {
                     ProcessorTerminalPayload.sendClickSlot(pr.entry().pos(), baseUpgIdx + 1, button == GLFW.GLFW_MOUSE_BUTTON_RIGHT);
                     event.setCanceled(true);
                     return;
                 }
             } else {
-                int ux = upgradeX + 9;
+                int ux = upgradeX + 8;
                 if (mx >= ux && mx < ux + 18 && my >= uy && my < uy + 18) {
                     ProcessorTerminalPayload.sendClickSlot(pr.entry().pos(), baseUpgIdx + (off == 0 ? 0 : 1), button == GLFW.GLFW_MOUSE_BUTTON_RIGHT);
                     event.setCanceled(true);
@@ -427,11 +434,16 @@ public class TomsTerminalProcessorOverlay {
     }
 
     private static void drawCompactSlot(GuiGraphicsExtractor graphics, int x, int y) {
-        graphics.fill(x, y, x + 18, y + 18, 0xFF8B8B8B);
-        graphics.fill(x, y, x + 17, y + 1, 0xFF373737);
-        graphics.fill(x, y, x + 1, y + 17, 0xFF373737);
-        graphics.fill(x + 1, y + 17, x + 18, y + 18, 0xFFFFFFFF);
-        graphics.fill(x + 17, y + 1, x + 18, y + 18, 0xFFFFFFFF);
+        graphics.fill(x, y, x + 17, y + 17, 0xFF8B8B8B);
+        graphics.fill(x, y, x + 16, y + 1, 0xFF373737);
+        graphics.fill(x, y, x + 1, y + 16, 0xFF373737);
+        graphics.fill(x + 1, y + 16, x + 17, y + 17, 0xFFFFFFFF);
+        graphics.fill(x + 16, y + 1, x + 17, y + 17, 0xFFFFFFFF);
+    }
+
+    private static void drawGhostTexture(GuiGraphicsExtractor graphics, String texName, int x, int y) {
+        Identifier tex = Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "textures/item/" + texName);
+        graphics.blit(RenderPipelines.GUI_TEXTURED, tex, x + 1, y + 1, 0.0F, 0.0F, 15, 15, 16, 16, 0x35FFFFFF);
     }
 
     private static void drawCompactItem(GuiGraphicsExtractor graphics, net.minecraft.client.gui.Font font, ItemStack stack, int x, int y) {

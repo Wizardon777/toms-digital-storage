@@ -65,6 +65,9 @@ public class DiskManagerScreen extends AbstractContainerScreen<DiskManagerMenu> 
         graphics.fill(ux, uy, ux + 18, uy + 18, 0xFF373737);
         graphics.fill(ux + 1, uy + 1, ux + 18, uy + 18, 0xFFFFFFFF);
         graphics.fill(ux + 1, uy + 1, ux + 17, uy + 17, 0xFF8B8B8B);
+        if (!this.menu.getSlot(2).hasItem()) {
+            graphics.blit(RenderPipelines.GUI_TEXTURED, Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "textures/item/overclock_upgrade.png"), this.leftPos + this.menu.getSlot(2).x, this.topPos + this.menu.getSlot(2).y, 0.0F, 0.0F, 16, 16, 16, 16, 0x35FFFFFF);
+        }
 
         int ax = this.leftPos + 76;
         int ay = this.topPos + 35;

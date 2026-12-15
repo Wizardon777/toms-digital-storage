@@ -1,11 +1,16 @@
 package com.wizardon007.tomsdigitalstorage;
 
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Inventory;
 import org.jetbrains.annotations.NotNull;
+
+import java.util.List;
 
 public class AdvancedHopperScreen extends AbstractContainerScreen<AdvancedHopperMenu> {
     private Button modeButton;
@@ -31,7 +36,7 @@ public class AdvancedHopperScreen extends AbstractContainerScreen<AdvancedHopper
 
         this.addRenderableWidget(Button.builder(Component.literal("Clear"), _ -> {
             this.minecraft.gameMode.handleInventoryButtonClick(this.menu.containerId, 2);
-        }).bounds(this.leftPos + 76, this.topPos + 58, 52, 16).build());
+        }).bounds(this.leftPos + 76, this.topPos + 58, 46, 16).build());
     }
 
     private Component getModeLabel() {
@@ -56,7 +61,15 @@ public class AdvancedHopperScreen extends AbstractContainerScreen<AdvancedHopper
             }
         }
 
+        drawSlotBox(graphics, left + 129, top + 57);
+        if (!this.menu.getSlot(9).hasItem()) {
+            graphics.blit(RenderPipelines.GUI_TEXTURED, Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "textures/item/overclock_upgrade.png"), left + this.menu.getSlot(9).x, top + this.menu.getSlot(9).y, 0.0F, 0.0F, 16, 16, 16, 16, 0x35FFFFFF);
+        }
+
         drawSlotBox(graphics, left + 147, top + 57);
+        if (!this.menu.getSlot(10).hasItem()) {
+            graphics.blit(RenderPipelines.GUI_TEXTURED, Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "textures/item/auto_pickup_upgrade.png"), left + this.menu.getSlot(10).x, top + this.menu.getSlot(10).y, 0.0F, 0.0F, 16, 16, 16, 16, 0x35FFFFFF);
+        }
 
         for (int r = 0; r < 3; r++) {
             for (int c = 0; c < 9; c++) {
@@ -67,12 +80,8 @@ public class AdvancedHopperScreen extends AbstractContainerScreen<AdvancedHopper
             drawSlotBox(graphics, left + 7 + c * 18, top + 143);
         }
 
-        if (this.modeButton != null) {
-            this.modeButton.setMessage(getModeLabel());
-        }
-        if (this.filterTypeButton != null) {
-            this.filterTypeButton.setMessage(getFilterTypeLabel());
-        }
+        if (this.modeButton != null) this.modeButton.setMessage(getModeLabel());
+        if (this.filterTypeButton != null) this.filterTypeButton.setMessage(getFilterTypeLabel());
     }
 
     private static void drawSlotBox(GuiGraphicsExtractor graphics, int x, int y) {
@@ -86,17 +95,27 @@ public class AdvancedHopperScreen extends AbstractContainerScreen<AdvancedHopper
     @Override
     public void extractRenderState(@NotNull GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
-        this.extractTooltip(graphics, mouseX, mouseY);
+        if (this.hoveredSlot != null && this.hoveredSlot.index == 9 && !this.hoveredSlot.hasItem()) {
+            graphics.setComponentTooltipForNextFrame(this.font, List.of(
+                Component.literal("Overclock Upgrade Slot").withStyle(ChatFormatting.GOLD),
+                Component.literal("Increases transfer rate").withStyle(ChatFormatting.GRAY)
+            ), mouseX, mouseY);
+        } else if (this.hoveredSlot != null && this.hoveredSlot.index == 10 && !this.hoveredSlot.hasItem()) {
+            graphics.setComponentTooltipForNextFrame(this.font, List.of(
+                Component.literal("Auto-Pickup Upgrade Slot").withStyle(ChatFormatting.AQUA),
+                Component.literal("Collects dropped items in a 5x5x5 area").withStyle(ChatFormatting.GRAY)
+            ), mouseX, mouseY);
+        } else {
+            this.extractTooltip(graphics, mouseX, mouseY);
+        }
     }
 
     @Override
     protected void extractLabels(@NotNull GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         super.extractLabels(graphics, mouseX, mouseY);
-
         if (this.menu.isExportMode() && !this.menu.isBlacklistMode() && this.menu.getActiveFilterCount() == 0) {
             graphics.text(this.font, Component.literal("Set filter"), 78, 76, 0xFFAA3333, false);
         }
-
         if (!this.menu.isOnline()) {
             String status = "Offline";
             int badgeW = this.font.width(status) + 8;

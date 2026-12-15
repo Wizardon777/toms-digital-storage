@@ -100,7 +100,8 @@ public class JeiCompat implements IModPlugin {
                     return List.of(
                         TomsTerminalFluidOverlay.getExclusionArea(gui),
                         TomsTerminalCraftingOverlay.getExclusionArea(gui),
-                        TomsTerminalProcessorOverlay.getExclusionArea(gui)
+                        TomsTerminalProcessorOverlay.getExclusionArea(gui),
+                        TomsTerminalNetworkOverlay.getExclusionArea(gui)
                     );
                 }
             }

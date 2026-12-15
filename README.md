@@ -4,7 +4,7 @@ A digital item and fluid storage addon for **Tom's Simple Storage Mod** on **Min
 
 ## Overview
 
-**Tom's Digital Storage** adds high-capacity digital storage disks, multi-drive racks, automated crafting and machine processing, network fluid transfer, live stock monitors, wireless network bridges, and a wearable backpack terminal to your **Tom's Simple Storage** setup.
+**Tom's Digital Storage** adds high-capacity digital storage disks, multi-drive racks, automated crafting and machine processing, network item and fluid transfer, live stock & network diagnostics, wireless network bridges, and a wearable backpack terminal to your **Tom's Simple Storage** setup.
 
 * **Minecraft:** 26.1.2
 * **Mod Loader:** NeoForge
@@ -21,43 +21,48 @@ A digital item and fluid storage addon for **Tom's Simple Storage Mod** on **Min
 
 ### 8-Bay Disk Drive
 * **Mixed Disk Bays:** Holds up to 8 Item or Fluid Storage Disks in any combination.
-* **Visual Fill Indicators & Adaptive Gauge:** Front-panel LEDs shift from Green (`< 75%`) to Orange (`>= 75%`) to Red (`100%`) alongside 3D cartridge models, while the GUI storage gauge dynamically switches between a single bar (Item-only or Fluid-only) and **dual side-by-side Item & Fluid columns** when mixed disks are installed.
+* **Visual Fill Indicators, Activity LEDs & Adaptive Gauge:** Front-panel LEDs shift from Green (`< 75%`) to Orange (`>= 75%`) to Red (`100%`) with active read/write LED blinking alongside 3D cartridge models, while the GUI storage gauge dynamically switches between a single bar (Item-only or Fluid-only) and **dual side-by-side Item & Fluid columns** when mixed disks are installed.
 * **Rack Priority & Redstone:** Adjacent drives form a shared rack with configurable priority (`Lowest` to `Highest`) and emit a proportional comparator signal (`0–15`).
 
-### Fluid Logistics, Fluid Level Emitter & Fluid Hopper
+### Live Network Monitor (`Net`)
+* **Terminal Network Dashboard:** Open the **`Net`** overlay directly inside any Tom's Storage Terminal to inspect real-time **Item** and **Fluid** disk capacity bars, top 5 stored items and fluids, online Disk Drives and disk counts, active Processors and queued batches, Wireless Connectors, and active Beacon levels.
+* **Dimension Breakdown:** Displays a scrollable list of all connected network devices grouped by dimension with coordinates and wireless link targets.
+
+### Item & Fluid Hoppers + Fluid Level Emitter
+* **Advanced Inventory Hopper:** Directional item importer/exporter featuring a **3×3 ghost filter grid**, **Whitelist / Blacklist** filtering, a **Clear** button, **JEI ghost ingredient drag-and-drop**, an **Overclock Upgrade** slot (up to 4 upgrades), and an **Auto-Pickup Upgrade** slot that collects dropped items in a **5×5×5** area centered on the hopper.
 * **Fluid Inventory Hopper:** Directional fluid importer/exporter featuring a **3×3 ghost fluid filter grid**, **Whitelist / Blacklist** filtering, a one-click **Clear** button, **JEI ghost ingredient drag-and-drop** (supports both fluid stacks and fluid containers), and an **Overclock Upgrade** slot (up to 4 upgrades) to boost transfer throughput.
 * **Fluid Level Emitter:** Emits a configurable redstone signal when a target fluid in the network goes **above**, **below**, or **equals** a threshold (in `mB` or `Buckets`), with JEI ghost drag-and-drop and bucket click filtering.
 * **Fluid Terminals & Storage Tab:** Access, fill, drain, and deposit fluid buckets directly inside the **Fluids** tab of Tom's Storage Terminals, with live fluid autocrafting support.
 * **Tank Connectors:** Connect external tanks and multi-block tank structures to your cable network using the **Fluid Inventory Connector** and **Fluid Inventory Cable Connector**.
 
 ### XP Storage Unit & Liquid XP
+* **High-Capacity XP Tank:** Stores up to **1,000,000 XP** (**20,000,000 mB** of **Liquid XP**) with direct GUI buttons to deposit or withdraw **1 level**, **10 levels**, or **all levels**, plus a live tank fill level bar.
+* **Network & Bucket Support:** Integrates directly with your **Tom's Simple Storage** fluid network, supports **Liquid XP Buckets**, and exposes standard NeoForge fluid handler capabilities.
+* **Auto-Pickup Upgrade:** Installing an **Auto-Pickup Upgrade** automatically collects nearby XP orbs in a **5×5×5** area around the unit.
 
-- **High-Capacity XP Tank:** Stores up to **1,000,000 XP** (**20,000,000 mB** of **Liquid XP**) with direct GUI buttons to deposit or withdraw **1 level**, **10 levels**, or **all levels**, plus a live tank fill level bar.
-- **Network & Bucket Support:** Integrates directly with your **Tom's Simple Storage** fluid network, supports **Liquid XP Buckets**, and exposes standard NeoForge fluid handler capabilities.
-- **Auto-Pickup Upgrade:** Installing an **Auto-Pickup Upgrade** automatically collects nearby XP orbs in a **5×5×5** area around the unit.
-
-### Stock Keeper, Autocrafting & Remote Processors
+### Stock Keeper, Autocrafting, Advanced Processor & Remote Processors
 * **Stock Keeper:** Automatically maintains target stock levels for up to **9 items or fluids** across your network by dispatching crafting and processing jobs to connected **Processors**, with per-slot target amounts, configurable batch sizes, an **ON / OFF** toggle, and live status/missing-ingredient diagnostics.
-* **Processor, Punch Cards & Tag Substitution:** Encode 3×3 assembly or machine processing recipes onto **Punch Cards** with the **Handheld Programmer**, toggle **`#Tags: ON`** (or auto-detect tags via JEI `+` transfer) to substitute equivalent tagged items (`#minecraft:planks`, `#c:ingots/*`, etc.), and install up to 8 cards in a **Processor** with Overclock Upgrade support.
+* **Processor & Advanced Processor:** Encode 3×3 assembly or multi-input/multi-output machine processing recipes (up to **81 item inputs**, **81 fluid inputs**, **3 item outputs**, and **3 fluid outputs**) onto **Punch Cards** with the **Handheld Programmer**, toggle **`#Tags: ON`** (or auto-detect tags via JEI `+` transfer) to substitute equivalent tagged items (`#minecraft:planks`, `#c:ingots/*`, etc.), and install up to **8 cards** in a **Processor** or **16 cards** in an **Advanced Processor** with **Overclock** and **Parallel Co-Processor** Upgrade support.
 * **Recursive Craft Chaining & Live Crafting Monitor (`Jobs`):** Automatically resolves multi-step sub-crafts in the Terminal Craft Request modal and displays **live progress bars and completion percentages** for every active job in **`Jobs`**.
-* **Remote Processor Manager (`Proc`):** Rename Processors, toggle `ON/OFF` or `Wait for Machine Output`, and manage inserted Punch Cards directly from any Storage Terminal.
+* **Remote Processor Manager (`Proc`):** Rename Processors, toggle `ON/OFF` or `Wait for Machine Output`, and manage inserted Punch Cards and Upgrades directly from any Storage Terminal.
 
 ### Sign Links, Wireless Connector, Chunk Loader & Portable Terminal
 * **Item & Fluid Sign Links:** Compact cable- or wall-mounted display panels showing live network stock with quick deposit and withdrawal interactions.
 * **Wireless Connector:** Bridges remote networks using a bound Wireless or Advanced Wireless Terminal, with optional **Interdimensional Upgrade** support for unlimited cross-dimensional range.
 * **Network Chunk Loader:** Keeps its chunk loaded whenever connected to a **Tom's Simple Storage** network powered by an active **Beacon**, ensuring remote wireless bridges, Stock Keepers, and Processors stay online.
-* **Portable Terminal:** Wearable Curios backpack (or handheld item) giving you wireless access to your inserted Storage Disks anywhere, with an optional **Auto-Pickup Upgrade** (also compatible with the **XP Storage Unit**).
+* **Portable Terminal:** Wearable Curios backpack (or handheld item) giving you wireless access to your inserted Storage Disks anywhere, with an optional **Auto-Pickup Upgrade** (also compatible with the **XP Storage Unit** and **Advanced Inventory Hopper**).
 
-### Disk Utilities
+### Disk Utilities & Quality-of-Life UI
 * **Disk Workbench:** Partition disks with up to 18 Whitelist or Blacklist ghost filters and toggle **Void Overflow** protection.
-* **Disk Manager:** Migrate items or fluids between disks—or directly from a disk into your storage network—with a live progress bar, animated front-panel transfer dot (`IDLE`, `ACTIVE` sliding transfer animation, and `ERROR` red indicator), and **"Unable to Transfer"** status alerts for mismatched disk types or full storage.
+* **Disk Manager:** Migrate items or fluids between disks—or directly from a disk into your storage network—with an **Overclock Upgrade** slot (`1x` to `16x` speed), a live progress bar, animated front-panel transfer dot (`IDLE`, `ACTIVE` sliding transfer animation, and `ERROR` red indicator), and **"Unable to Transfer"** status alerts for mismatched disk types or full storage.
+* **Upgrade Slot Indicators:** Empty upgrade slots across all machines, terminals, and overlays display translucent placeholder icons and descriptive hover tooltips.
 
 ---
 
 ## Mod Integrations
 
-* **JEI (Just Enough Items):** Recipe lookup, recipe transfer (`+`), and ghost drag-and-drop across the **Fluid Inventory Hopper**, **Stock Keeper**, **Handheld Programmer**, and **Disk Workbench**.
-* **Jade:** Detailed HUD overlays for Disk Drives, Fluid Inventory Hoppers, Stock Keepers, Processors, Wireless Connectors, Chunk Loaders, Sign Links, and Disk Managers.
+* **JEI (Just Enough Items):** Recipe lookup, recipe transfer (`+`), and ghost drag-and-drop across the **Advanced Inventory Hopper**, **Fluid Inventory Hopper**, **Stock Keeper**, **Handheld Programmer**, and **Disk Workbench**.
+* **Jade:** Detailed HUD overlays for Disk Drives, Advanced & Fluid Inventory Hoppers, Stock Keepers, Processors, Wireless Connectors, Chunk Loaders, Sign Links, and Disk Managers.
 * **Curios API:** Back-slot equipping and 3D backpack rendering for the **Portable Terminal**.
 
 ---

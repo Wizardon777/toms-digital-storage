@@ -1,6 +1,10 @@
 package com.wizardon007.tomsdigitalstorage;
 
+import java.util.List;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.resources.Identifier;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -79,6 +83,9 @@ graphics.fill(bx + 1, by + 1, bx + 1 + fillW, by + 4, 0xFF7CE83A);
 graphics.fill(bx + 1, by + bh - 3, bx + 1 + fillW, by + bh - 1, 0xFF287A18);
 }
 drawSlotBg(graphics, left + 147, top + 21);
+if (!this.menu.getSlot(0).hasItem()) {
+    graphics.blit(RenderPipelines.GUI_TEXTURED, Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "textures/item/auto_pickup_upgrade.png"), left + this.menu.getSlot(0).x, top + this.menu.getSlot(0).y, 0.0F, 0.0F, 16, 16, 16, 16, 0x35FFFFFF);
+}
 for (int r = 0; r < 3; r++) {
 for (int c = 0; c < 9; c++) {
 drawSlotBg(graphics, left + 7 + c * 18, top + 93 + r * 18);
@@ -115,6 +122,12 @@ graphics.pose().translate(bx + bw / 2.0f, by + 12.0f);
 graphics.pose().scale(0.75f, 0.75f);
 graphics.text(this.font, line2, -this.font.width(line2) / 2, 0, 0xFFBBFFAA, true);
 graphics.pose().popMatrix();
-this.extractTooltip(graphics, mouseX, mouseY);
+if (this.hoveredSlot != null && this.hoveredSlot.index == 0 && !this.hoveredSlot.hasItem()) {
+    graphics.setComponentTooltipForNextFrame(this.font, List.of(
+        Component.literal("Upgrade Slot (Auto-Pickup Upgrade)").withStyle(ChatFormatting.GRAY)
+    ), mouseX, mouseY);
+} else {
+    this.extractTooltip(graphics, mouseX, mouseY);
+}
 }
 }

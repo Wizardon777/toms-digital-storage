@@ -20,5 +20,7 @@ public class AutoPickupUpgradeItem extends Item implements ModTooltipProvider {
         tooltip.accept(Component.literal("Auto-collects picked-up items already stored on the disk").withStyle(ChatFormatting.DARK_AQUA));
         tooltip.accept(Component.literal("Install in XP Storage Unit").withStyle(ChatFormatting.GRAY));
         tooltip.accept(Component.literal("Collects XP orbs in a 5x5x5 area").withStyle(ChatFormatting.DARK_AQUA));
+        tooltip.accept(Component.literal("Install in Advanced Inventory Hopper").withStyle(ChatFormatting.GRAY));
+        tooltip.accept(Component.literal("Collects dropped items in a 5x5x5 area").withStyle(ChatFormatting.DARK_AQUA));
     }
 }

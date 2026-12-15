@@ -84,6 +84,11 @@ public class TomsDigitalStorageAddon {
                     ProcessorTerminalPayload.STREAM_CODEC,
                     ProcessorTerminalPayload::handleServer
                 );
+            registrar.playBidirectional(
+                    NetworkMonitorPayload.TYPE,
+                    NetworkMonitorPayload.STREAM_CODEC,
+                    NetworkMonitorPayload::handleServer
+                );
             registrar.playToServer(
                     SetProcessorNamePayload.TYPE,
                     SetProcessorNamePayload.STREAM_CODEC,
@@ -202,6 +207,10 @@ public class TomsDigitalStorageAddon {
             event.register(
                 ProcessorTerminalPayload.TYPE,
                 ProcessorTerminalPayload::handleClient
+            );
+            event.register(
+                NetworkMonitorPayload.TYPE,
+                NetworkMonitorPayload::handleClient
             );
         }
     }

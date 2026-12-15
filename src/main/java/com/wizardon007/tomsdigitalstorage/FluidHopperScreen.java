@@ -1,6 +1,10 @@
 package com.wizardon007.tomsdigitalstorage;
 
+import java.util.List;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.resources.Identifier;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
@@ -57,6 +61,9 @@ public class FluidHopperScreen extends AbstractContainerScreen<FluidHopperMenu> 
         }
 
         drawSlotBox(graphics, left + 147, top + 57);
+        if (!this.menu.getSlot(9).hasItem()) {
+            graphics.blit(RenderPipelines.GUI_TEXTURED, Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "textures/item/overclock_upgrade.png"), left + this.menu.getSlot(9).x, top + this.menu.getSlot(9).y, 0.0F, 0.0F, 16, 16, 16, 16, 0x35FFFFFF);
+        }
 
         for (int r = 0; r < 3; r++) {
             for (int c = 0; c < 9; c++) {
@@ -86,7 +93,14 @@ public class FluidHopperScreen extends AbstractContainerScreen<FluidHopperMenu> 
     @Override
     public void extractRenderState(@NotNull GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
-        this.extractTooltip(graphics, mouseX, mouseY);
+        if (this.hoveredSlot != null && this.hoveredSlot.index == 9 && !this.hoveredSlot.hasItem()) {
+            graphics.setComponentTooltipForNextFrame(this.font, List.of(
+                Component.literal("Overclock Upgrade Slot").withStyle(ChatFormatting.GOLD),
+                Component.literal("Increases transfer rate").withStyle(ChatFormatting.GRAY)
+            ), mouseX, mouseY);
+        } else {
+            this.extractTooltip(graphics, mouseX, mouseY);
+        }
     }
 
     @Override
