@@ -277,7 +277,36 @@ public record FluidNetworkSyncPayload(int action, int fluidId, int button, List<
     		ItemStack stack = slot.getItem();
     		if (stack.isEmpty()) return;
     		FluidStack toInsert = getBucketFluid(stack);
-    		if (toInsert.isEmpty()) return;
+    		if (toInsert.isEmpty()) {
+    if (!(stack.getItem() instanceof BucketItem)) {
+        var invAccess = net.neoforged.neoforge.transfer.access.ItemAccess.forHandlerIndex(
+            net.neoforged.neoforge.transfer.item.VanillaContainerWrapper.of(slot.container), slot.getContainerSlot());
+        var fh = invAccess.getCapability(net.neoforged.neoforge.capabilities.Capabilities.Fluid.ITEM);
+        if (fh != null) {
+            boolean changed = false;
+            for (int i = 0; i < fh.size(); i++) {
+                var res = fh.getResource(i);
+                long amt = fh.getAmountAsLong(i);
+                if (res.isEmpty() || amt <= 0L) continue;
+                int want = (int) Math.min(Integer.MAX_VALUE, amt);
+                int sim;
+                try (var tx = net.neoforged.neoforge.transfer.transaction.Transaction.openRoot()) { sim = fh.extract(i, res, want, tx); }
+                if (sim > 0) {
+                    int put = insertIntoNetwork(serverLevel, drives, connectors, xpUnits, manager, new FluidStack(res.getFluid(), sim), sim);
+                    if (put > 0) {
+                        try (var tx = net.neoforged.neoforge.transfer.transaction.Transaction.openRoot()) {
+                            int got = fh.extract(i, res, put, tx);
+                            if (got > 0) { tx.commit(); changed = true; }
+                            if (got < put) extractFromNetwork(serverLevel, drives, connectors, xpUnits, manager, new FluidStack(res.getFluid(), put - got), put - got);
+                        }
+                    }
+                }
+            }
+            if (changed) { slot.setChanged(); menu.broadcastChanges(); }
+        }
+    }
+    return;
+}
     		int inserted = insertIntoNetwork(serverLevel, drives, connectors, xpUnits, manager, toInsert, 1000);
     		if (inserted == 1000) {
     		if (stack.getCount() == 1) {
@@ -314,7 +343,64 @@ public record FluidNetworkSyncPayload(int action, int fluidId, int button, List<
     		}
     		return;
     		}
-    		// 2. Holding an empty bucket
+    		// 1b. Holding a Mekanism Fluid Tank or other NeoForge fluid container item
+if (!carried.isEmpty() && !(carried.getItem() instanceof BucketItem) && !carried.is(Items.MILK_BUCKET)) {
+    var carriedAccess = net.neoforged.neoforge.transfer.access.ItemAccess.forStack(carried);
+    var fh = carriedAccess.getCapability(net.neoforged.neoforge.capabilities.Capabilities.Fluid.ITEM);
+    if (fh != null) {
+        boolean didFill = false;
+        if (button == 1 && clickedFluidId > 0) {
+            Fluid target = BuiltInRegistries.FLUID.byId(clickedFluidId);
+            if (target != Fluids.EMPTY) {
+                boolean canAccept = false;
+                for (int i = 0; i < fh.size(); i++) {
+                    var r = fh.getResource(i);
+                    if (r.isEmpty() || r.getFluid().isSame(target)) { canAccept = true; break; }
+                }
+                if (canAccept) {
+                    int pulled = extractFromNetwork(serverLevel, drives, connectors, xpUnits, manager, new FluidStack(target, 1000), 1000);
+                    if (pulled > 0) {
+                        int accepted = 0;
+                        var fRes = net.neoforged.neoforge.transfer.fluid.FluidResource.of(target);
+                        for (int i = 0; i < fh.size() && accepted < pulled; i++) {
+                            try (var tx = net.neoforged.neoforge.transfer.transaction.Transaction.openRoot()) {
+                                int step = fh.insert(i, fRes, pulled - accepted, tx);
+                                if (step > 0) { tx.commit(); accepted += step; }
+                            }
+                        }
+                        if (accepted < pulled) insertIntoNetwork(serverLevel, drives, connectors, xpUnits, manager, new FluidStack(target, pulled - accepted), pulled - accepted);
+                        if (accepted > 0) { menu.setCarried(carried); menu.broadcastChanges(); didFill = true; }
+                    }
+                }
+            }
+        }
+        if (!didFill) {
+            boolean changed = false;
+            int maxDrain = button == 1 ? 1000 : Integer.MAX_VALUE;
+            for (int i = 0; i < fh.size() && maxDrain > 0; i++) {
+                var r = fh.getResource(i);
+                long amt = fh.getAmountAsLong(i);
+                if (r.isEmpty() || amt <= 0L) continue;
+                int want = (int) Math.min(maxDrain, amt);
+                int sim;
+                try (var tx = net.neoforged.neoforge.transfer.transaction.Transaction.openRoot()) { sim = fh.extract(i, r, want, tx); }
+                if (sim > 0) {
+                    int put = insertIntoNetwork(serverLevel, drives, connectors, xpUnits, manager, new FluidStack(r.getFluid(), sim), sim);
+                    if (put > 0) {
+                        try (var tx = net.neoforged.neoforge.transfer.transaction.Transaction.openRoot()) {
+                            int got = fh.extract(i, r, put, tx);
+                            if (got > 0) { tx.commit(); changed = true; maxDrain -= got; }
+                            if (got < put) extractFromNetwork(serverLevel, drives, connectors, xpUnits, manager, new FluidStack(r.getFluid(), put - got), put - got);
+                        }
+                    }
+                }
+            }
+            if (changed) { menu.setCarried(carried); menu.broadcastChanges(); }
+        }
+        return;
+    }
+}
+// 2. Holding an empty bucket
     		if (carried.is(Items.BUCKET)) {
     		if (clickedFluidId > 0) {
     		Fluid target = BuiltInRegistries.FLUID.byId(clickedFluidId);

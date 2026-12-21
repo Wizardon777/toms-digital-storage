@@ -152,6 +152,7 @@ dependencies {
 
     // Loads any mod .jar placed inside the project's libs/ folder
     implementation fileTree(dir: 'libs', include: ['*.jar'])
+    compileOnly fileTree(dir: 'compileOnlyLibs', include: ['*.jar'])
 	implementation files('libs/toms_storage-26.1-2.10.3.jar')
 	implementation fileTree(dir: 'libs', include: ['Jade-*.jar'])
 	implementation fileTree(dir: 'libs', include: ['curios-*.jar'])

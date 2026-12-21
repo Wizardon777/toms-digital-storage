@@ -49,6 +49,8 @@ public class ProgrammerMenu extends AbstractContainerMenu {
     private final int[] customOutputCounts = new int[OUTPUT_SLOTS];
     private final FluidStack[] fluidInputs = new FluidStack[FLUID_IN_SLOTS];
     private final FluidStack[] fluidOutputs = new FluidStack[FLUID_OUT_SLOTS];
+    private final ChemicalAmount[] chemicalInputs = new ChemicalAmount[INPUT_SLOTS];
+    private final ChemicalAmount[] chemicalOutputs = new ChemicalAmount[OUTPUT_SLOTS];
     private final int[] syncedFInIds = new int[FLUID_IN_SLOTS];
     private final int[] syncedFInAmts = new int[FLUID_IN_SLOTS];
     private final int[] syncedFOutIds = new int[FLUID_OUT_SLOTS];
@@ -64,6 +66,8 @@ public class ProgrammerMenu extends AbstractContainerMenu {
         this.handheldSlotIndex = handheldSlotIndex;
         Arrays.fill(fluidInputs, FluidStack.EMPTY);
         Arrays.fill(fluidOutputs, FluidStack.EMPTY);
+        Arrays.fill(chemicalInputs, ChemicalAmount.EMPTY);
+        Arrays.fill(chemicalOutputs, ChemicalAmount.EMPTY);
         this.scrollRow = 0;
         Arrays.fill(syncedFInIds, -1);
         Arrays.fill(syncedFOutIds, -1);
@@ -236,13 +240,13 @@ public class ProgrammerMenu extends AbstractContainerMenu {
                     existing.processing(), existing.inputs(), existing.output(),
                     existing.fluidInputs(), existing.fluidOutputs(), existing.inputCounts(),
                     existing.extraOutputs(), existing.outputCounts(), allowTagSubstitution,
-                    buildCurrentInputTags(existing.inputs().size())
+                    buildCurrentInputTags(existing.inputs().size()), existing.chemicalInputs(), existing.chemicalOutputs()
                 ));
                 cardContainer.setChanged();
             }
         }
         syncVisibleWindow();
-        broadcastFullState();
+        broadcastFullState(); syncChemicalsToClient();
         return true;
     }
     private List<String> buildCurrentInputTags(int count) {
@@ -261,13 +265,13 @@ public class ProgrammerMenu extends AbstractContainerMenu {
                     existing.processing(), existing.inputs(), existing.output(),
                     existing.fluidInputs(), existing.fluidOutputs(), existing.inputCounts(),
                     existing.extraOutputs(), existing.outputCounts(), allow,
-                    allow ? buildCurrentInputTags(existing.inputs().size()) : List.of()
+                    allow ? buildCurrentInputTags(existing.inputs().size()) : List.of(), existing.chemicalInputs(), existing.chemicalOutputs()
                 ));
                 cardContainer.setChanged();
             }
         }
         syncVisibleWindow();
-        broadcastFullState();
+        broadcastFullState(); syncChemicalsToClient();
     }
     public int getDisplayInputCount(int idx) { return (idx >= 0 && idx < INPUT_SLOTS) ? Math.max(1, customInputCounts[idx]) : 1; }
     public int getDisplayOutputCount(int idx) { return (idx >= 0 && idx < OUTPUT_SLOTS) ? Math.max(1, customOutputCounts[idx]) : 1; }
@@ -275,21 +279,48 @@ public class ProgrammerMenu extends AbstractContainerMenu {
     public FluidStack getFluidOutput(int idx) { return (idx >= 0 && idx < FLUID_OUT_SLOTS) ? fluidOutputs[idx] : FluidStack.EMPTY; }
     public FluidStack getFluidInput() { return fluidInputs[0]; }
     public FluidStack getFluidOutput() { return fluidOutputs[0]; }
+    public ChemicalAmount getChemicalInput(int idx) { return (idx >= 0 && idx < INPUT_SLOTS) ? chemicalInputs[idx] : ChemicalAmount.EMPTY; }
+    public ChemicalAmount getChemicalOutput(int idx) { return (idx >= 0 && idx < OUTPUT_SLOTS) ? chemicalOutputs[idx] : ChemicalAmount.EMPTY; }
+    public void applySyncedChemicals(List<ChemicalAmount> cIns, List<ChemicalAmount> cOuts) {
+        Arrays.fill(chemicalInputs, ChemicalAmount.EMPTY); Arrays.fill(chemicalOutputs, ChemicalAmount.EMPTY);
+        for (int i = 0; i < Math.min(INPUT_SLOTS, cIns.size()); i++) chemicalInputs[i] = cIns.get(i).copy();
+        for (int i = 0; i < Math.min(OUTPUT_SLOTS, cOuts.size()); i++) chemicalOutputs[i] = cOuts.get(i).copy();
+    }
+    private void syncChemicalsToClient() {
+        if (player instanceof net.minecraft.server.level.ServerPlayer sp) {
+            net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(sp, new ProgrammerActionPayload(
+                ProgrammerActionPayload.ACTION_SYNC_CHEMICALS, processingMode, 0, 0,
+                List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
+                Arrays.asList(chemicalInputs), Arrays.asList(chemicalOutputs)));
+        }
+    }
+    public void setChemicalInput(int index, ChemicalAmount chem) {
+        if (index < 0 || index >= INPUT_SLOTS) return;
+        chemicalInputs[index] = (chem == null || chem.isEmpty()) ? ChemicalAmount.EMPTY : chem.copy();
+        if (!chemicalInputs[index].isEmpty()) { processingMode = true; ghostContainer.setItem(index, ItemStack.EMPTY); customInputCounts[index] = 0; selectedTagIndices[index] = 0; fluidInputs[index] = FluidStack.EMPTY; updateSlotPositions(); }
+        syncVisibleWindow(); broadcastFullState(); syncChemicalsToClient();
+    }
+    public void setChemicalOutput(int index, ChemicalAmount chem) {
+        if (index < 0 || index >= OUTPUT_SLOTS) return;
+        chemicalOutputs[index] = (chem == null || chem.isEmpty()) ? ChemicalAmount.EMPTY : chem.copy();
+        if (!chemicalOutputs[index].isEmpty()) { processingMode = true; ghostContainer.setItem(81 + index, ItemStack.EMPTY); customOutputCounts[index] = 0; fluidOutputs[index] = FluidStack.EMPTY; updateSlotPositions(); }
+        syncVisibleWindow(); broadcastFullState(); syncChemicalsToClient();
+    }
     public void setGhostItemDirect(boolean isOutput, int slotIndex, ItemStack stack) {
         if (isOutput && slotIndex >= 0 && slotIndex < OUTPUT_SLOTS) {
             int cSlot = 81 + slotIndex;
             ghostContainer.setItem(cSlot, stack.isEmpty() ? ItemStack.EMPTY : stack.copyWithCount(1));
             customOutputCounts[slotIndex] = stack.isEmpty() ? 0 : 1;
-            fluidOutputs[slotIndex] = FluidStack.EMPTY;
+            fluidOutputs[slotIndex] = FluidStack.EMPTY; chemicalOutputs[slotIndex] = ChemicalAmount.EMPTY;
         } else if (!isOutput && slotIndex >= 0 && slotIndex < INPUT_SLOTS) {
             ghostContainer.setItem(slotIndex, stack.isEmpty() ? ItemStack.EMPTY : stack.copyWithCount(1));
             customInputCounts[slotIndex] = stack.isEmpty() ? 0 : 1;
             selectedTagIndices[slotIndex] = 0;
-            fluidInputs[slotIndex] = FluidStack.EMPTY;
+            fluidInputs[slotIndex] = FluidStack.EMPTY; chemicalInputs[slotIndex] = ChemicalAmount.EMPTY;
         }
         if (!processingMode) recomputeAssemblyOutput();
         syncVisibleWindow();
-        broadcastFullState();
+        broadcastFullState(); syncChemicalsToClient();
     }
 
     public void setCustomItemAmount(boolean isOutput, int slotIndex, int amount) {
@@ -306,13 +337,13 @@ public class ProgrammerMenu extends AbstractContainerMenu {
             }
         }
         syncVisibleWindow();
-        broadcastFullState();
+        broadcastFullState(); syncChemicalsToClient();
     }
 
     public void setFluidInput(int index, FluidStack stack) {
         if (index < 0 || index >= FLUID_IN_SLOTS) return;
         fluidInputs[index] = (stack == null || stack.isEmpty()) ? FluidStack.EMPTY : stack.copy();
-        if (!fluidInputs[index].isEmpty()) {
+        if (!fluidInputs[index].isEmpty()) { chemicalInputs[index] = ChemicalAmount.EMPTY;
             processingMode = true;
             ghostContainer.setItem(index, ItemStack.EMPTY);
             customInputCounts[index] = 0;
@@ -320,20 +351,20 @@ public class ProgrammerMenu extends AbstractContainerMenu {
             updateSlotPositions();
         }
         syncVisibleWindow();
-        broadcastFullState();
+        broadcastFullState(); syncChemicalsToClient();
     }
 
     public void setFluidOutput(int index, FluidStack stack) {
         if (index < 0 || index >= FLUID_OUT_SLOTS) return;
         fluidOutputs[index] = (stack == null || stack.isEmpty()) ? FluidStack.EMPTY : stack.copy();
-        if (!fluidOutputs[index].isEmpty()) {
+        if (!fluidOutputs[index].isEmpty()) { chemicalOutputs[index] = ChemicalAmount.EMPTY;
             processingMode = true;
             ghostContainer.setItem(81 + index, ItemStack.EMPTY);
             customOutputCounts[index] = 0;
             updateSlotPositions();
         }
         syncVisibleWindow();
-        broadcastFullState();
+        broadcastFullState(); syncChemicalsToClient();
     }
 
     public void setProcessingMode(boolean processing) {
@@ -342,17 +373,23 @@ public class ProgrammerMenu extends AbstractContainerMenu {
         if (!processing) {
             Arrays.fill(fluidInputs, FluidStack.EMPTY);
             Arrays.fill(fluidOutputs, FluidStack.EMPTY);
+        Arrays.fill(chemicalInputs, ChemicalAmount.EMPTY);
+        Arrays.fill(chemicalOutputs, ChemicalAmount.EMPTY);
             for (int i = 9; i < INPUT_SLOTS; i++) { ghostContainer.setItem(i, ItemStack.EMPTY); customInputCounts[i] = 0; }
             for (int i = 0; i < 9; i++) { if (!ghostContainer.getItem(i).isEmpty()) { ghostContainer.getItem(i).setCount(1); customInputCounts[i] = 1; } }
             for (int i = 1; i < OUTPUT_SLOTS; i++) { ghostContainer.setItem(81 + i, ItemStack.EMPTY); customOutputCounts[i] = 0; }
             recomputeAssemblyOutput();
         }
         syncVisibleWindow();
-        broadcastFullState();
+        broadcastFullState(); syncChemicalsToClient();
     }
     public void setFullPattern(boolean processing, List<ItemStack> inputs, List<Integer> inCounts, List<ItemStack> outputs, List<Integer> outCounts, List<FluidStack> fIns, List<FluidStack> fOuts) {
+        setFullPattern(processing, inputs, inCounts, outputs, outCounts, fIns, fOuts, List.of(), List.of());
+    }
+    public void setFullPattern(boolean processing, List<ItemStack> inputs, List<Integer> inCounts, List<ItemStack> outputs, List<Integer> outCounts, List<FluidStack> fIns, List<FluidStack> fOuts, List<ChemicalAmount> cIns, List<ChemicalAmount> cOuts) {
         boolean hasFluids = (fIns != null && fIns.stream().anyMatch(s -> !s.isEmpty())) || (fOuts != null && fOuts.stream().anyMatch(s -> !s.isEmpty()));
-        this.processingMode = processing || hasFluids || inputs.size() > 9 || outputs.size() > 1;
+        boolean hasChems = (cIns != null && cIns.stream().anyMatch(s -> s != null && !s.isEmpty())) || (cOuts != null && cOuts.stream().anyMatch(s -> s != null && !s.isEmpty()));
+        this.processingMode = processing || hasFluids || hasChems || inputs.size() > 9 || outputs.size() > 1;
         updateSlotPositions();
         for (int i = 0; i < INPUT_SLOTS; i++) {
             ItemStack in = (i < inputs.size()) ? inputs.get(i).copy() : ItemStack.EMPTY;
@@ -363,6 +400,8 @@ public class ProgrammerMenu extends AbstractContainerMenu {
         }
         Arrays.fill(fluidInputs, FluidStack.EMPTY);
         Arrays.fill(fluidOutputs, FluidStack.EMPTY);
+        Arrays.fill(chemicalInputs, ChemicalAmount.EMPTY);
+        Arrays.fill(chemicalOutputs, ChemicalAmount.EMPTY);
         if (processingMode) {
             for (int i = 0; i < OUTPUT_SLOTS; i++) {
                 ItemStack out = (outputs != null && i < outputs.size()) ? outputs.get(i).copy() : ItemStack.EMPTY;
@@ -381,11 +420,9 @@ public class ProgrammerMenu extends AbstractContainerMenu {
             if (fOuts != null) {
                 int fIdx = 0;
                 for (int i = 0; i < OUTPUT_SLOTS && fIdx < fOuts.size(); i++) {
-                    if (ghostContainer.getItem(81 + i).isEmpty()) {
-                        fluidOutputs[i] = fOuts.get(fIdx++).copy();
-                    }
-                }
-            }
+                    if (ghostContainer.getItem(81 + i).isEmpty()) { fluidOutputs[i] = fOuts.get(fIdx++).copy(); } } }
+            if (cIns != null) { int cIdx = 0; for (int i = 0; i < INPUT_SLOTS && cIdx < cIns.size(); i++) if (ghostContainer.getItem(i).isEmpty() && fluidInputs[i].isEmpty()) chemicalInputs[i] = cIns.get(cIdx++).copy(); }
+            if (cOuts != null) { int cIdx = 0; for (int i = 0; i < OUTPUT_SLOTS && cIdx < cOuts.size(); i++) if (ghostContainer.getItem(81 + i).isEmpty() && fluidOutputs[i].isEmpty()) chemicalOutputs[i] = cOuts.get(cIdx++).copy(); }
         } else {
             for (int i = 0; i < OUTPUT_SLOTS; i++) { ghostContainer.setItem(81 + i, ItemStack.EMPTY); customOutputCounts[i] = 0; }
             recomputeAssemblyOutput();
@@ -395,7 +432,7 @@ public class ProgrammerMenu extends AbstractContainerMenu {
             }
         }
         syncVisibleWindow();
-        broadcastFullState();
+        broadcastFullState(); syncChemicalsToClient();
     }
 
     public void clearPattern() {
@@ -405,12 +442,32 @@ public class ProgrammerMenu extends AbstractContainerMenu {
         Arrays.fill(customOutputCounts, 0);
         Arrays.fill(fluidInputs, FluidStack.EMPTY);
         Arrays.fill(fluidOutputs, FluidStack.EMPTY);
+        Arrays.fill(chemicalInputs, ChemicalAmount.EMPTY);
+        Arrays.fill(chemicalOutputs, ChemicalAmount.EMPTY);
         syncVisibleWindow();
-        broadcastFullState();
+        broadcastFullState(); syncChemicalsToClient();
     }
+    private int findUnencodedCardSlot() {
+        Inventory inv = player.getInventory();
+        for (int i = 0; i < inv.getContainerSize(); i++) {
+            ItemStack s = inv.getItem(i);
+            if (s.getItem() instanceof PunchCardItem) {
+                PunchCardData d = s.get(ModDataComponents.PUNCH_CARD_DATA.get());
+                if (d == null || !d.isEncoded()) return i;
+            }
+        }
+        return -1;
+    }
+
     public void encodeCard() {
-        ItemStack card = cardContainer.getItem(0);
-        if (!(card.getItem() instanceof PunchCardItem)) return;
+        ItemStack slotCard = cardContainer.getItem(0);
+        boolean fromInventory = false;
+        int invSlot = -1;
+        if (!(slotCard.getItem() instanceof PunchCardItem)) {
+            invSlot = findUnencodedCardSlot();
+            if (invSlot < 0) return;
+            fromInventory = true;
+        }
         List<ItemStack> ins = new ArrayList<>();
         List<Integer> inCnts = new ArrayList<>();
         int maxIn = processingMode ? INPUT_SLOTS : 9;
@@ -421,7 +478,8 @@ public class ProgrammerMenu extends AbstractContainerMenu {
         }
         List<FluidStack> fIns = new ArrayList<>();
         if (processingMode) for (FluidStack fs : fluidInputs) if (!fs.isEmpty()) fIns.add(fs.copy());
-        if (ins.stream().allMatch(ItemStack::isEmpty) && fIns.isEmpty()) return;
+        List cIns = new ArrayList<>(); if (processingMode) for (ChemicalAmount ca : chemicalInputs) if (!ca.isEmpty()) cIns.add(ca.copy());
+        if (ins.stream().allMatch(ItemStack::isEmpty) && fIns.isEmpty() && cIns.isEmpty()) return;
 
         ItemStack mainOut = ghostContainer.getItem(81);
         int mainOutCnt = mainOut.isEmpty() ? 0 : Math.max(1, customOutputCounts[0]);
@@ -438,12 +496,23 @@ public class ProgrammerMenu extends AbstractContainerMenu {
         }
         List<FluidStack> fOuts = new ArrayList<>();
         if (processingMode) for (FluidStack fs : fluidOutputs) if (!fs.isEmpty()) fOuts.add(fs.copy());
-        if (encodedMainOut.isEmpty() && extraOuts.isEmpty() && fOuts.isEmpty()) return;
-
-        card.set(ModDataComponents.PUNCH_CARD_DATA.get(), new PunchCardData(processingMode, ins, encodedMainOut, fIns, fOuts, inCnts, extraOuts, outCnts, allowTagSubstitution, buildCurrentInputTags(maxIn)));
-        cardContainer.setChanged();
+        List cOuts = new ArrayList<>(); if (processingMode) for (ChemicalAmount ca : chemicalOutputs) if (!ca.isEmpty()) cOuts.add(ca.copy());
+        if (encodedMainOut.isEmpty() && extraOuts.isEmpty() && fOuts.isEmpty() && cOuts.isEmpty()) return;
+        PunchCardData encodedData = new PunchCardData(processingMode, ins, encodedMainOut, fIns, fOuts, inCnts, extraOuts, outCnts, allowTagSubstitution, buildCurrentInputTags(maxIn), cIns, cOuts);
+        if (fromInventory) {
+            ItemStack blank = player.getInventory().getItem(invSlot).split(1);
+            blank.set(ModDataComponents.PUNCH_CARD_DATA.get(), encodedData);
+            if (!player.getInventory().add(blank)) {
+                cardContainer.setItem(0, blank);
+                cardContainer.setChanged();
+            }
+            player.getInventory().setChanged();
+        } else {
+            slotCard.set(ModDataComponents.PUNCH_CARD_DATA.get(), encodedData);
+            cardContainer.setChanged();
+        }
         syncVisibleWindow();
-        broadcastFullState();
+        broadcastFullState(); syncChemicalsToClient();
     }
 
     private void loadFromCardIfPresent() {
@@ -454,7 +523,7 @@ public class ProgrammerMenu extends AbstractContainerMenu {
             List<ItemStack> outs = data.allOutputs();
             List<Integer> outCnts = outs.stream().map(ItemStack::getCount).toList();
             this.allowTagSubstitution = data.allowTagSubstitution();
-            setFullPattern(data.processing(), data.inputs(), data.inputCounts(), outs, outCnts, data.fluidInputs(), data.fluidOutputs());
+            setFullPattern(data.processing(), data.inputs(), data.inputCounts(), outs, outCnts, data.fluidInputs(), data.fluidOutputs(), data.chemicalInputs(), data.chemicalOutputs());
         }
     }
 
@@ -494,12 +563,12 @@ public class ProgrammerMenu extends AbstractContainerMenu {
                 int next = (processingMode && !existing.isEmpty() && ItemStack.isSameItemSameComponents(existing, carried)) ? Math.min(999999, cur + add) : add;
                 if (!isOut && (existing.isEmpty() || !ItemStack.isSameItemSameComponents(existing, carried))) selectedTagIndices[localIdx] = 0;
                 ghostContainer.setItem(containerSlot, carried.copyWithCount(next > 64 ? 1 : next));
-                if (isOut) { customOutputCounts[localIdx] = next; fluidOutputs[localIdx] = FluidStack.EMPTY; }
-                else { customInputCounts[localIdx] = next; fluidInputs[localIdx] = FluidStack.EMPTY; }
+                if (isOut) { customOutputCounts[localIdx] = next; fluidOutputs[localIdx] = FluidStack.EMPTY; chemicalOutputs[localIdx] = ChemicalAmount.EMPTY; }
+                else { customInputCounts[localIdx] = next; fluidInputs[localIdx] = FluidStack.EMPTY; chemicalInputs[localIdx] = ChemicalAmount.EMPTY; }
             }
             if (!processingMode) recomputeAssemblyOutput();
             syncVisibleWindow();
-        broadcastFullState();
+        broadcastFullState(); syncChemicalsToClient();
             return;
         }
         super.clicked(slotId, button, clickType, p);

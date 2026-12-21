@@ -50,7 +50,7 @@ public class DiskWorkbenchBlockEntity extends BlockEntity implements MenuProvide
     private final ModItemStackHandler diskInventory = new ModItemStackHandler(1) {
         @Override
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
-            return stack.getItem() instanceof StorageDiskItem;
+            return stack.getItem() instanceof StorageDiskItem || stack.getItem() instanceof FluidStorageDiskItem || stack.getItem() instanceof ChemicalStorageDiskItem;
         }
 
         @Override

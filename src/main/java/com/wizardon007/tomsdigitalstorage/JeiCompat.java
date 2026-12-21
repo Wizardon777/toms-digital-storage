@@ -75,8 +75,13 @@ public class JeiCompat implements IModPlugin {
                 for (IRecipeSlotView slotView : recipeSlots.getSlotViews(RecipeIngredientRole.INPUT)) {
                     if (slotView.getItemStacks().limit(2).count() > 1) { hasTagAlternatives = true; break; }
                 }
-                boolean proc = !isCrafting || !fluidInputs.isEmpty() || !fluidOutputs.isEmpty() || grid.size() > 9 || outs.size() > 1;
-                ProgrammerActionPayload.sendJeiTransfer(proc, grid, inCounts, outs, outCounts, fluidInputs, fluidOutputs);
+                List<ChemicalAmount> chemInputs = new ArrayList<>();
+                List<ChemicalAmount> chemOutputs = new ArrayList<>();
+                if (net.neoforged.fml.ModList.get().isLoaded("mekanism")) {
+                    com.wizardon007.tomsdigitalstorage.mekanism.MekanismJeiCompat.extractRecipeChemicals(recipeSlots, chemInputs, chemOutputs);
+                }
+                boolean proc = !isCrafting || !fluidInputs.isEmpty() || !fluidOutputs.isEmpty() || !chemInputs.isEmpty() || !chemOutputs.isEmpty() || grid.size() > 9 || outs.size() > 1;
+                ProgrammerActionPayload.sendJeiTransfer(proc, grid, inCounts, outs, outCounts, fluidInputs, fluidOutputs, chemInputs, chemOutputs);
                 ProgrammerActionPayload.sendToggleTagSubst(hasTagAlternatives);
                 return null;
             }
@@ -136,6 +141,9 @@ public class JeiCompat implements IModPlugin {
             @Override
             public <I> @NotNull List<Target<I>> getTargetsTyped(@NotNull ProgrammerScreen gui, @NotNull ITypedIngredient<I> ingredient, boolean doStart) {
                 List<Target<I>> targets = new ArrayList<>();
+                if (net.neoforged.fml.ModList.get().isLoaded("mekanism")) {
+                    targets.addAll(com.wizardon007.tomsdigitalstorage.mekanism.MekanismJeiCompat.getProgrammerChemicalTargets(gui, ingredient));
+                }
                 ProgrammerMenu m = gui.getMenu();
                 int left = gui.leftPos, top = gui.topPos;
                 Optional<FluidStack> optFluid = ingredient.getIngredient(NeoForgeTypes.FLUID_STACK);
@@ -144,9 +152,6 @@ public class JeiCompat implements IModPlugin {
                 if (optFluid.isPresent() && !optFluid.get().isEmpty()) {
                     resolvedFluid = optFluid.get().copy();
                     if (resolvedFluid.getAmount() <= 0) resolvedFluid.setAmount(1000);
-                } else if (optStack.isPresent() && !optStack.get().isEmpty()) {
-                    Fluid extracted = FluidHopperBlockEntity.extractFluidFromFilterItem(optStack.get());
-                    if (extracted != null && extracted != Fluids.EMPTY) resolvedFluid = new FluidStack(extracted, 1000);
                 }
                 if (!resolvedFluid.isEmpty() && m.isProcessingMode()) {
                     final FluidStack fluidToDrop = resolvedFluid.copy();
@@ -274,6 +279,9 @@ sendGhostItemDrop(m, m.isProcessingMode() ? (m.getScrollRow() * 3 + visIdx) : vi
             }
             @Override public void onComplete() {}
         });
+        if (net.neoforged.fml.ModList.get().isLoaded("mekanism")) {
+            com.wizardon007.tomsdigitalstorage.mekanism.MekanismJeiCompat.registerChemicalHopperGhostHandler(registration);
+        }
         registration.addGhostIngredientHandler(FluidHopperScreen.class, new IGhostIngredientHandler<FluidHopperScreen>() {
             @Override
             public <I> @NotNull List<Target<I>> getTargetsTyped(

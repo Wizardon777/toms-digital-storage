@@ -1,0 +1,38 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "mekanism"
+    }
+  ],
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_chemical_housing": {
+      "conditions": {
+        "items": [
+          {
+            "items": "tomsdigitalstorage:chemical_storage_housing"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipe": "tomsdigitalstorage:chemical_sign"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_chemical_housing"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "tomsdigitalstorage:chemical_sign"
+    ]
+  }
+}

@@ -103,4 +103,20 @@ public class ModItems {
         "xp_storage_unit",
         ModBlocks.XP_STORAGE_UNIT
     );
+
+    public static final DeferredItem<Item> CHEMICAL_STORAGE_HOUSING = ITEMS.registerSimpleItem("chemical_storage_housing");
+    public static final DeferredItem<ChemicalStorageDiskItem> CHEMICAL_DISK_1K =
+        ITEMS.registerItem("1k_chemical_storage_disk", p -> new ChemicalStorageDiskItem(p, 64_000L));
+    public static final DeferredItem<ChemicalStorageDiskItem> CHEMICAL_DISK_4K =
+        ITEMS.registerItem("4k_chemical_storage_disk", p -> new ChemicalStorageDiskItem(p, 256_000L));
+    public static final DeferredItem<ChemicalStorageDiskItem> CHEMICAL_DISK_16K =
+        ITEMS.registerItem("16k_chemical_storage_disk", p -> new ChemicalStorageDiskItem(p, 1_024_000L));
+    public static final DeferredItem<ChemicalStorageDiskItem> CHEMICAL_DISK_64K =
+        ITEMS.registerItem("64k_chemical_storage_disk", p -> new ChemicalStorageDiskItem(p, 4_096_000L));
+    public static final DeferredItem<ChemicalStorageDiskItem> CHEMICAL_DISK_256K =
+        ITEMS.registerItem("256k_chemical_storage_disk", p -> new ChemicalStorageDiskItem(p, 16_384_000L));
+    public static final DeferredItem<ChemicalStorageDiskItem> CHEMICAL_DISK_1024K =
+        ITEMS.registerItem("1024k_chemical_storage_disk", p -> new ChemicalStorageDiskItem(p, 65_536_000L));
+    public static final DeferredItem<ChemicalStorageDiskItem> CREATIVE_CHEMICAL_DISK =
+        ITEMS.registerItem("creative_chemical_storage_disk", p -> new ChemicalStorageDiskItem(p, Long.MAX_VALUE));
 }

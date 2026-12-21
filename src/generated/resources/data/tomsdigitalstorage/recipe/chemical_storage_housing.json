@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "G": "#c:glass_blocks",
+    "O": "#c:ingots/osmium",
+    "R": "minecraft:redstone"
+  },
+  "pattern": [
+    "GRG",
+    "R R",
+    "OOO"
+  ],
+  "result": {
+    "id": "tomsdigitalstorage:chemical_storage_housing"
+  }
+}

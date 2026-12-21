@@ -34,7 +34,8 @@ public class TomsTerminalNetworkOverlay {
         boolean contains(double mx, double my) { return mx >= x && mx < x + w && my >= y && my < y + h; }
     }
 
-    private sealed interface MonitorRow permits TextRow, BarRow, TopItemsRow, TopFluidsRow {}
+    private sealed interface MonitorRow permits TextRow, BarRow, TopItemsRow, TopFluidsRow, TopChemicalsRow {}
+    private record TopChemicalsRow(List<NetworkMonitorPayload.TopChemicalEntry> chemicals) implements MonitorRow {}
     private record TextRow(String text, int color) implements MonitorRow {}
     private record BarRow(long used, long cap, int color) implements MonitorRow {}
     private record TopItemsRow(List<NetworkMonitorPayload.TopItemEntry> items) implements MonitorRow {}
@@ -110,16 +111,21 @@ public class TomsTerminalNetworkOverlay {
         int fluidPct = s.fluidCapacityMb() > 0 ? (int) Math.min(100, Math.round(100.0 * s.fluidUsedMb() / s.fluidCapacityMb())) : 0;
         rows.add(new TextRow("Fluids: " + fmtCompact(s.fluidUsedMb()) + " / " + fmtCompact(s.fluidCapacityMb()) + " mB (" + fluidPct + "%)", 0xFF303030));
         rows.add(new BarRow(s.fluidUsedMb(), s.fluidCapacityMb(), 0xFF1F8FEB));
+        if (s.chemicalDiskCount() > 0 || s.chemicalUsedMb() > 0) {
+            int chemPct = s.chemicalCapacityMb() > 0 ? (int) Math.min(100, Math.round(100.0 * s.chemicalUsedMb() / s.chemicalCapacityMb())) : 0;
+            rows.add(new TextRow("Chemicals: " + fmtCompact(s.chemicalUsedMb()) + " / " + fmtCompact(s.chemicalCapacityMb()) + " mB (" + chemPct + "%)", 0xFF303030));
+            rows.add(new BarRow(s.chemicalUsedMb(), s.chemicalCapacityMb(), 0xFFC026D3));
+        }
 
         rows.add(new TextRow("Processors: " + s.activeProcessors() + "/" + s.totalProcessors() + " active", 0xFF303030));
         rows.add(new TextRow(" - (" + s.queuedBatches() + " queued)", 0xFF2D6A4F));
         rows.add(new TextRow("Disk Drives: " + s.onlineDrives() + " online", 0xFF303030));
         rows.add(new TextRow(" - " + s.itemDiskCount() + " Item Disks", 0xFF2EA043));
         rows.add(new TextRow(" - " + s.fluidDiskCount() + " Fluid Disks", 0xFF1F8FEB));
+        if (s.chemicalDiskCount() > 0) rows.add(new TextRow(" - " + s.chemicalDiskCount() + " Chemical Disks", 0xFFC026D3));
         rows.add(new TextRow("Stock Keepers: " + s.onlineStockKeepers() + " online", 0xFF303030));
-        if (s.onlineFluidInterfaces() > 0) {
-            rows.add(new TextRow("Fluid Interfaces: " + s.onlineFluidInterfaces() + " online", 0xFF303030));
-        }
+        if (s.onlineFluidInterfaces() > 0) rows.add(new TextRow("Fluid Interfaces: " + s.onlineFluidInterfaces() + " online", 0xFF303030));
+        if (s.onlineChemicalInterfaces() > 0) rows.add(new TextRow("Chemical Interfaces: " + s.onlineChemicalInterfaces() + " online", 0xFF303030));
 
         String beaconStatus = s.beaconLevel() >= 4 ? " (Max)" : (s.beaconLevel() == 0 ? " (None)" : "");
         rows.add(new TextRow("Beacon Level: " + s.beaconLevel() + beaconStatus, 0xFF5A3E85));
@@ -146,6 +152,11 @@ public class TomsTerminalNetworkOverlay {
         if (!s.topFluids().isEmpty()) {
             rows.add(new TextRow("Top Fluids:", 0xFF303030));
             rows.add(new TopFluidsRow(s.topFluids()));
+            rows.add(new TextRow("", 0xFF303030));
+        }
+        if (!s.topChemicals().isEmpty() && net.neoforged.fml.ModList.get().isLoaded("mekanism")) {
+            rows.add(new TextRow("Top Chemicals:", 0xFF303030));
+            rows.add(new TopChemicalsRow(s.topChemicals()));
             rows.add(new TextRow("", 0xFF303030));
         }
         return rows;
@@ -251,6 +262,23 @@ public class TomsTerminalNetworkOverlay {
                     g.pose().popMatrix();
                     if (mx >= fx && mx < fx + colW && my >= ry && my < ry + 16) {
                         hoveredTip = List.of(fs.getHoverName(), Component.literal(NumberFormat.getNumberInstance(Locale.US).format(fl.amountMb()) + " mB stored").withStyle(ChatFormatting.AQUA));
+                    }
+                }
+            } else if (row instanceof TopChemicalsRow tcr && r + 1 < visibleRows) {
+                int colW = Math.max(38, listW / Math.min(5, tcr.chemicals().size()));
+                for (int i = 0; i < tcr.chemicals().size(); i++) {
+                    NetworkMonitorPayload.TopChemicalEntry ch = tcr.chemicals().get(i);
+                    int cx = listX + i * colW;
+                    var cid = net.minecraft.resources.Identifier.tryParse(ch.chemicalId());
+                    if (cid != null) com.wizardon007.tomsdigitalstorage.mekanism.MekanismClientHelper.renderChemicalIcon(g, cid, cx, ry, 16);
+                    String cnt = fmtCompact(ch.amountMb()) + "mB";
+                    g.pose().pushMatrix();
+                    g.pose().translate(cx + 16, ry + 8);
+                    g.pose().scale(0.72f, 0.72f);
+                    g.text(font, Component.literal(cnt), 0, 0, 0xFF701A75, false);
+                    g.pose().popMatrix();
+                    if (mx >= cx && mx < cx + colW && my >= ry && my < ry + 16 && cid != null) {
+                        hoveredTip = List.of(com.wizardon007.tomsdigitalstorage.mekanism.MekanismClientHelper.getChemicalName(cid), Component.literal(NumberFormat.getNumberInstance(Locale.US).format(ch.amountMb()) + " mB stored").withStyle(ChatFormatting.LIGHT_PURPLE));
                     }
                 }
             }

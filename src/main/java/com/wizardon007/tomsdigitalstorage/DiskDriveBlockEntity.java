@@ -66,7 +66,7 @@ public class DiskDriveBlockEntity extends BlockEntity implements MenuProvider, P
     private final ModItemStackHandler diskInventory = new ModItemStackHandler(8) {
     	@Override
     	public boolean isItemValid(int slot, @NotNull ItemStack stack) {
-    	    return stack.getItem() instanceof StorageDiskItem || stack.getItem() instanceof FluidStorageDiskItem;
+    	    return stack.getItem() instanceof StorageDiskItem || stack.getItem() instanceof FluidStorageDiskItem || stack.getItem() instanceof ChemicalStorageDiskItem;
     	}
 
         @Override
@@ -93,6 +93,14 @@ public class DiskDriveBlockEntity extends BlockEntity implements MenuProvider, P
                         stack.set(ModDataComponents.DISK_UUID.get(), newId);
                         stack.set(ModDataComponents.FLUID_DISK_STATS.get(), new FluidDiskStats(0L, fluidDisk.getCapacityMb()));
                         DiskStorageManager.get(serverLevel).getOrCreateFluidDisk(newId);
+                    }
+                }
+                if (!stack.isEmpty() && stack.getItem() instanceof ChemicalStorageDiskItem chemDisk) {
+                    if (!stack.has(ModDataComponents.DISK_UUID.get())) {
+                        UUID newId = UUID.randomUUID();
+                        stack.set(ModDataComponents.DISK_UUID.get(), newId);
+                        stack.set(ModDataComponents.CHEMICAL_DISK_STATS.get(), new ChemicalDiskStats(0L, chemDisk.getCapacityMb()));
+                        DiskStorageManager.get(serverLevel).getOrCreateChemicalDisk(newId);
                     }
                 }
                 refreshLedStates();
@@ -211,8 +219,9 @@ public class DiskDriveBlockEntity extends BlockEntity implements MenuProvider, P
         for (int i = 0; i < 8; i++) {
             var stack = diskInventory.getStackInSlot(i);
             DiskLedState next = DiskLedState.fromStack(stack);
-            int nextType = stack.getItem() instanceof FluidStorageDiskItem ? 2
-                : (stack.getItem() instanceof StorageDiskItem ? 1 : 0);
+            int nextType = stack.getItem() instanceof ChemicalStorageDiskItem ? 3
+                : (stack.getItem() instanceof FluidStorageDiskItem ? 2
+                : (stack.getItem() instanceof StorageDiskItem ? 1 : 0));
             if (ledStates[i] != next || diskTypes[i] != nextType) {
                 ledStates[i] = next;
                 diskTypes[i] = nextType;
@@ -242,8 +251,9 @@ public class DiskDriveBlockEntity extends BlockEntity implements MenuProvider, P
         for (int i = 0; i < 8; i++) {
             var stack = diskInventory.getStackInSlot(i);
             ledStates[i] = DiskLedState.fromStack(stack);
-            diskTypes[i] = stack.getItem() instanceof FluidStorageDiskItem ? 2
-                : (stack.getItem() instanceof StorageDiskItem ? 1 : 0);
+            diskTypes[i] = stack.getItem() instanceof ChemicalStorageDiskItem ? 3
+                : (stack.getItem() instanceof FluidStorageDiskItem ? 2
+                : (stack.getItem() instanceof StorageDiskItem ? 1 : 0));
         }
     }
 

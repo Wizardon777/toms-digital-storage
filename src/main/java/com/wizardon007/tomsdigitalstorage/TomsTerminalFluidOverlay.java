@@ -30,9 +30,18 @@ import java.util.Locale;
 @EventBusSubscriber(modid = TomsDigitalStorageAddon.MOD_ID, value = Dist.CLIENT)
 public class TomsTerminalFluidOverlay {
     private static boolean fluidMode = false;
+    private static boolean chemicalMode = false;
 
     public static boolean isFluidMode() {
         return fluidMode;
+    }
+
+    public static boolean isChemicalMode() {
+        return chemicalMode;
+    }
+
+    private static boolean hasMekanism() {
+        return net.neoforged.fml.ModList.get().isLoaded("mekanism");
     }
     private static List<FluidNetworkSyncPayload.FluidEntryData> clientFluids = List.of();
     private static List<TerminalItemStack> savedSorted = List.of();
@@ -42,6 +51,18 @@ public class TomsTerminalFluidOverlay {
     public static void updateClientFluids(List<FluidNetworkSyncPayload.FluidEntryData> fluids) {
         clientFluids = fluids;
         lastSyncMs = System.currentTimeMillis();
+    }
+
+    public static long getStoredFluidMb(net.neoforged.neoforge.fluids.FluidStack target) {
+        if (target.isEmpty()) return 0L;
+        int targetId = BuiltInRegistries.FLUID.getId(target.getFluid());
+        long total = 0L;
+        for (FluidNetworkSyncPayload.FluidEntryData entry : clientFluids) {
+            if (entry != null && entry.fluidId() == targetId) {
+                total += entry.amountMb();
+            }
+        }
+        return total;
     }
 
     private static String getSearchQuery(AbstractStorageTerminalScreen<?> screen) {
@@ -112,7 +133,9 @@ public class TomsTerminalFluidOverlay {
     private static void hideItemSlots(StorageTerminalMenu menu) {
         if (menu == null) return;
         if (menu.itemListClientSorted != null && !menu.itemListClientSorted.isEmpty()) {
-            savedSorted = new ArrayList<>(menu.itemListClientSorted);
+            if (savedSorted.isEmpty() || menu.itemListClientSorted.stream().anyMatch(t -> t != null && t.getQuantity() > 0L)) {
+                savedSorted = new ArrayList<>(menu.itemListClientSorted);
+            }
             menu.itemListClientSorted.clear();
         }
         if (menu.storageSlotList != null) {
@@ -124,10 +147,15 @@ public class TomsTerminalFluidOverlay {
 
     private static void restoreItemSlots(StorageTerminalMenu menu) {
         if (menu == null) return;
-        if (menu.itemListClientSorted != null && !savedSorted.isEmpty()) {
-            menu.itemListClientSorted.clear();
-            menu.itemListClientSorted.addAll(savedSorted);
-            savedSorted = List.of();
+        if (menu.itemListClientSorted != null) {
+            if (!savedSorted.isEmpty()) {
+                menu.itemListClientSorted.clear();
+                menu.itemListClientSorted.addAll(savedSorted);
+                savedSorted = List.of();
+            } else if (menu.itemListClient != null && !menu.itemListClient.isEmpty()) {
+                menu.itemListClientSorted.clear();
+                menu.itemListClientSorted.addAll(menu.itemListClient);
+            }
             menu.scrollTo(0.0f);
         }
     }
@@ -137,6 +165,8 @@ public class TomsTerminalFluidOverlay {
         if (event.getScreen() instanceof AbstractStorageTerminalScreen<?> screen) {
             restoreItemSlots(screen.getMenu());
             fluidMode = false;
+            chemicalMode = false;
+            if (hasMekanism()) com.wizardon007.tomsdigitalstorage.mekanism.TomsTerminalChemicalOverlay.clearCache();
             clientFluids = List.of();
             savedSorted = List.of();
         }
@@ -144,7 +174,7 @@ public class TomsTerminalFluidOverlay {
 
     @SubscribeEvent
     public static void onMouseScroll(ScreenEvent.MouseScrolled.Pre event) {
-        if (fluidMode && event.getScreen() instanceof AbstractStorageTerminalScreen<?> screen) {
+        if ((fluidMode || chemicalMode) && event.getScreen() instanceof AbstractStorageTerminalScreen<?> screen) {
             double mx = event.getMouseX();
             double my = event.getMouseY();
             if (mx >= screen.leftPos && mx < screen.leftPos + screen.imageWidth
@@ -156,7 +186,7 @@ public class TomsTerminalFluidOverlay {
 
     @SubscribeEvent
     public static void onScreenRenderPre(ScreenEvent.Render.Pre event) {
-        if (fluidMode && event.getScreen() instanceof AbstractStorageTerminalScreen<?> screen) {
+        if ((fluidMode || chemicalMode) && event.getScreen() instanceof AbstractStorageTerminalScreen<?> screen) {
             hideItemSlots(screen.getMenu());
         }
     }
@@ -169,7 +199,8 @@ public class TomsTerminalFluidOverlay {
         graphics.fill(tx, ty, tx + tab.w(), ty + tab.h(), 0xFF000000);
         graphics.fill(tx + 1, ty + 1, tx + tab.w() - 1, ty + tab.h() - 1, hovered ? 0xFF7E98C2 : 0xFF6B6B6B);
         graphics.fill(tx + 1, ty + 1, tx + tab.w() - 2, ty + 2, hovered ? 0xFFB8D0F8 : 0xFFA8A8A8);
-        Component label = Component.literal(fluidMode ? "Items" : "Fluids");
+        String tabText = chemicalMode ? "Items" : (fluidMode ? (hasMekanism() ? "Chem" : "Items") : "Fluids");
+        Component label = Component.literal(tabText);
         int textX = tx + (tab.w() - Minecraft.getInstance().font.width(label)) / 2;
         int textY = ty + (tab.h() - 8) / 2;
         graphics.text(Minecraft.getInstance().font, label, textX, textY, 0xFFFFFFFF, true);
@@ -184,15 +215,24 @@ public class TomsTerminalFluidOverlay {
 
         drawTabButton(graphics, screen, mouseX, mouseY);
 
-        if (!fluidMode || screen.getMenu() == null) return;
-
-        hideItemSlots(screen.getMenu());
+        if (screen.getMenu() == null) return;
 
         long now = System.currentTimeMillis();
-        if (now - lastSyncMs >= 500L) {
+        long syncInterval = fluidMode ? 500L : 1000L;
+        if (now - lastSyncMs >= syncInterval) {
             lastSyncMs = now;
             FluidNetworkSyncPayload.requestSync();
         }
+
+        if (chemicalMode && hasMekanism()) {
+            hideItemSlots(screen.getMenu());
+            com.wizardon007.tomsdigitalstorage.mekanism.TomsTerminalChemicalOverlay.tickSyncIfNeeded();
+            com.wizardon007.tomsdigitalstorage.mekanism.TomsTerminalChemicalOverlay.renderChemicalGrid(graphics, screen, mouseX, mouseY);
+            return;
+        }
+        if (!fluidMode) return;
+
+        hideItemSlots(screen.getMenu());
 
         int cols = 9;
         int rows = Math.max(1, Math.max(screen.textureSlotCount, screen.getMenu().storageSlotList.size() / 9));
@@ -273,7 +313,7 @@ public class TomsTerminalFluidOverlay {
                 tip.add(Component.literal("+ Craftable via Network Processor").withStyle(ChatFormatting.AQUA));
                 tip.add(Component.literal(entry.amountMb() == 0 ? "Click to request craft" : "Middle-Click (or Alt+Click) to request craft").withStyle(ChatFormatting.DARK_AQUA));
             }
-            tip.add(Component.literal("Click with Bucket to fill/drain").withStyle(ChatFormatting.GRAY));
+            tip.add(Component.literal("Click with Bucket or Fluid Tank to fill/drain").withStyle(ChatFormatting.GRAY));
             tip.add(Component.literal("Right-click empty hand to pull & fill Bucket").withStyle(ChatFormatting.DARK_AQUA));
             graphics.setComponentTooltipForNextFrame(Minecraft.getInstance().font, tip, event.getMouseX(), event.getMouseY());
         }
@@ -283,14 +323,29 @@ public class TomsTerminalFluidOverlay {
     public static void onMouseClick(ScreenEvent.MouseButtonPressed.Pre event) {
         if (!(event.getScreen() instanceof AbstractStorageTerminalScreen<?> screen)) return;
         if (getTabBounds(screen).contains(event.getMouseX(), event.getMouseY())) {
-            fluidMode = !fluidMode;
-            if (fluidMode) {
+            if (!fluidMode && !chemicalMode) {
+                fluidMode = true;
                 hideItemSlots(screen.getMenu());
                 FluidNetworkSyncPayload.requestSync();
+            } else if (fluidMode) {
+                fluidMode = false;
+                if (hasMekanism()) {
+                    chemicalMode = true;
+                    com.wizardon007.tomsdigitalstorage.mekanism.TomsTerminalChemicalOverlay.requestSync();
+                } else {
+                    restoreItemSlots(screen.getMenu());
+                }
             } else {
+                chemicalMode = false;
                 restoreItemSlots(screen.getMenu());
             }
             event.setCanceled(true);
+            return;
+        }
+        if (chemicalMode && hasMekanism()) {
+            if (com.wizardon007.tomsdigitalstorage.mekanism.TomsTerminalChemicalOverlay.handleGridClick(screen, event.getMouseX(), event.getMouseY(), event.getButton())) {
+                event.setCanceled(true);
+            }
             return;
         }
         if (!fluidMode) return;
@@ -298,9 +353,18 @@ public class TomsTerminalFluidOverlay {
             var hoveredSlot = screen.hoveredSlot;
             if (hoveredSlot != null && hoveredSlot.hasItem()) {
                 ItemStack stack = hoveredSlot.getItem();
-                if (stack.is(net.minecraft.world.item.Items.MILK_BUCKET)
-                    || (stack.getItem() instanceof net.minecraft.world.item.BucketItem b
-                        && b.content != Fluids.EMPTY)) {
+                boolean isFilledBucket = stack.is(net.minecraft.world.item.Items.MILK_BUCKET)
+                    || (stack.getItem() instanceof net.minecraft.world.item.BucketItem b && b.content != Fluids.EMPTY);
+                boolean isFilledFluidContainer = false;
+                if (!isFilledBucket && !(stack.getItem() instanceof net.minecraft.world.item.BucketItem)) {
+                    var fh = net.neoforged.neoforge.transfer.access.ItemAccess.forStack(stack).getCapability(net.neoforged.neoforge.capabilities.Capabilities.Fluid.ITEM);
+                    if (fh != null) {
+                        for (int i = 0; i < fh.size(); i++) {
+                            if (!fh.getResource(i).isEmpty() && fh.getAmountAsLong(i) > 0L) { isFilledFluidContainer = true; break; }
+                        }
+                    }
+                }
+                if (isFilledBucket || isFilledFluidContainer) {
                     FluidNetworkSyncPayload.drainInventorySlot(hoveredSlot.index);
                     event.setCanceled(true);
                     return;

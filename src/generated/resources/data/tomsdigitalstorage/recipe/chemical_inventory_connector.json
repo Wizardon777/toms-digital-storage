@@ -1,0 +1,24 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "mekanism"
+    }
+  ],
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "E": "#c:ingots/osmium",
+    "G": "#c:glass_blocks",
+    "P": "#minecraft:planks",
+    "R": "minecraft:redstone"
+  },
+  "pattern": [
+    "PEP",
+    "EGE",
+    "PRP"
+  ],
+  "result": {
+    "id": "tomsdigitalstorage:chemical_inventory_connector"
+  }
+}

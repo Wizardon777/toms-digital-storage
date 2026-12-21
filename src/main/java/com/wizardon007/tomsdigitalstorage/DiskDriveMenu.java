@@ -86,7 +86,7 @@ public class DiskDriveMenu extends AbstractContainerMenu {
                 if (!this.moveItemStackTo(stackInSlot, 8, 44, true)) {
                     return ItemStack.EMPTY;
                 }
-            } else if (stackInSlot.getItem() instanceof StorageDiskItem || stackInSlot.getItem() instanceof FluidStorageDiskItem) {
+            } else if (stackInSlot.getItem() instanceof StorageDiskItem || stackInSlot.getItem() instanceof FluidStorageDiskItem || stackInSlot.getItem() instanceof ChemicalStorageDiskItem) {
                 if (!this.moveItemStackTo(stackInSlot, 0, 8, false)) {
                 return ItemStack.EMPTY;
             }

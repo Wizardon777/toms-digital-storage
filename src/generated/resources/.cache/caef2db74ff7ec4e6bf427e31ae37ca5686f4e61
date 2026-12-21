@@ -1,3 +1,3 @@
-// 26.1.2	2026-12-14T23:26:24.745393776	Tags for minecraft:block mod id tomsdigitalstorage
-ac37333bc6dcfe455b15101011fd6b243d59f282 data/minecraft/tags/block/mineable/pickaxe.json
-ac37333bc6dcfe455b15101011fd6b243d59f282 data/minecraft/tags/block/needs_stone_tool.json
+// 26.1.2	2026-12-20T20:39:23.451782531	Tags for minecraft:block mod id tomsdigitalstorage
+24449fda5a0bc89d2f6e5e8f56352fa4dcc3d528 data/minecraft/tags/block/mineable/pickaxe.json
+24449fda5a0bc89d2f6e5e8f56352fa4dcc3d528 data/minecraft/tags/block/needs_stone_tool.json

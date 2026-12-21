@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "tomsdigitalstorage:block/chemical_inventory_connector"
+    }
+  }
+}

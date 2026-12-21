@@ -42,6 +42,9 @@ public class ModJadePlugin implements IWailaPlugin {
         registration.registerBlockDataProvider(ChunkLoaderDataProvider.INSTANCE, ChunkLoaderBlockEntity.class);
         registration.registerBlockDataProvider(ItemSignDataProvider.INSTANCE, ItemSignBlockEntity.class);
         registration.registerBlockDataProvider(FluidSignDataProvider.INSTANCE, FluidSignBlockEntity.class);
+        if (net.neoforged.fml.ModList.get().isLoaded("replication")) {
+            com.wizardon007.tomsdigitalstorage.replication.ReplicationJadeCompat.registerCommon(registration);
+        }
     }
 
     @Override
@@ -54,6 +57,9 @@ public class ModJadePlugin implements IWailaPlugin {
         registration.registerBlockComponent(ChunkLoaderComponentProvider.INSTANCE, ChunkLoaderBlock.class);
         registration.registerBlockComponent(ItemSignComponentProvider.INSTANCE, ItemSignBlock.class);
         registration.registerBlockComponent(FluidSignComponentProvider.INSTANCE, FluidSignBlock.class);
+        if (net.neoforged.fml.ModList.get().isLoaded("replication")) {
+            com.wizardon007.tomsdigitalstorage.replication.ReplicationJadeCompat.registerClient(registration);
+        }
     }
 
     // --- Server Data Providers ---

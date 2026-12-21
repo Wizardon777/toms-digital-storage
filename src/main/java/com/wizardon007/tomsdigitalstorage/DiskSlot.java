@@ -11,7 +11,7 @@ public class DiskSlot extends ResourceHandlerSlot {
 
     @Override
     public boolean mayPlace(@NotNull ItemStack stack) {
-        return stack.getItem() instanceof StorageDiskItem || stack.getItem() instanceof FluidStorageDiskItem;
+        return stack.getItem() instanceof StorageDiskItem || stack.getItem() instanceof FluidStorageDiskItem || stack.getItem() instanceof ChemicalStorageDiskItem;
     }
 
     @Override

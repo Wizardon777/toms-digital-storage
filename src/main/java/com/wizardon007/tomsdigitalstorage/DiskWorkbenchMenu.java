@@ -123,7 +123,7 @@ public class DiskWorkbenchMenu extends AbstractContainerMenu {
 
             if (index == 0) {
                 if (!this.moveItemStackTo(stackInSlot, 19, 55, true)) return ItemStack.EMPTY;
-            } else if (index >= 19 && stackInSlot.getItem() instanceof StorageDiskItem) {
+            } else if (index >= 19 && (stackInSlot.getItem() instanceof StorageDiskItem || stackInSlot.getItem() instanceof FluidStorageDiskItem || stackInSlot.getItem() instanceof ChemicalStorageDiskItem)) {
                 if (!this.moveItemStackTo(stackInSlot, 0, 1, false)) return ItemStack.EMPTY;
             } else {
                 return ItemStack.EMPTY;

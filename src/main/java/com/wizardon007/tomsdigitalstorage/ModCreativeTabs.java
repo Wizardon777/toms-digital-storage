@@ -55,6 +55,12 @@ public class ModCreativeTabs {
                 output.accept(ModItems.FLUID_DISK_256K.get());
                 output.accept(ModItems.FLUID_DISK_1024K.get());
                 output.accept(ModItems.CREATIVE_FLUID_DISK.get());
+                if (net.neoforged.fml.ModList.get().isLoaded("mekanism")) {
+                    com.wizardon007.tomsdigitalstorage.mekanism.MekanismCompat.addCreativeItems(output);
+                }
+                if (net.neoforged.fml.ModList.get().isLoaded("replication")) {
+                    com.wizardon007.tomsdigitalstorage.replication.ReplicationCompat.addCreativeItems(output);
+                }
                 output.accept(ModItems.PORTABLE_TERMINAL.get());
                 output.accept(ModItems.PROGRAMMER.get());
                 output.accept(ModItems.PUNCH_CARD.get());

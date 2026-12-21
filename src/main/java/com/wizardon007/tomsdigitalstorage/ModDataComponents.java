@@ -43,6 +43,12 @@ public class ModDataComponents {
     	        .networkSynchronized(ItemContainerContents.STREAM_CODEC)
     	    );
 
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<ChemicalDiskStats>> CHEMICAL_DISK_STATS =
+            DATA_COMPONENTS.registerComponentType("chemical_disk_stats", builder -> builder
+                .persistent(ChemicalDiskStats.CODEC)
+                .networkSynchronized(ChemicalDiskStats.STREAM_CODEC)
+            );
+
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<FluidDiskStats>> FLUID_DISK_STATS =
     	    DATA_COMPONENTS.registerComponentType("fluid_disk_stats", builder -> builder
     	        .persistent(FluidDiskStats.CODEC)

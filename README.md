@@ -61,14 +61,17 @@ A digital item and fluid storage addon for **Tom's Simple Storage Mod** on **Min
 
 ## Mod Integrations
 
-* **JEI (Just Enough Items):** Recipe lookup, recipe transfer (`+`), and ghost drag-and-drop across the **Advanced Inventory Hopper**, **Fluid Inventory Hopper**, **Stock Keeper**, **Handheld Programmer**, and **Disk Workbench**.
-* **Jade:** Detailed HUD overlays for Disk Drives, Advanced & Fluid Inventory Hoppers, Stock Keepers, Processors, Wireless Connectors, Chunk Loaders, Sign Links, and Disk Managers.
+* **Mekanism:** Full chemical storage support with **7 Chemical Storage Disk tiers** (`1k` to `1024k` & Creative `∞`), **Chemical Inventory Hopper** (with 3×3 ghost chemical filter grid, Whitelist/Blacklist, Overclock upgrades, and JEI ghost drag-and-drop), **Chemical Inventory Connector**, **Chemical Inventory Cable Connector**, **Chemical Sign Link**, and a dedicated **Chemicals** terminal overlay.
+* **Replication:** Connect your **Tom's Simple Storage** network to a **Replication Matter Network** via the **Replication Bridge** (snaps directly to Matter Network Pipes), browse and queue replicated items straight from any linked Storage Terminal, inspect available matter & active jobs via **Jade**, and automatically import completed items from connected Replicators.
+* **Construction Sticks:** Automatically supplies building blocks to **Construction Sticks** in strict priority order: **1. Player Inventory → 2. Portable Disk Drive (inventory or Curios back slot) → 3. Bound Advanced Wireless Terminal Network**.
+* **JEI (Just Enough Items):** Recipe lookup, recipe transfer (`+`), ingredient info pages, and ghost drag-and-drop across the **Advanced Inventory Hopper**, **Fluid Inventory Hopper**, **Chemical Inventory Hopper**, **Stock Keeper**, **Handheld Programmer**, and **Disk Workbench**.
+* **Jade:** Detailed HUD overlays for Disk Drives, Advanced/Fluid/Chemical Inventory Hoppers, Stock Keepers, Processors, Wireless Connectors, Chunk Loaders, Sign Links, Disk Managers, and the **Replication Bridge**.
 * **Curios API:** Back-slot equipping and 3D backpack rendering for the **Portable Terminal**.
 
 ---
 
 ## Building from Source
 
-1. Place the NeoForge 26.1.2 JARs for **Tom's Simple Storage** and **Jade** into the `libs/` folder.
+1. Place the NeoForge 26.1.2 JARs for **Tom's Simple Storage**, **Jade**, **JEI**, **Curios**, **Mekanism**, **Replication**, and **Construction Sticks** into the `libs/` folder.
 2. Run `./gradlew build`.
 3. Find the compiled mod JAR in `build/libs/`.

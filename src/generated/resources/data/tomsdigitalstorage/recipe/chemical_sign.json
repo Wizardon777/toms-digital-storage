@@ -1,0 +1,25 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "mekanism"
+    }
+  ],
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "C": "toms_storage:inventory_cable",
+    "E": "#c:ingots/osmium",
+    "G": "#c:glass_panes",
+    "P": "#minecraft:planks",
+    "R": "minecraft:redstone"
+  },
+  "pattern": [
+    "PGP",
+    "ECE",
+    "PRP"
+  ],
+  "result": {
+    "id": "tomsdigitalstorage:chemical_sign"
+  }
+}

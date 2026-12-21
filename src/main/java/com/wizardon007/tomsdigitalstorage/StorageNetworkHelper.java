@@ -20,7 +20,7 @@ public final class StorageNetworkHelper {
             Level targetLevel = resolveLevel(level, gp.dimension());
             if (targetLevel != null && targetLevel.isLoaded(gp.pos())
                 && !(gp.dimension().equals(level.dimension()) && gp.pos().equals(pos))
-                && isTomStorageNetworkBlock(targetLevel.getBlockState(gp.pos()).getBlock())) {
+                && (isTomStorageNetworkBlock(targetLevel.getBlockState(gp.pos()).getBlock()) || targetLevel.getBlockState(gp.pos()).getBlock() instanceof DiskDriveBlock)) {
                 return true;
             }
         }
@@ -104,7 +104,8 @@ public final class StorageNetworkHelper {
             || block instanceof StockKeeperBlock || block instanceof WirelessConnectorBlock || block instanceof ChunkLoaderBlock
             || block instanceof ItemSignBlock || block instanceof FluidSignBlock || block instanceof FluidConnectorBlock
             || block instanceof FluidCableConnectorBlock || block instanceof FluidLevelEmitterBlock
-            || block instanceof FluidHopperBlock || block instanceof AdvancedHopperBlock || block instanceof ProcessorBlock;
+            || block instanceof FluidHopperBlock || block instanceof AdvancedHopperBlock || block instanceof ProcessorBlock
+            || block.getClass().getSimpleName().equals("ChemicalConnectorBlock") || block.getClass().getSimpleName().equals("ChemicalHopperBlock");
     }
 
     private static boolean isTomStorageNetworkBlock(Block block) {
@@ -114,6 +115,6 @@ public final class StorageNetworkHelper {
             || (block instanceof IInventoryCable && !(block instanceof DiskDriveBlock) && !(block instanceof DiskManagerBlock)
                 && !(block instanceof DiskWorkbenchBlock) && !(block instanceof StockKeeperBlock)
                 && !(block instanceof WirelessConnectorBlock) && !(block instanceof ChunkLoaderBlock)
-                && !(block instanceof ItemSignBlock) && !(block instanceof FluidSignBlock));
+                && !(block instanceof ItemSignBlock) && !(block instanceof FluidSignBlock) && !block.getClass().getSimpleName().equals("ChemicalSignBlock"));
     }
 }

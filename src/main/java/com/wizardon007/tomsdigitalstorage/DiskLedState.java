@@ -22,6 +22,14 @@ public enum DiskLedState {
         if (stack.isEmpty()) {
             return EMPTY;
         }
+        if (stack.getItem() instanceof ChemicalStorageDiskItem chemDisk) {
+            long cap = chemDisk.getCapacityMb();
+            if (cap == Long.MAX_VALUE) return NORMAL;
+            ChemicalDiskStats chemStats = stack.getOrDefault(ModDataComponents.CHEMICAL_DISK_STATS.get(), new ChemicalDiskStats(0L, cap));
+            if (chemStats.storedMb() >= cap) return FULL;
+            if (chemStats.storedMb() >= (cap * 3L) / 4L) return NEAR_FULL;
+            return NORMAL;
+        }
         if (stack.getItem() instanceof FluidStorageDiskItem fluidDisk) {
             long cap = fluidDisk.getCapacityMb();
             if (cap == Long.MAX_VALUE) return NORMAL;

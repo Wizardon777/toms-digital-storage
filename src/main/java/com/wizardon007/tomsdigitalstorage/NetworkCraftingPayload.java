@@ -48,11 +48,31 @@ public record NetworkCraftingPayload(
         );
     }
 
+    public record MatterRequirementData(
+        String matterId,
+        String matterName,
+        int colorRgb,
+        long requiredPerItem,
+        long availableInNetwork
+    ) {
+        public static final StreamCodec<RegistryFriendlyByteBuf, MatterRequirementData> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.STRING_UTF8, MatterRequirementData::matterId,
+            ByteBufCodecs.STRING_UTF8, MatterRequirementData::matterName,
+            ByteBufCodecs.INT, MatterRequirementData::colorRgb,
+            ByteBufCodecs.VAR_LONG, MatterRequirementData::requiredPerItem,
+            ByteBufCodecs.VAR_LONG, MatterRequirementData::availableInNetwork,
+            MatterRequirementData::new
+        );
+    }
+
     public record CraftablePatternData(
         ItemStack output,
         List<ItemStack> inputs,
         FluidStack fluidOutput,
         List<FluidStack> fluidInputs,
+        ChemicalAmount chemicalOutput,
+        List<ChemicalAmount> chemicalInputs,
+        List<MatterRequirementData> matterRequirements,
         boolean processing,
         boolean allowTagSubstitution
     ) {
@@ -61,14 +81,19 @@ public record NetworkCraftingPayload(
             ItemStack.OPTIONAL_STREAM_CODEC.apply(ByteBufCodecs.list()), CraftablePatternData::inputs,
             FluidStack.OPTIONAL_STREAM_CODEC, CraftablePatternData::fluidOutput,
             FluidStack.OPTIONAL_STREAM_CODEC.apply(ByteBufCodecs.list()), CraftablePatternData::fluidInputs,
+            ChemicalAmount.STREAM_CODEC, CraftablePatternData::chemicalOutput,
+            ChemicalAmount.STREAM_CODEC.apply(ByteBufCodecs.list()), CraftablePatternData::chemicalInputs,
+            MatterRequirementData.STREAM_CODEC.apply(ByteBufCodecs.list()), CraftablePatternData::matterRequirements,
             ByteBufCodecs.BOOL, CraftablePatternData::processing,
             ByteBufCodecs.BOOL, CraftablePatternData::allowTagSubstitution,
             CraftablePatternData::new
         );
 
-        public CraftablePatternData(ItemStack output, List<ItemStack> inputs, FluidStack fluidOutput, List<FluidStack> fluidInputs, boolean processing) {
-            this(output, inputs, fluidOutput, fluidInputs, processing, false);
-        }
+        public CraftablePatternData(ItemStack output, List<ItemStack> inputs, FluidStack fluidOutput, List<FluidStack> fluidInputs, ChemicalAmount chemicalOutput, List<ChemicalAmount> chemicalInputs, boolean processing, boolean allowTagSubstitution) { this(output, inputs, fluidOutput, fluidInputs, chemicalOutput, chemicalInputs, List.of(), processing, allowTagSubstitution); }
+        public CraftablePatternData(ItemStack output, List<ItemStack> inputs, FluidStack fluidOutput, List<FluidStack> fluidInputs, boolean processing, boolean allowTagSubstitution) { this(output, inputs, fluidOutput, fluidInputs, ChemicalAmount.EMPTY, List.of(), List.of(), processing, allowTagSubstitution); }
+        public CraftablePatternData(ItemStack output, List<ItemStack> inputs, FluidStack fluidOutput, List<FluidStack> fluidInputs, boolean processing) { this(output, inputs, fluidOutput, fluidInputs, ChemicalAmount.EMPTY, List.of(), List.of(), processing, false); }
+        public boolean isReplicationPattern() { return !output.isEmpty() && !matterRequirements.isEmpty(); }
+        public boolean isChemicalPattern() { return output.isEmpty() && fluidOutput.isEmpty() && !chemicalOutput.isEmpty(); }
         public boolean isFluidPattern() {
             return output.isEmpty() && !fluidOutput.isEmpty();
         }
@@ -96,10 +121,8 @@ public record NetworkCraftingPayload(
         ClientPacketDistributor.sendToServer(new NetworkCraftingPayload(ACTION_START_CRAFT, output.copyWithCount(1), FluidStack.EMPTY, amount, List.of(), List.of()));
     }
 
-    public static void requestFluidCraft(FluidStack fluidOutput, int batches) {
-        if (fluidOutput.isEmpty() || batches <= 0) return;
-        ClientPacketDistributor.sendToServer(new NetworkCraftingPayload(ACTION_START_CRAFT, ItemStack.EMPTY, fluidOutput.copyWithAmount(1), batches, List.of(), List.of()));
-    }
+    public static void requestFluidCraft(FluidStack fluidOutput, int batches) { if (!fluidOutput.isEmpty() && batches > 0) ClientPacketDistributor.sendToServer(new NetworkCraftingPayload(ACTION_START_CRAFT, ItemStack.EMPTY, fluidOutput.copyWithAmount(1), batches, List.of(), List.of())); }
+    public static void requestChemicalCraft(ChemicalAmount cOut, int batches) { if (cOut != null && !cOut.isEmpty() && batches > 0) ClientPacketDistributor.sendToServer(new NetworkCraftingPayload(ACTION_START_CRAFT, ItemStack.EMPTY, FluidStack.EMPTY, batches, List.of(new CraftablePatternData(ItemStack.EMPTY, List.of(), FluidStack.EMPTY, List.of(), cOut.copyWithAmount(1L), List.of(), true, false)), List.of())); }
 
     public static void requestCancelJob(ItemStack output) {
         if (output.isEmpty()) return;
@@ -131,27 +154,41 @@ public record NetworkCraftingPayload(
 
             List<ProcessorBlockEntity> processors = getConnectedProcessors(terminalLevel, terminalPos);
 
-            if (payload.action == ACTION_START_CRAFT && payload.requestedAmount > 0
-                && (!payload.targetOutput.isEmpty() || !payload.targetFluid.isEmpty())) {
+            ChemicalAmount targetChem = (!payload.patterns.isEmpty() && payload.patterns.get(0).isChemicalPattern()) ? payload.patterns.get(0).chemicalOutput() : ChemicalAmount.EMPTY;
+            if (payload.action == ACTION_START_CRAFT && payload.requestedAmount > 0 && (!payload.targetOutput.isEmpty() || !payload.targetFluid.isEmpty() || !targetChem.isEmpty())) {
                 ServerLevel craftLevel = (!processors.isEmpty() && processors.get(0).getLevel() instanceof ServerLevel pl) ? pl : terminalLevel;
-                dispatchCraftJob(craftLevel, player, processors, payload.targetOutput, payload.targetFluid, payload.requestedAmount);
+                boolean hasProcPattern = !payload.targetOutput.isEmpty() && collectPatterns(processors).stream()
+                    .anyMatch(pt -> !pt.output().isEmpty() && ItemStack.isSameItemSameComponents(pt.output(), payload.targetOutput));
+                if (hasProcPattern || payload.targetOutput.isEmpty()) {
+                    dispatchCraftJob(craftLevel, player, processors, payload.targetOutput, payload.targetFluid, targetChem, payload.requestedAmount);
+                } else if (!ReplicationHelper.tryDispatchReplication(terminalLevel, terminalPos, player, payload.targetOutput, payload.requestedAmount)) {
+                    dispatchCraftJob(craftLevel, player, processors, payload.targetOutput, payload.targetFluid, targetChem, payload.requestedAmount);
+                }
             } else if (payload.action == ACTION_CANCEL_JOB && (!payload.targetOutput.isEmpty() || !payload.targetFluid.isEmpty())) {
+                boolean cancelled = false;
                 for (ProcessorBlockEntity proc : processors) {
-                    boolean cancelled = !payload.targetOutput.isEmpty()
+                    cancelled = !payload.targetOutput.isEmpty()
                         ? proc.cancelMatchingJob(payload.targetOutput)
                         : proc.cancelMatchingFluidJob(payload.targetFluid);
-                    if (cancelled) {
-                        break;
-                    }
+                    if (cancelled) break;
+                }
+                if (!cancelled && !payload.targetOutput.isEmpty()) {
+                    ReplicationHelper.cancelMatchingJob(terminalLevel, terminalPos, payload.targetOutput);
                 }
             } else if (payload.action == ACTION_CANCEL_ALL) {
                 for (ProcessorBlockEntity proc : processors) {
                     proc.clearAllJobs();
                 }
+                ReplicationHelper.cancelAllJobs(terminalLevel, terminalPos);
             }
 
             List<CraftablePatternData> snapshot = collectPatterns(processors);
+            for (CraftablePatternData repPat : ReplicationHelper.collectPatterns(terminalLevel, terminalPos)) {
+                boolean exists = snapshot.stream().anyMatch(ex -> !ex.output().isEmpty() && ItemStack.isSameItemSameComponents(ex.output(), repPat.output()));
+                if (!exists) snapshot.add(repPat);
+            }
             List<ActiveJobData> jobSnapshot = collectActiveJobs(processors);
+            jobSnapshot.addAll(ReplicationHelper.collectActiveJobs(terminalLevel, terminalPos));
             player.connection.send(new NetworkCraftingPayload(ACTION_SYNC_RESPONSE, ItemStack.EMPTY, FluidStack.EMPTY, 0, snapshot, jobSnapshot));
         });
     }
@@ -229,14 +266,17 @@ FluidStack primaryFluidOut = FluidStack.EMPTY;
 for (FluidStack fo : card.fluidOutputs()) {
 if (!fo.isEmpty()) { primaryFluidOut = fo.copy(); break; }
 }
-if (!hasItemOut && primaryFluidOut.isEmpty()) continue;
+ChemicalAmount primaryChemOut = ChemicalAmount.EMPTY;
+            for (ChemicalAmount co : card.chemicalOutputs()) { if (!co.isEmpty()) { primaryChemOut = co.copy(); break; } }
+            if (!hasItemOut && primaryFluidOut.isEmpty() && primaryChemOut.isEmpty()) continue;
 boolean exists = false;
 for (CraftablePatternData existing : result) {
 if (hasItemOut && !existing.output().isEmpty() && ItemStack.isSameItemSameComponents(existing.output(), card.output())) {
 if (card.allowTagSubstitution() && !existing.allowTagSubstitution()) result.remove(existing); else { exists = true; }
 break;
 }
-if (!hasItemOut && existing.output().isEmpty() && !existing.fluidOutput().isEmpty()
+if (!hasItemOut && primaryFluidOut.isEmpty() && !primaryChemOut.isEmpty() && existing.isChemicalPattern() && existing.chemicalOutput().chemicalId().equals(primaryChemOut.chemicalId())) { exists = true; break; }
+                if (!hasItemOut && !primaryFluidOut.isEmpty() && existing.output().isEmpty() && !existing.fluidOutput().isEmpty()
 && FluidStack.isSameFluidSameComponents(existing.fluidOutput(), primaryFluidOut)) {
 exists = true;
 break;
@@ -256,6 +296,8 @@ hasItemOut ? card.output().copy() : ItemStack.EMPTY,
 nonEmptyInputs,
 primaryFluidOut,
 nonEmptyFluidInputs,
+primaryChemOut,
+card.condensedChemicalInputs(),
 card.processing(),
 card.allowTagSubstitution()
 ));
@@ -287,6 +329,7 @@ if (!pattern.output().isEmpty() && ItemStack.isSameItemSameComponents(card.outpu
 if (card.allowTagSubstitution() == pattern.allowTagSubstitution()) return card;
 if (fallback == null) fallback = card;
 }
+if (pattern.isChemicalPattern() && card.output().isEmpty() && card.fluidOutputs().isEmpty()) { for (ChemicalAmount co : card.chemicalOutputs()) if (!co.isEmpty() && co.chemicalId().equals(pattern.chemicalOutput().chemicalId())) { if (card.allowTagSubstitution() == pattern.allowTagSubstitution()) return card; if (fallback == null) fallback = card; } }
 if (pattern.isFluidPattern() && card.output().isEmpty()) {
 for (FluidStack fo : card.fluidOutputs()) {
 if (!fo.isEmpty() && FluidStack.isSameFluidSameComponents(fo, pattern.fluidOutput())) {
@@ -299,7 +342,7 @@ if (fallback == null) fallback = card;
 return fallback;
 }
 private static void dispatchCraftJob(ServerLevel serverLevel, ServerPlayer player, List<ProcessorBlockEntity> processors,
-ItemStack target, FluidStack targetFluid, int requestedAmount) {
+ItemStack target, FluidStack targetFluid, ChemicalAmount targetChem, int requestedAmount) {
 List<CraftablePatternData> allPatterns = collectPatterns(processors);
 CraftablePatternData rootPattern = null;
 for (CraftablePatternData p : allPatterns) {
@@ -307,13 +350,14 @@ if (!target.isEmpty() && !p.output().isEmpty() && ItemStack.isSameItemSameCompon
 rootPattern = p;
 break;
 }
+if (target.isEmpty() && targetFluid.isEmpty() && !targetChem.isEmpty() && p.isChemicalPattern() && p.chemicalOutput().chemicalId().equals(targetChem.chemicalId())) { rootPattern = p; break; }
 if (target.isEmpty() && !targetFluid.isEmpty() && p.isFluidPattern()
 && FluidStack.isSameFluidSameComponents(p.fluidOutput(), targetFluid)) {
 rootPattern = p;
 break;
 }
 }
-Component targetName = !target.isEmpty() ? target.getHoverName() : targetFluid.getHoverName();
+Component targetName = !target.isEmpty() ? target.getHoverName() : (!targetFluid.isEmpty() ? targetFluid.getHoverName() : targetChem.getDisplayName());
 if (rootPattern == null || processors.isEmpty()) {
 player.sendSystemMessage(
 Component.literal("[Digital Storage] No enabled Processor found with a Punch Card for ")
@@ -322,9 +366,9 @@ Component.literal("[Digital Storage] No enabled Processor found with a Punch Car
 );
 return;
 }
-if (rootPattern.isFluidPattern()) {
+if (rootPattern.isFluidPattern() || rootPattern.isChemicalPattern()) {
 int batches = Math.max(1, requestedAmount);
-int totalMb = rootPattern.fluidOutput().getAmount() * batches;
+int totalMb = (int) Math.min(Integer.MAX_VALUE, (rootPattern.isChemicalPattern() ? rootPattern.chemicalOutput().amount() : rootPattern.fluidOutput().getAmount()) * batches);
 ProcessorBlockEntity probeProc = processors.get(0);
 CraftingPlanHelper.CraftPlan plan = CraftingPlanHelper.computePlan(
 rootPattern,
@@ -336,7 +380,7 @@ if (!plan.canCraft()) {
 player.sendSystemMessage(
 Component.literal("[Digital Storage] Missing base ingredients to craft ")
 .append(Component.literal(totalMb + " mB ").withStyle(ChatFormatting.WHITE))
-.append(rootPattern.fluidOutput().getHoverName())
+.append(rootPattern.isChemicalPattern() ? rootPattern.chemicalOutput().getDisplayName() : rootPattern.fluidOutput().getHoverName())
 .withStyle(ChatFormatting.RED)
 );
 return;
@@ -355,7 +399,7 @@ proc.queueCraft(card, step.batches(), player.getUUID(), totalMb);
 }
 Component msg = Component.literal("[Digital Storage] Queued ")
 .append(Component.literal(totalMb + " mB ").withStyle(ChatFormatting.AQUA))
-.append(rootPattern.fluidOutput().getHoverName())
+.append(rootPattern.isChemicalPattern() ? rootPattern.chemicalOutput().getDisplayName() : rootPattern.fluidOutput().getHoverName())
 .append(Component.literal(" (" + batches + " batch" + (batches == 1 ? "" : "es") + ")").withStyle(ChatFormatting.GRAY));
 if (subCraftCount > 0) {
 msg = msg.copy().append(Component.literal(" + " + subCraftCount + " sub-craft" + (subCraftCount == 1 ? "" : "s")).withStyle(ChatFormatting.YELLOW));

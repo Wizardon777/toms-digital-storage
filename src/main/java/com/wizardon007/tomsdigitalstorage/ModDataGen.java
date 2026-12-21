@@ -196,6 +196,58 @@ public class ModDataGen {
             .unlockedBy("has_portable_terminal", has(ModItems.PORTABLE_TERMINAL.get()))
             .save(output);
 
+            var osmiumIngotTag = ItemTags.create(Identifier.fromNamespaceAndPath("c", "ingots/osmium"));
+            shaped(RecipeCategory.MISC, ModItems.CHEMICAL_STORAGE_HOUSING.get())
+            .pattern("GRG")
+            .pattern("R R")
+            .pattern("OOO")
+            .define('G', Tags.Items.GLASS_BLOCKS)
+            .define('R', Items.REDSTONE)
+            .define('O', osmiumIngotTag)
+            .unlockedBy("has_osmium", has(osmiumIngotTag))
+            .save(output);
+
+            if (net.neoforged.fml.ModList.get().isLoaded("mekanism")) {
+                var mekOut = output.withConditions(new net.neoforged.neoforge.common.conditions.ModLoadedCondition("mekanism"));
+                shaped(RecipeCategory.MISC, com.wizardon007.tomsdigitalstorage.mekanism.MekanismCompat.CHEMICAL_HOPPER.get())
+                    .pattern("EHE")
+                    .pattern("EGE")
+                    .pattern(" R ")
+                    .define('E', osmiumIngotTag)
+                    .define('H', com.tom.storagemod.Content.basicInvHopper.get())
+                    .define('G', Tags.Items.GLASS_BLOCKS)
+                    .define('R', Items.REDSTONE)
+                    .unlockedBy("has_chemical_housing", has(ModItems.CHEMICAL_STORAGE_HOUSING.get()))
+                    .save(mekOut);
+
+                shaped(RecipeCategory.MISC, com.wizardon007.tomsdigitalstorage.mekanism.MekanismCompat.CHEMICAL_CONNECTOR.get())
+                    .pattern("PEP").pattern("EGE").pattern("PRP")
+                    .define('P', ItemTags.PLANKS).define('E', osmiumIngotTag).define('G', Tags.Items.GLASS_BLOCKS).define('R', Items.REDSTONE)
+                    .unlockedBy("has_chemical_housing", has(ModItems.CHEMICAL_STORAGE_HOUSING.get())).save(mekOut);
+                shaped(RecipeCategory.MISC, com.wizardon007.tomsdigitalstorage.mekanism.MekanismCompat.CHEMICAL_CABLE_CONNECTOR.get())
+                    .pattern(" C ").pattern("PEP").pattern(" R ")
+                    .define('C', com.tom.storagemod.Content.invCable.get()).define('P', ItemTags.PLANKS).define('E', osmiumIngotTag).define('R', Items.REDSTONE)
+                    .unlockedBy("has_chemical_housing", has(ModItems.CHEMICAL_STORAGE_HOUSING.get())).save(mekOut);
+                shaped(RecipeCategory.MISC, com.wizardon007.tomsdigitalstorage.mekanism.MekanismCompat.CHEMICAL_SIGN.get())
+                    .pattern("PGP").pattern("ECE").pattern("PRP")
+                    .define('P', ItemTags.PLANKS).define('G', Tags.Items.GLASS_PANES).define('E', osmiumIngotTag).define('C', com.tom.storagemod.Content.invCable.get()).define('R', Items.REDSTONE)
+                    .unlockedBy("has_chemical_housing", has(ModItems.CHEMICAL_STORAGE_HOUSING.get())).save(mekOut);
+            }
+
+            shapeless(RecipeCategory.MISC, ModItems.CHEMICAL_DISK_1K.get()).requires(ModItems.CHEMICAL_STORAGE_HOUSING.get()).requires(ModItems.PART_1K.get()).unlockedBy("has_chemical_housing", has(ModItems.CHEMICAL_STORAGE_HOUSING.get())).save(output);
+            shapeless(RecipeCategory.MISC, ModItems.CHEMICAL_DISK_4K.get()).requires(ModItems.CHEMICAL_STORAGE_HOUSING.get()).requires(ModItems.PART_4K.get()).unlockedBy("has_chemical_housing", has(ModItems.CHEMICAL_STORAGE_HOUSING.get())).save(output);
+            shapeless(RecipeCategory.MISC, ModItems.CHEMICAL_DISK_16K.get()).requires(ModItems.CHEMICAL_STORAGE_HOUSING.get()).requires(ModItems.PART_16K.get()).unlockedBy("has_chemical_housing", has(ModItems.CHEMICAL_STORAGE_HOUSING.get())).save(output);
+            shapeless(RecipeCategory.MISC, ModItems.CHEMICAL_DISK_64K.get()).requires(ModItems.CHEMICAL_STORAGE_HOUSING.get()).requires(ModItems.PART_64K.get()).unlockedBy("has_chemical_housing", has(ModItems.CHEMICAL_STORAGE_HOUSING.get())).save(output);
+            shapeless(RecipeCategory.MISC, ModItems.CHEMICAL_DISK_256K.get()).requires(ModItems.CHEMICAL_STORAGE_HOUSING.get()).requires(ModItems.PART_256K.get()).unlockedBy("has_chemical_housing", has(ModItems.CHEMICAL_STORAGE_HOUSING.get())).save(output);
+            shapeless(RecipeCategory.MISC, ModItems.CHEMICAL_DISK_1024K.get()).requires(ModItems.CHEMICAL_STORAGE_HOUSING.get()).requires(ModItems.PART_1024K.get()).unlockedBy("has_chemical_housing", has(ModItems.CHEMICAL_STORAGE_HOUSING.get())).save(output);
+
+            shapeless(RecipeCategory.MISC, ModItems.PART_1K.get()).requires(ModItems.CHEMICAL_DISK_1K.get()).unlockedBy("has_chem_1k", has(ModItems.CHEMICAL_DISK_1K.get())).save(output, "disassemble_1k_chemical_storage_disk");
+            shapeless(RecipeCategory.MISC, ModItems.PART_4K.get()).requires(ModItems.CHEMICAL_DISK_4K.get()).unlockedBy("has_chem_4k", has(ModItems.CHEMICAL_DISK_4K.get())).save(output, "disassemble_4k_chemical_storage_disk");
+            shapeless(RecipeCategory.MISC, ModItems.PART_16K.get()).requires(ModItems.CHEMICAL_DISK_16K.get()).unlockedBy("has_chem_16k", has(ModItems.CHEMICAL_DISK_16K.get())).save(output, "disassemble_16k_chemical_storage_disk");
+            shapeless(RecipeCategory.MISC, ModItems.PART_64K.get()).requires(ModItems.CHEMICAL_DISK_64K.get()).unlockedBy("has_chem_64k", has(ModItems.CHEMICAL_DISK_64K.get())).save(output, "disassemble_64k_chemical_storage_disk");
+            shapeless(RecipeCategory.MISC, ModItems.PART_256K.get()).requires(ModItems.CHEMICAL_DISK_256K.get()).unlockedBy("has_chem_256k", has(ModItems.CHEMICAL_DISK_256K.get())).save(output, "disassemble_256k_chemical_storage_disk");
+            shapeless(RecipeCategory.MISC, ModItems.PART_1024K.get()).requires(ModItems.CHEMICAL_DISK_1024K.get()).unlockedBy("has_chem_1024k", has(ModItems.CHEMICAL_DISK_1024K.get())).save(output, "disassemble_1024k_chemical_storage_disk");
+
             shaped(RecipeCategory.MISC, ModItems.FLUID_STORAGE_HOUSING.get())
             .pattern("GRG")
             .pattern("R R")
@@ -549,6 +601,71 @@ public class ModDataGen {
             itemModels.generateFlatItem(ModItems.FLUID_DISK_256K.get(), ModelTemplates.FLAT_ITEM);
             itemModels.generateFlatItem(ModItems.FLUID_DISK_1024K.get(), ModelTemplates.FLAT_ITEM);
             itemModels.generateFlatItem(ModItems.CREATIVE_FLUID_DISK.get(), ModelTemplates.FLAT_ITEM);
+            itemModels.generateFlatItem(ModItems.CHEMICAL_STORAGE_HOUSING.get(), ModelTemplates.FLAT_ITEM);
+            itemModels.generateFlatItem(ModItems.CHEMICAL_DISK_1K.get(), ModelTemplates.FLAT_ITEM);
+            itemModels.generateFlatItem(ModItems.CHEMICAL_DISK_4K.get(), ModelTemplates.FLAT_ITEM);
+            itemModels.generateFlatItem(ModItems.CHEMICAL_DISK_16K.get(), ModelTemplates.FLAT_ITEM);
+            itemModels.generateFlatItem(ModItems.CHEMICAL_DISK_64K.get(), ModelTemplates.FLAT_ITEM);
+            itemModels.generateFlatItem(ModItems.CHEMICAL_DISK_256K.get(), ModelTemplates.FLAT_ITEM);
+            itemModels.generateFlatItem(ModItems.CHEMICAL_DISK_1024K.get(), ModelTemplates.FLAT_ITEM);
+            itemModels.generateFlatItem(ModItems.CREATIVE_CHEMICAL_DISK.get(), ModelTemplates.FLAT_ITEM);
+            if (net.neoforged.fml.ModList.get().isLoaded("mekanism")) {
+                blockModels.createTrivialCube(com.wizardon007.tomsdigitalstorage.mekanism.MekanismCompat.CHEMICAL_CONNECTOR.get());
+                Identifier chemHopperModel = Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/chemical_inventory_hopper");
+                blockModels.blockStateOutput.accept(
+                    BlockModelGenerators.createSimpleBlock(com.wizardon007.tomsdigitalstorage.mekanism.MekanismCompat.CHEMICAL_HOPPER.get(), BlockModelGenerators.plainVariant(chemHopperModel))
+                        .with(BlockModelGenerators.ROTATION_FACING)
+                );
+                itemModels.itemModelOutput.accept(
+                    com.wizardon007.tomsdigitalstorage.mekanism.MekanismCompat.CHEMICAL_HOPPER_ITEM.get(),
+                    net.minecraft.client.data.models.model.ItemModelUtils.plainModel(chemHopperModel)
+                );
+                Identifier chemSignModel = Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/chemical_sign");
+                blockModels.blockStateOutput.accept(net.minecraft.client.data.models.blockstates.MultiVariantGenerator.dispatch(
+                    com.wizardon007.tomsdigitalstorage.mekanism.MekanismCompat.CHEMICAL_SIGN.get(), BlockModelGenerators.plainVariant(chemSignModel)).with(BlockModelGenerators.ROTATION_HORIZONTAL_FACING));
+                itemModels.itemModelOutput.accept(com.wizardon007.tomsdigitalstorage.mekanism.MekanismCompat.CHEMICAL_SIGN_ITEM.get(),
+                    net.minecraft.client.data.models.model.ItemModelUtils.plainModel(chemSignModel));
+                var cBase = Identifier.fromNamespaceAndPath("toms_storage", "block/cable_base");
+                var cClosed = Identifier.fromNamespaceAndPath("toms_storage", "block/cable_closed");
+                var cOpen = Identifier.fromNamespaceAndPath("toms_storage", "block/cable_open");
+                var ccBase = Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/chemical_cable_connector/base");
+                var ccExt = Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/chemical_cable_connector/ext");
+                var rX90 = net.minecraft.client.renderer.block.dispatch.VariantMutator.X_ROT.withValue(com.mojang.math.Quadrant.R90);
+                var rX270 = net.minecraft.client.renderer.block.dispatch.VariantMutator.X_ROT.withValue(com.mojang.math.Quadrant.R270);
+                var rY90 = net.minecraft.client.renderer.block.dispatch.VariantMutator.Y_ROT.withValue(com.mojang.math.Quadrant.R90);
+                var rY180 = net.minecraft.client.renderer.block.dispatch.VariantMutator.Y_ROT.withValue(com.mojang.math.Quadrant.R180);
+                var rY270 = net.minecraft.client.renderer.block.dispatch.VariantMutator.Y_ROT.withValue(com.mojang.math.Quadrant.R270);
+                var uvl = net.minecraft.client.renderer.block.dispatch.VariantMutator.UV_LOCK.withValue(true);
+                var ccBlock = com.wizardon007.tomsdigitalstorage.mekanism.MekanismCompat.CHEMICAL_CABLE_CONNECTOR.get();
+                blockModels.blockStateOutput.accept(net.minecraft.client.data.models.blockstates.MultiPartGenerator.multiPart(ccBlock)
+                    .with(BlockModelGenerators.plainVariant(cBase))
+                    .with(BlockModelGenerators.condition().term(FluidCableConnectorBlock.DOWN, false), BlockModelGenerators.plainVariant(cClosed).with(rX90).with(uvl))
+                    .with(BlockModelGenerators.condition().term(FluidCableConnectorBlock.DOWN, true), BlockModelGenerators.plainVariant(cOpen).with(rX90).with(uvl))
+                    .with(BlockModelGenerators.condition().term(FluidCableConnectorBlock.UP, false), BlockModelGenerators.plainVariant(cClosed).with(rX270).with(uvl))
+                    .with(BlockModelGenerators.condition().term(FluidCableConnectorBlock.UP, true), BlockModelGenerators.plainVariant(cOpen).with(rX270).with(uvl))
+                    .with(BlockModelGenerators.condition().term(FluidCableConnectorBlock.NORTH, false), BlockModelGenerators.plainVariant(cClosed).with(uvl))
+                    .with(BlockModelGenerators.condition().term(FluidCableConnectorBlock.NORTH, true), BlockModelGenerators.plainVariant(cOpen).with(uvl))
+                    .with(BlockModelGenerators.condition().term(FluidCableConnectorBlock.SOUTH, false), BlockModelGenerators.plainVariant(cClosed).with(rY180).with(uvl))
+                    .with(BlockModelGenerators.condition().term(FluidCableConnectorBlock.SOUTH, true), BlockModelGenerators.plainVariant(cOpen).with(rY180).with(uvl))
+                    .with(BlockModelGenerators.condition().term(FluidCableConnectorBlock.WEST, false), BlockModelGenerators.plainVariant(cClosed).with(rY270).with(uvl))
+                    .with(BlockModelGenerators.condition().term(FluidCableConnectorBlock.WEST, true), BlockModelGenerators.plainVariant(cOpen).with(rY270).with(uvl))
+                    .with(BlockModelGenerators.condition().term(FluidCableConnectorBlock.EAST, false), BlockModelGenerators.plainVariant(cClosed).with(rY90).with(uvl))
+                    .with(BlockModelGenerators.condition().term(FluidCableConnectorBlock.EAST, true), BlockModelGenerators.plainVariant(cOpen).with(rY90).with(uvl))
+                    .with(BlockModelGenerators.condition().term(FluidCableConnectorBlock.FACING, Direction.DOWN), BlockModelGenerators.plainVariant(ccBase).with(rX90))
+                    .with(BlockModelGenerators.condition().term(FluidCableConnectorBlock.FACING, Direction.DOWN).term(FluidCableConnectorBlock.DOWN, true), BlockModelGenerators.plainVariant(ccExt).with(rX90))
+                    .with(BlockModelGenerators.condition().term(FluidCableConnectorBlock.FACING, Direction.UP), BlockModelGenerators.plainVariant(ccBase).with(rX270))
+                    .with(BlockModelGenerators.condition().term(FluidCableConnectorBlock.FACING, Direction.UP).term(FluidCableConnectorBlock.UP, true), BlockModelGenerators.plainVariant(ccExt).with(rX270))
+                    .with(BlockModelGenerators.condition().term(FluidCableConnectorBlock.FACING, Direction.NORTH), BlockModelGenerators.plainVariant(ccBase))
+                    .with(BlockModelGenerators.condition().term(FluidCableConnectorBlock.FACING, Direction.NORTH).term(FluidCableConnectorBlock.NORTH, true), BlockModelGenerators.plainVariant(ccExt))
+                    .with(BlockModelGenerators.condition().term(FluidCableConnectorBlock.FACING, Direction.SOUTH), BlockModelGenerators.plainVariant(ccBase).with(rY180))
+                    .with(BlockModelGenerators.condition().term(FluidCableConnectorBlock.FACING, Direction.SOUTH).term(FluidCableConnectorBlock.SOUTH, true), BlockModelGenerators.plainVariant(ccExt).with(rY180))
+                    .with(BlockModelGenerators.condition().term(FluidCableConnectorBlock.FACING, Direction.WEST), BlockModelGenerators.plainVariant(ccBase).with(rY270))
+                    .with(BlockModelGenerators.condition().term(FluidCableConnectorBlock.FACING, Direction.WEST).term(FluidCableConnectorBlock.WEST, true), BlockModelGenerators.plainVariant(ccExt).with(rY270))
+                    .with(BlockModelGenerators.condition().term(FluidCableConnectorBlock.FACING, Direction.EAST), BlockModelGenerators.plainVariant(ccBase).with(rY90))
+                    .with(BlockModelGenerators.condition().term(FluidCableConnectorBlock.FACING, Direction.EAST).term(FluidCableConnectorBlock.EAST, true), BlockModelGenerators.plainVariant(ccExt).with(rY90)));
+                itemModels.itemModelOutput.accept(com.wizardon007.tomsdigitalstorage.mekanism.MekanismCompat.CHEMICAL_CABLE_CONNECTOR_ITEM.get(),
+                    net.minecraft.client.data.models.model.ItemModelUtils.plainModel(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "item/chemical_inventory_cable_connector")));
+            }
             Identifier punchCardFlatModel = ModelTemplates.FLAT_ITEM.create(
                 net.minecraft.client.data.models.model.ModelLocationUtils.getModelLocation(ModItems.PUNCH_CARD.get()),
                 net.minecraft.client.data.models.model.TextureMapping.layer0(ModItems.PUNCH_CARD.get()),
@@ -958,6 +1075,18 @@ Identifier processorActiveModel = ModelTemplates.CUBE.createWithSuffix(
             		add(ModItems.FLUID_DISK_256K.get(), "256k Fluid Storage Disk");
             		add(ModItems.FLUID_DISK_1024K.get(), "1024k Fluid Storage Disk");
             		add(ModItems.CREATIVE_FLUID_DISK.get(), "Creative Fluid Storage Disk");
+                            add(ModItems.CHEMICAL_STORAGE_HOUSING.get(), "Chemical Storage Housing");
+                            add(ModItems.CHEMICAL_DISK_1K.get(), "1k Chemical Storage Disk");
+                            add(ModItems.CHEMICAL_DISK_4K.get(), "4k Chemical Storage Disk");
+                            add(ModItems.CHEMICAL_DISK_16K.get(), "16k Chemical Storage Disk");
+                            add(ModItems.CHEMICAL_DISK_64K.get(), "64k Chemical Storage Disk");
+                            add(ModItems.CHEMICAL_DISK_256K.get(), "256k Chemical Storage Disk");
+                            add(ModItems.CHEMICAL_DISK_1024K.get(), "1024k Chemical Storage Disk");
+                            add(ModItems.CREATIVE_CHEMICAL_DISK.get(), "Creative Chemical Storage Disk");
+                            add("block.tomsdigitalstorage.chemical_inventory_hopper", "Chemical Inventory Hopper");
+                            add("block.tomsdigitalstorage.chemical_inventory_connector", "Chemical Inventory Connector");
+                            add("block.tomsdigitalstorage.chemical_inventory_cable_connector", "Chemical Inventory Cable Connector");
+                            add("block.tomsdigitalstorage.chemical_sign", "Chemical Sign Link");
                     addBlock(ModBlocks.FLUID_HOPPER, "Fluid Inventory Hopper");
                     addBlock(ModBlocks.ADVANCED_HOPPER, "Advanced Inventory Hopper");
                     addBlock(ModBlocks.FLUID_CONNECTOR, "Fluid Inventory Connector");
@@ -1001,6 +1130,12 @@ Identifier processorActiveModel = ModelTemplates.CUBE.createWithSuffix(
                     dropSelf(ModBlocks.FLUID_HOPPER.get());
                     dropSelf(ModBlocks.ADVANCED_HOPPER.get());
             		dropSelf(ModBlocks.FLUID_CONNECTOR.get());
+                           if (net.neoforged.fml.ModList.get().isLoaded("mekanism")) {
+                               dropSelf(com.wizardon007.tomsdigitalstorage.mekanism.MekanismCompat.CHEMICAL_CONNECTOR.get());
+                               dropSelf(com.wizardon007.tomsdigitalstorage.mekanism.MekanismCompat.CHEMICAL_HOPPER.get());
+                               dropSelf(com.wizardon007.tomsdigitalstorage.mekanism.MekanismCompat.CHEMICAL_CABLE_CONNECTOR.get());
+                               dropSelf(com.wizardon007.tomsdigitalstorage.mekanism.MekanismCompat.CHEMICAL_SIGN.get());
+                           }
             		dropSelf(ModBlocks.FLUID_CABLE_CONNECTOR.get());
             		dropSelf(ModBlocks.STOCK_KEEPER.get());
             		dropSelf(ModBlocks.WIRELESS_CONNECTOR.get());
@@ -1036,6 +1171,10 @@ Identifier processorActiveModel = ModelTemplates.CUBE.createWithSuffix(
             	            .add(ModBlocks.FLUID_HOPPER.get())
             .add(ModBlocks.ADVANCED_HOPPER.get())
             	            .add(ModBlocks.FLUID_CONNECTOR.get())
+                               .add(com.wizardon007.tomsdigitalstorage.mekanism.MekanismCompat.CHEMICAL_CONNECTOR.get())
+                               .add(com.wizardon007.tomsdigitalstorage.mekanism.MekanismCompat.CHEMICAL_HOPPER.get())
+                               .add(com.wizardon007.tomsdigitalstorage.mekanism.MekanismCompat.CHEMICAL_CABLE_CONNECTOR.get())
+                               .add(com.wizardon007.tomsdigitalstorage.mekanism.MekanismCompat.CHEMICAL_SIGN.get())
             	            .add(ModBlocks.FLUID_CABLE_CONNECTOR.get())
             	            .add(ModBlocks.STOCK_KEEPER.get())
             	            .add(ModBlocks.WIRELESS_CONNECTOR.get())
@@ -1055,6 +1194,10 @@ Identifier processorActiveModel = ModelTemplates.CUBE.createWithSuffix(
             	            .add(ModBlocks.FLUID_HOPPER.get())
             .add(ModBlocks.ADVANCED_HOPPER.get())
             	            .add(ModBlocks.FLUID_CONNECTOR.get())
+                               .add(com.wizardon007.tomsdigitalstorage.mekanism.MekanismCompat.CHEMICAL_CONNECTOR.get())
+                               .add(com.wizardon007.tomsdigitalstorage.mekanism.MekanismCompat.CHEMICAL_HOPPER.get())
+                               .add(com.wizardon007.tomsdigitalstorage.mekanism.MekanismCompat.CHEMICAL_CABLE_CONNECTOR.get())
+                               .add(com.wizardon007.tomsdigitalstorage.mekanism.MekanismCompat.CHEMICAL_SIGN.get())
             	            .add(ModBlocks.FLUID_CABLE_CONNECTOR.get())       
             	            .add(ModBlocks.STOCK_KEEPER.get())
             	            .add(ModBlocks.WIRELESS_CONNECTOR.get())

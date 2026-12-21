@@ -101,9 +101,10 @@ public class DiskDriveRenderer implements BlockEntityRenderer<DiskDriveBlockEnti
                         float dz2 = 1.035f;
 
                         boolean isFluid = (diskType == 2);
-                        int bodyColor   = isFluid ? 0xFF8C4B2E : 0xFF2B303A; // Copper-bronze vs Dark slate
-                        int sideColor   = isFluid ? 0xFF63321D : 0xFF1C2027;
-                        int stripeColor = isFluid ? 0xFF36B8FF : 0xFFB8C6D4; // Glowing aqua vs Silver-steel
+                        boolean isChem  = (diskType == 3);
+                        int bodyColor   = isChem ? 0xFF353B45 : (isFluid ? 0xFF8C4B2E : 0xFF2B303A);
+                        int sideColor   = isChem ? 0xFF21262D : (isFluid ? 0xFF63321D : 0xFF1C2027);
+                        int stripeColor = isChem ? 0xFFFFC125 : (isFluid ? 0xFF36B8FF : 0xFFB8C6D4);
 
                         drawBox(pose, consumer, matrix, dx1, dy1, dz1, dx2, dy2, dz2, bodyColor, sideColor);
 

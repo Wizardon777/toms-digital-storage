@@ -21,12 +21,18 @@ public record PunchCardData(
     List<ItemStack> extraOutputs,
     List<Integer> outputCounts,
     boolean allowTagSubstitution,
-    List<String> inputTags
+    List<String> inputTags,
+    List<ChemicalAmount> chemicalInputs,
+    List<ChemicalAmount> chemicalOutputs
 ) {
-    public static final PunchCardData EMPTY = new PunchCardData(false, List.of(), ItemStack.EMPTY, List.of(), List.of(), List.of(), List.of(), List.of(), false, List.of());
+    public static final PunchCardData EMPTY = new PunchCardData(false, List.of(), ItemStack.EMPTY, List.of(), List.of(), List.of(), List.of(), List.of(), false, List.of(), List.of(), List.of());
+
+    public PunchCardData(boolean processing, List<ItemStack> inputs, ItemStack output, List<FluidStack> fluidInputs, List<FluidStack> fluidOutputs, List<Integer> inputCounts, List<ItemStack> extraOutputs, List<Integer> outputCounts, boolean allowTagSubstitution, List<String> inputTags) {
+        this(processing, inputs, output, fluidInputs, fluidOutputs, inputCounts, extraOutputs, outputCounts, allowTagSubstitution, inputTags, List.of(), List.of());
+    }
 
     public PunchCardData(boolean processing, List<ItemStack> inputs, ItemStack output, List<FluidStack> fluidInputs, List<FluidStack> fluidOutputs, List<Integer> inputCounts, List<ItemStack> extraOutputs, List<Integer> outputCounts, boolean allowTagSubstitution) {
-        this(processing, inputs, output, fluidInputs, fluidOutputs, inputCounts, extraOutputs, outputCounts, allowTagSubstitution, resolveDefaultTags(inputs, allowTagSubstitution));
+        this(processing, inputs, output, fluidInputs, fluidOutputs, inputCounts, extraOutputs, outputCounts, allowTagSubstitution, resolveDefaultTags(inputs, allowTagSubstitution), List.of(), List.of());
     }
 
     public PunchCardData(boolean processing, List<ItemStack> inputs, ItemStack output) {
@@ -51,7 +57,9 @@ public record PunchCardData(
         ItemStack.OPTIONAL_CODEC.listOf().optionalFieldOf("extra_outputs", List.of()).forGetter(PunchCardData::extraOutputs),
         Codec.INT.listOf().optionalFieldOf("output_counts", List.of()).forGetter(PunchCardData::outputCounts),
         Codec.BOOL.optionalFieldOf("allow_tag_substitution", false).forGetter(PunchCardData::allowTagSubstitution),
-        Codec.STRING.listOf().optionalFieldOf("input_tags", List.of()).forGetter(PunchCardData::inputTags)
+        Codec.STRING.listOf().optionalFieldOf("input_tags", List.of()).forGetter(PunchCardData::inputTags),
+        ChemicalAmount.CODEC.listOf().optionalFieldOf("chemical_inputs", List.of()).forGetter(PunchCardData::chemicalInputs),
+        ChemicalAmount.CODEC.listOf().optionalFieldOf("chemical_outputs", List.of()).forGetter(PunchCardData::chemicalOutputs)
     ).apply(instance, PunchCardData::new));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, PunchCardData> STREAM_CODEC = StreamCodec.composite(
@@ -65,6 +73,8 @@ public record PunchCardData(
         ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list()), PunchCardData::outputCounts,
         ByteBufCodecs.BOOL, PunchCardData::allowTagSubstitution,
         ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()), PunchCardData::inputTags,
+        ChemicalAmount.STREAM_CODEC.apply(ByteBufCodecs.list()), PunchCardData::chemicalInputs,
+        ChemicalAmount.STREAM_CODEC.apply(ByteBufCodecs.list()), PunchCardData::chemicalOutputs,
         PunchCardData::new
     );
 
@@ -150,7 +160,7 @@ public record PunchCardData(
         return false;
     }
     public boolean isEncoded() {
-        return !output.isEmpty() || !fluidOutputs.isEmpty() || extraOutputs.stream().anyMatch(s -> !s.isEmpty());
+        return !output.isEmpty() || !fluidOutputs.isEmpty() || !chemicalOutputs.isEmpty() || extraOutputs.stream().anyMatch(s -> !s.isEmpty());
     }
 
     public int getInputCount(int index) {
@@ -176,6 +186,8 @@ public record PunchCardData(
 
     public boolean hasFluidIngredients() { return fluidInputs.stream().anyMatch(s -> !s.isEmpty()); }
     public boolean hasFluidOutputs() { return fluidOutputs.stream().anyMatch(s -> !s.isEmpty()); }
+    public boolean hasChemicalIngredients() { return chemicalInputs.stream().anyMatch(s -> !s.isEmpty()); }
+    public boolean hasChemicalOutputs() { return chemicalOutputs.stream().anyMatch(s -> !s.isEmpty()); }
 
     public record TaggedIngredient(ItemStack template, int count, String tagId) {}
 
@@ -236,6 +248,27 @@ public record PunchCardData(
                 if (FluidStack.isSameFluidSameComponents(existing, fs)) { existing.grow(fs.getAmount()); merged = true; break; }
             }
             if (!merged) condensed.add(fs.copy());
+        }
+        return condensed;
+    }
+
+    public ArrayList<ChemicalAmount> condensedChemicalInputs() { return condenseChemicals(chemicalInputs); }
+    public ArrayList<ChemicalAmount> condensedChemicalOutputs() { return condenseChemicals(chemicalOutputs); }
+
+    private static ArrayList<ChemicalAmount> condenseChemicals(List<ChemicalAmount> list) {
+        ArrayList<ChemicalAmount> condensed = new ArrayList<>();
+        for (ChemicalAmount ca : list) {
+            if (ca == null || ca.isEmpty()) continue;
+            boolean merged = false;
+            for (int i = 0; i < condensed.size(); i++) {
+                ChemicalAmount ex = condensed.get(i);
+                if (ex.chemicalId().equals(ca.chemicalId())) {
+                    condensed.set(i, new ChemicalAmount(ex.chemicalId(), ex.amount() + ca.amount()));
+                    merged = true;
+                    break;
+                }
+            }
+            if (!merged) condensed.add(ca.copy());
         }
         return condensed;
     }

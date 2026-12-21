@@ -57,7 +57,7 @@ public class DiskManagerBlockEntity extends BlockEntity implements MenuProvider 
     private final ModItemStackHandler inventory = new ModItemStackHandler(2) {
         @Override
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
-            return stack.getItem() instanceof StorageDiskItem || stack.getItem() instanceof FluidStorageDiskItem;
+            return stack.getItem() instanceof StorageDiskItem || stack.getItem() instanceof FluidStorageDiskItem || stack.getItem() instanceof ChemicalStorageDiskItem;
         }
 
         @Override
@@ -87,6 +87,13 @@ public class DiskManagerBlockEntity extends BlockEntity implements MenuProvider 
                         stack.set(ModDataComponents.DISK_UUID.get(), newId);
                         stack.set(ModDataComponents.FLUID_DISK_STATS.get(), new FluidDiskStats(0L, fluidItem.getCapacityMb()));
                         DiskStorageManager.get(serverLevel).getOrCreateFluidDisk(newId);
+                    }
+                } else if (!stack.isEmpty() && stack.getItem() instanceof ChemicalStorageDiskItem chemItem) {
+                    if (!stack.has(ModDataComponents.DISK_UUID.get())) {
+                        UUID newId = UUID.randomUUID();
+                        stack.set(ModDataComponents.DISK_UUID.get(), newId);
+                        stack.set(ModDataComponents.CHEMICAL_DISK_STATS.get(), new ChemicalDiskStats(0L, chemItem.getCapacityMb()));
+                        DiskStorageManager.get(serverLevel).getOrCreateChemicalDisk(newId);
                     }
                 }
             }
@@ -183,6 +190,23 @@ public class DiskManagerBlockEntity extends BlockEntity implements MenuProvider 
             if (src.isEmpty()) {
                 initialBatchSize = 0; remainingToMove = 0; unableToTransfer = false; return;
             }
+            if (src.getItem() instanceof ChemicalStorageDiskItem cItem) {
+                ChemicalDiskStats cs = src.get(ModDataComponents.CHEMICAL_DISK_STATS.get());
+                if (cs == null || cs.storedMb() <= 0) {
+                    initialBatchSize = 0; remainingToMove = 0; unableToTransfer = false; return;
+                }
+                int movedMb = dumpChemicalDiskToNetwork(level, src, cItem, getFluidTransferRateMb());
+                if (movedMb == 0) {
+                    initialBatchSize = 0; remainingToMove = 0; unableToTransfer = true;
+                } else {
+                    unableToTransfer = false;
+                    int buckets = (int) Math.max(1L, cs.storedMb() / 1000L);
+                    if (initialBatchSize == 0) initialBatchSize = buckets;
+                    remainingToMove = Math.max(0, buckets - Math.max(1, movedMb / 1000));
+                    setChanged();
+                }
+                return;
+            }
             if (src.getItem() instanceof FluidStorageDiskItem fItem) {
                 FluidDiskStats fs = src.get(ModDataComponents.FLUID_DISK_STATS.get());
                 if (fs == null || fs.storedMb() <= 0) {
@@ -216,7 +240,7 @@ public class DiskManagerBlockEntity extends BlockEntity implements MenuProvider 
             return;
         }
 
-        if (!src.isEmpty() && !dst.isEmpty() && ((src.getItem() instanceof StorageDiskItem) != (dst.getItem() instanceof StorageDiskItem))) {
+        if (!src.isEmpty() && !dst.isEmpty() && src.getItem().getClass() != dst.getItem().getClass()) {
             initialBatchSize = 0; remainingToMove = 0; unableToTransfer = true; return;
         }
         if (src.isEmpty() || dst.isEmpty()) {
@@ -226,6 +250,24 @@ public class DiskManagerBlockEntity extends BlockEntity implements MenuProvider 
             return;
         }
 
+        if (src.getItem() instanceof ChemicalStorageDiskItem srcChem && dst.getItem() instanceof ChemicalStorageDiskItem dstChem) {
+            ChemicalDiskStats cs = src.getOrDefault(ModDataComponents.CHEMICAL_DISK_STATS.get(), new ChemicalDiskStats(0L, srcChem.getCapacityMb()));
+            ChemicalDiskStats cd = dst.getOrDefault(ModDataComponents.CHEMICAL_DISK_STATS.get(), new ChemicalDiskStats(0L, dstChem.getCapacityMb()));
+            if (cs == null || cd == null || cs.storedMb() <= 0) {
+                initialBatchSize = 0; remainingToMove = 0; unableToTransfer = false; return;
+            }
+            long freeMb = cd.capacityMb() - cd.storedMb();
+            if (freeMb <= 0) {
+                initialBatchSize = 0; remainingToMove = 0; unableToTransfer = true; return;
+            }
+            unableToTransfer = false;
+            int buckets = (int) Math.max(1L, Math.min(cs.storedMb(), freeMb) / 1000L);
+            if (initialBatchSize == 0) initialBatchSize = buckets;
+            long movedMb = DiskStorageManager.get(level).transferChemicals(src, dst, getFluidTransferRateMb());
+            remainingToMove = Math.max(0, buckets - (int) Math.max(1L, movedMb / 1000L));
+            setChanged();
+            return;
+        }
         if (src.getItem() instanceof FluidStorageDiskItem srcFluid && dst.getItem() instanceof FluidStorageDiskItem dstFluid) {
             FluidDiskStats fs = src.getOrDefault(ModDataComponents.FLUID_DISK_STATS.get(), new FluidDiskStats(0L, srcFluid.getCapacityMb()));
             FluidDiskStats fd = dst.getOrDefault(ModDataComponents.FLUID_DISK_STATS.get(), new FluidDiskStats(0L, dstFluid.getCapacityMb()));
@@ -427,4 +469,28 @@ public class DiskManagerBlockEntity extends BlockEntity implements MenuProvider 
             	public AbstractContainerMenu createMenu(int containerId, @NotNull Inventory playerInventory, @NotNull Player player) {
             	return new DiskManagerMenu(containerId, playerInventory, this);
             	}
-            	}
+            	
+    private int dumpChemicalDiskToNetwork(ServerLevel level, ItemStack srcDisk, ChemicalStorageDiskItem srcItem, int maxMb) {
+        UUID srcUuid = srcDisk.get(ModDataComponents.DISK_UUID.get());
+        if (srcUuid == null) return 0;
+        DiskStorageManager manager = DiskStorageManager.get(level);
+        if (manager.getOrCreateChemicalDisk(srcUuid).isEmpty()) return 0;
+        int totalMoved = 0;
+        for (DiskDriveBlockEntity drive : findConnectedDiskDrives(level)) {
+            if (totalMoved >= maxMb) break;
+            ModItemStackHandler disks = drive.getDiskInventory();
+            for (int d = 0; d < disks.getSlots() && totalMoved < maxMb; d++) {
+                ItemStack targetDisk = disks.getStackInSlot(d);
+                if (!(targetDisk.getItem() instanceof ChemicalStorageDiskItem)) continue;
+                UUID dstUuid = targetDisk.get(ModDataComponents.DISK_UUID.get());
+                if (dstUuid == null || dstUuid.equals(srcUuid)) continue;
+                long moved = manager.transferChemicals(srcDisk, targetDisk, maxMb - totalMoved);
+                if (moved > 0) { totalMoved += (int) moved; drive.setChanged(); }
+            }
+        }
+        if (totalMoved > 0) {
+            srcDisk.set(ModDataComponents.CHEMICAL_DISK_STATS.get(), new ChemicalDiskStats(manager.getTotalStoredChemicalMb(srcUuid), srcItem.getCapacityMb()));
+        }
+        return totalMoved;
+    }
+}

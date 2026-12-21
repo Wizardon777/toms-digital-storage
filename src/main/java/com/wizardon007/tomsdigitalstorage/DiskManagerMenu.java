@@ -118,7 +118,7 @@ public class DiskManagerMenu extends AbstractContainerMenu {
                 if (!this.moveItemStackTo(stackInSlot, 2, 3, false)) {
                     return ItemStack.EMPTY;
                 }
-            } else if (stackInSlot.getItem() instanceof StorageDiskItem || stackInSlot.getItem() instanceof FluidStorageDiskItem) {
+            } else if (stackInSlot.getItem() instanceof StorageDiskItem || stackInSlot.getItem() instanceof FluidStorageDiskItem || stackInSlot.getItem() instanceof ChemicalStorageDiskItem) {
                 int maxTargetSlot = isDumpToNetwork() ? 1 : 2;
                 if (!this.moveItemStackTo(stackInSlot, 0, maxTargetSlot, false)) {
                     return ItemStack.EMPTY;

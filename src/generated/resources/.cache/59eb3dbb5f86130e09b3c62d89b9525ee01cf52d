@@ -1,6 +1,10 @@
-// 26.1.2	2026-12-14T23:26:24.746564113	Loot Tables
+// 26.1.2	2026-12-20T20:39:23.453236877	Loot Tables
 cda24f21391f260c9ded205140b847419dea7675 data/tomsdigitalstorage/loot_table/blocks/advanced_inventory_hopper.json
 6101e0f5090976694626170630333270653c2d3b data/tomsdigitalstorage/loot_table/blocks/advanced_processor.json
+e4237a5ce82f8fd1bbb58860566cbed5e10d3bba data/tomsdigitalstorage/loot_table/blocks/chemical_inventory_cable_connector.json
+505b56988cd0556b0eeba26711ae3779caee7153 data/tomsdigitalstorage/loot_table/blocks/chemical_inventory_connector.json
+aa9f5092a9a0334679c119e2ccf4547806c2f886 data/tomsdigitalstorage/loot_table/blocks/chemical_inventory_hopper.json
+3d7bce388a7137ffe3997fd6df8f2b28d6ee246e data/tomsdigitalstorage/loot_table/blocks/chemical_sign.json
 1eddf5453312a5dce50fae934567ac6fb416b443 data/tomsdigitalstorage/loot_table/blocks/chunk_loader.json
 35313d589bc47720f497a367068ff6d37849ea7f data/tomsdigitalstorage/loot_table/blocks/disk_drive.json
 932439b4dda3df64521dead3a283fca5a5890090 data/tomsdigitalstorage/loot_table/blocks/disk_manager.json

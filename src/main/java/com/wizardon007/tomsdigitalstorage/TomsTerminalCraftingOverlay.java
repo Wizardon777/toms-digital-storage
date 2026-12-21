@@ -43,6 +43,7 @@ public class TomsTerminalCraftingOverlay {
     private static boolean draggingScrollbar = false;
 
     public static List<NetworkCraftingPayload.CraftablePatternData> getPatterns() { return patterns; }
+    public static NetworkCraftingPayload.CraftablePatternData findChemicalPattern(String chemId) { if (chemId == null || chemId.isEmpty()) return null; for (var pat : patterns) if (pat.isChemicalPattern() && chemId.equals(pat.chemicalOutput().chemicalId())) return pat; return null; }
     public static NetworkCraftingPayload.CraftablePatternData findFluidPattern(Fluid fluid) {
         if (fluid == null || fluid == Fluids.EMPTY) return null;
         for (NetworkCraftingPayload.CraftablePatternData p : patterns) {
@@ -194,7 +195,8 @@ long storedCount = slot.stack.getQuantity();
 List tip = new ArrayList<>();
 tip.add(slot.stack.getStack().getHoverName());
 tip.add(Component.literal("Stored: " + storedCount).withStyle(ChatFormatting.GRAY));
-tip.add(Component.literal("+ Craftable via Network Processor").withStyle(ChatFormatting.AQUA));
+boolean isRep = pattern.isReplicationPattern();
+tip.add(Component.literal(isRep ? "+ Replicable via Replication Bridge" : "+ Craftable via Network Processor").withStyle(isRep ? ChatFormatting.LIGHT_PURPLE : ChatFormatting.AQUA));
 tip.add(Component.literal(storedCount == 0
 ? "Click to request craft"
 : "Middle-Click (or Alt+Click) to request craft").withStyle(ChatFormatting.DARK_AQUA));
@@ -217,7 +219,7 @@ private static void openCraftModal(NetworkCraftingPayload.CraftablePatternData p
 ingredientScrollOffset = 0;
 draggingScrollbar = false;
 activeModalPattern = pattern;
-setCraftAmount(pattern.isFluidPattern() ? 1 : Math.max(1, pattern.output().getCount()));
+setCraftAmount((pattern.isFluidPattern() || pattern.isChemicalPattern()) ? 1 : Math.max(1, pattern.output().getCount()));
 }
 
 private static void closeCraftModal() {
@@ -231,11 +233,20 @@ if (menu == null || target.isEmpty()) return 0L;
 List<TerminalItemStack> list = menu.itemListClient != null ? menu.itemListClient : menu.itemListClientSorted;
 if (list == null) return 0L;
 long total = 0L;
+long emptyBuckets = 0L;
 for (TerminalItemStack entry : list) {
-if (entry != null && !entry.getStack().isEmpty()
-&& PunchCardData.matchesIngredient(target, entry.getStack(), allowTagSubst)) {
+if (entry == null || entry.getStack().isEmpty()) continue;
+if (PunchCardData.matchesIngredient(target, entry.getStack(), allowTagSubst)) {
 total += entry.getQuantity();
 }
+if (entry.getStack().is(net.minecraft.world.item.Items.BUCKET)) {
+emptyBuckets += entry.getQuantity();
+}
+}
+FluidStack bucketFluid = ProcessorBlockEntity.getBucketFluid(target);
+if (!bucketFluid.isEmpty() && emptyBuckets > 0L) {
+long fluidBuckets = TomsTerminalFluidOverlay.getStoredFluidMb(bucketFluid) / 1000L;
+total += Math.min(emptyBuckets, fluidBuckets);
 }
 return total;
 }
@@ -267,8 +278,16 @@ private record PlanDisplayRow(
     ItemStack stack,
     long count,
     long available,
-    boolean isSubCraft
+    boolean isSubCraft,
+    String customLabel,
+    int matterColor
 ) {
+    PlanDisplayRow(ItemStack stack, long count, long available, boolean isSubCraft) {
+        this(stack, count, available, isSubCraft, "", 0);
+    }
+    boolean isMatterRow() {
+        return matterColor != 0;
+    }
     boolean isMissing() {
         return !isSubCraft && available < count;
     }
@@ -463,11 +482,12 @@ int slotX = m.x() + 7;
 int slotY = m.y() + 19;
 drawSunkenBox(graphics, slotX, slotY, 18, 18);
 boolean isFluid = activeModalPattern.isFluidPattern();
+boolean isChem = activeModalPattern.isChemicalPattern();
 ItemStack out = activeModalPattern.output();
 FluidStack fOut = activeModalPattern.fluidOutput();
-int yield = isFluid ? Math.max(1, fOut.getAmount()) : Math.max(1, out.getCount());
-int batches = isFluid ? Math.max(1, craftAmount) : (int) Math.ceil((double) craftAmount / yield);
-if (isFluid) {
+int yield = isChem ? (int) Math.min(Integer.MAX_VALUE, Math.max(1L, activeModalPattern.chemicalOutput().amount())) : (isFluid ? Math.max(1, fOut.getAmount()) : Math.max(1, out.getCount()));
+int batches = (isFluid || isChem) ? Math.max(1, craftAmount) : (int) Math.ceil((double) craftAmount / yield);
+if (isChem) { var cOut = activeModalPattern.chemicalOutput(); com.wizardon007.tomsdigitalstorage.mekanism.MekanismClientHelper.renderChemicalIcon(graphics, cOut.getIdentifier(), slotX + 1, slotY + 1, 16); graphics.text(font, cOut.getDisplayName(), m.x() + 29, m.y() + 20, 0xFF404040, false); graphics.text(font, Component.literal("Batches (" + yield + " mB/batch = " + ((long) batches * yield) + " mB)"), m.x() + 29, m.y() + 30, 0xFF555555, false); } else if (isFluid) {
     Fluid f = fOut.getFluid();
     var fluidModel = Minecraft.getInstance().getModelManager().getFluidStateModelSet().get(f.defaultFluidState());
     TextureAtlasSprite sprite = fluidModel.stillMaterial().sprite();
@@ -497,22 +517,34 @@ drawButton(graphics, font, new Rect(m.x() + 33, amtY, 19, 15), "-1", mx, my, 0xF
 drawButton(graphics, font, new Rect(m.x() + m.w() - 52, amtY, 19, 15), "+1", mx, my, 0xFF9E9E9E, true);
 drawButton(graphics, font, new Rect(m.x() + m.w() - 31, amtY, 24, 15), "+10", mx, my, 0xFF9E9E9E, true);
 
-CraftingPlanHelper.CraftPlan plan = computeModalPlan(screen.getMenu(), activeModalPattern, batches);
-boolean canCraft = plan.canCraft();
+boolean isRepModal = activeModalPattern.isReplicationPattern();
+CraftingPlanHelper.CraftPlan plan = isRepModal ? null : computeModalPlan(screen.getMenu(), activeModalPattern, batches);
+List<PlanDisplayRow> displayRows = new ArrayList<>();
+boolean canCraft;
+if (isRepModal) {
+    canCraft = true;
+    for (var req : activeModalPattern.matterRequirements()) {
+        long needed = req.requiredPerItem() * (long) batches;
+        if (req.availableInNetwork() < needed) canCraft = false;
+        displayRows.add(new PlanDisplayRow(ItemStack.EMPTY, needed, req.availableInNetwork(), false, req.matterName(), req.colorRgb()));
+    }
+} else {
+    canCraft = plan.canCraft();
+    displayRows = buildDisplayRows(plan);
+}
 int btnY = m.y() + 63;
 drawButton(graphics, font, new Rect(m.x() + 7, btnY, 34, 16), "-64", mx, my, 0xFF9E9E9E, true);
-drawButton(graphics, font, new Rect(m.x() + 45, btnY, 74, 16), "Start Craft", mx, my, canCraft ? 0xFF9E9E9E : 0xFF707070, canCraft);
+drawButton(graphics, font, new Rect(m.x() + 45, btnY, 74, 16), isRepModal ? "Replicate" : "Start Craft", mx, my, canCraft ? 0xFF9E9E9E : 0xFF707070, canCraft);
 drawButton(graphics, font, new Rect(m.x() + 123, btnY, 44, 16), "Cancel", mx, my, 0xFF9E9E9E, true);
 drawButton(graphics, font, new Rect(m.x() + 171, btnY, 34, 16), "+64", mx, my, 0xFF9E9E9E, true);
 
-// Scrollable breakdown showing Sub-Crafts (if any) + Raw Items Needed
-List<PlanDisplayRow> displayRows = buildDisplayRows(plan);
 boolean hasSubCrafts = false;
 for (PlanDisplayRow r : displayRows) {
     if (r.isSubCraft()) { hasSubCrafts = true; break; }
 }
 int labelY = m.y() + 84;
-graphics.text(font, Component.literal(hasSubCrafts ? "Crafting Plan & Materials:" : "Required Items:"), m.x() + 7, labelY, 0xFF404040, false);
+String headerLabel = isRepModal ? "Required Matter:" : (hasSubCrafts ? "Crafting Plan & Materials:" : "Required Items:");
+graphics.text(font, Component.literal(headerLabel), m.x() + 7, labelY, 0xFF404040, false);
 
 int listX = m.x() + 7;
 int listY = m.y() + 94;
@@ -554,12 +586,18 @@ for (int row = 0; row < visibleRows; row++) {
         ? resolveTagPreview(screen.getMenu(), entry.stack(), rowTag, entry.count())
         : new TagPreview(entry.stack(), "");
 
-    graphics.pose().pushMatrix();
-    float iconScale = 0.625f;
-    graphics.pose().scale(iconScale, iconScale);
-    graphics.item(preview.displayIcon(), (int) (curX / iconScale), (int) (rowY / iconScale));
-    graphics.pose().popMatrix();
-    curX += 12;
+    if (entry.isMatterRow()) {
+        graphics.fill(curX + 1, rowY + 1, curX + 9, rowY + 9, 0xFF202020);
+        graphics.fill(curX + 2, rowY + 2, curX + 8, rowY + 8, entry.matterColor());
+        curX += 11;
+    } else {
+        graphics.pose().pushMatrix();
+        float iconScale = 0.625f;
+        graphics.pose().scale(iconScale, iconScale);
+        graphics.item(preview.displayIcon(), (int) (curX / iconScale), (int) (rowY / iconScale));
+        graphics.pose().popMatrix();
+        curX += 12;
+    }
 
     String statusSuffix = entry.isSubCraft()
         ? " (To Craft)"
@@ -567,7 +605,7 @@ for (int row = 0; row < visibleRows; row++) {
     int suffixW = font.width(statusSuffix);
     int availW = contentMaxX - curX - suffixW;
     if (availW > 4) {
-        String rawName = entry.stack().getHoverName().getString();
+        String rawName = entry.isMatterRow() ? entry.customLabel() : entry.stack().getHoverName().getString();
         if (!rowTag.isEmpty()) {
             rawName = !preview.resolvedNames().isEmpty()
                 ? preview.resolvedNames()
@@ -729,11 +767,11 @@ setCraftAmount(craftAmount - 64);
 } else if (new Rect(m.x() + 171, btnY, 34, 16).contains(mx, my)) {
 setCraftAmount(craftAmount + 64);
 } else if (new Rect(m.x() + 45, btnY, 74, 16).contains(mx, my)) {
-boolean isFl = activeModalPattern.isFluidPattern();
-int yield = isFl ? Math.max(1, activeModalPattern.fluidOutput().getAmount()) : Math.max(1, activeModalPattern.output().getCount());
-int batches = isFl ? Math.max(1, craftAmount) : (int) Math.ceil((double) craftAmount / yield);
+boolean isFl = activeModalPattern.isFluidPattern(); boolean isCh = activeModalPattern.isChemicalPattern();
+int yield = isCh ? (int) Math.min(Integer.MAX_VALUE, Math.max(1L, activeModalPattern.chemicalOutput().amount())) : (isFl ? Math.max(1, activeModalPattern.fluidOutput().getAmount()) : Math.max(1, activeModalPattern.output().getCount()));
+int batches = (isFl || isCh) ? Math.max(1, craftAmount) : (int) Math.ceil((double) craftAmount / yield);
 if (hasAllRequiredItems(screen.getMenu(), activeModalPattern, batches)) {
-if (isFl) { NetworkCraftingPayload.requestFluidCraft(activeModalPattern.fluidOutput(), batches); }
+if (isCh) { NetworkCraftingPayload.requestChemicalCraft(activeModalPattern.chemicalOutput(), batches); } else if (isFl) { NetworkCraftingPayload.requestFluidCraft(activeModalPattern.fluidOutput(), batches); }
 else { NetworkCraftingPayload.requestCraft(activeModalPattern.output(), craftAmount); }
 closeCraftModal();
 }
@@ -826,11 +864,11 @@ event.setCanceled(true);
 return;
 }
 if (key == 257 || key == 335) { // GLFW_KEY_ENTER / GLFW_KEY_KP_ENTER
-boolean isFl = activeModalPattern.isFluidPattern();
-int yield = isFl ? Math.max(1, activeModalPattern.fluidOutput().getAmount()) : Math.max(1, activeModalPattern.output().getCount());
-int batches = isFl ? Math.max(1, craftAmount) : (int) Math.ceil((double) craftAmount / yield);
+boolean isFl = activeModalPattern.isFluidPattern(); boolean isCh = activeModalPattern.isChemicalPattern();
+int yield = isCh ? (int) Math.min(Integer.MAX_VALUE, Math.max(1L, activeModalPattern.chemicalOutput().amount())) : (isFl ? Math.max(1, activeModalPattern.fluidOutput().getAmount()) : Math.max(1, activeModalPattern.output().getCount()));
+int batches = (isFl || isCh) ? Math.max(1, craftAmount) : (int) Math.ceil((double) craftAmount / yield);
 if (hasAllRequiredItems(screen.getMenu(), activeModalPattern, batches)) {
-if (isFl) { NetworkCraftingPayload.requestFluidCraft(activeModalPattern.fluidOutput(), batches); }
+if (isCh) { NetworkCraftingPayload.requestChemicalCraft(activeModalPattern.chemicalOutput(), batches); } else if (isFl) { NetworkCraftingPayload.requestFluidCraft(activeModalPattern.fluidOutput(), batches); }
 else { NetworkCraftingPayload.requestCraft(activeModalPattern.output(), craftAmount); }
 closeCraftModal();
 }

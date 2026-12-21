@@ -26,6 +26,18 @@ public class TomsDigitalStorageAddon {
         ModFluids.FLUID_TYPES.register(modEventBus);
         ModFluids.FLUIDS.register(modEventBus);
         ModRecipes.RECIPE_SERIALIZERS.register(modEventBus);
+        if (net.neoforged.fml.ModList.get().isLoaded("mekanism")) {
+            com.wizardon007.tomsdigitalstorage.mekanism.MekanismCompat.init();
+        }
+        if (net.neoforged.fml.ModList.get().isLoaded("replication")) {
+            com.wizardon007.tomsdigitalstorage.replication.ReplicationCompat.init();
+        }
+        if (net.neoforged.fml.loading.FMLEnvironment.getDist().isClient() && net.neoforged.fml.ModList.get().isLoaded("replication")) {
+            modEventBus.addListener((net.neoforged.neoforge.client.event.RegisterColorHandlersEvent.BlockTintSources event) ->
+                event.register(java.util.List.of(net.minecraft.client.color.block.BlockTintSources.constant(0xFF28F050)),
+                    com.wizardon007.tomsdigitalstorage.replication.ReplicationCompat.REPLICATION_BRIDGE.get())
+            );
+        }
 
         // Register Block Capabilities & Data Generation
         modEventBus.addListener(this::registerCapabilities);
@@ -59,13 +71,13 @@ public class TomsDigitalStorageAddon {
                 StockKeeperSyncPayload.STREAM_CODEC,
                 StockKeeperSyncPayload::handleClient
             );
+            registrar.playBidirectional(
+                    ProgrammerActionPayload.TYPE,
+                    ProgrammerActionPayload.STREAM_CODEC,
+                    ProgrammerActionPayload::handleServer
+                );
             registrar.playToServer(
-            	    ProgrammerActionPayload.TYPE,
-            	    ProgrammerActionPayload.STREAM_CODEC,
-            	    ProgrammerActionPayload::handleServer
-            	);
-            registrar.playToServer(
-            	    ProcessorActionPayload.TYPE,
+                    ProcessorActionPayload.TYPE,
             	    ProcessorActionPayload.STREAM_CODEC,
             	    ProcessorActionPayload::handleServer
             	);
@@ -94,12 +106,22 @@ public class TomsDigitalStorageAddon {
                     SetProcessorNamePayload.STREAM_CODEC,
                     SetProcessorNamePayload::handleServer
                 );
+            if (net.neoforged.fml.ModList.get().isLoaded("mekanism")) {
+                com.wizardon007.tomsdigitalstorage.mekanism.MekanismCompat.registerPayloads(registrar);
+            }
 
-            modEventBus.addListener((net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent setupEvent) -> {
-                if (net.neoforged.fml.ModList.get().isLoaded("curios")) {
-                    setupEvent.enqueueWork(() -> CuriosCompat.registerCurioItem());
-                }
-            });
+        });
+
+        modEventBus.addListener((net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent setupEvent) -> {
+            if (net.neoforged.fml.ModList.get().isLoaded("constructionstick")) {
+                setupEvent.enqueueWork(ConstructionStickCompat::init);
+            }
+            if (net.neoforged.fml.ModList.get().isLoaded("curios")) {
+                setupEvent.enqueueWork(() -> CuriosCompat.registerCurioItem());
+            }
+            if (net.neoforged.fml.ModList.get().isLoaded("replication")) {
+                setupEvent.enqueueWork(() -> com.wizardon007.tomsdigitalstorage.replication.ReplicationCompat.commonSetup());
+            }
         });
     }
 
@@ -160,6 +182,9 @@ public class TomsDigitalStorageAddon {
             event.register(ModMenus.PROGRAMMER_MENU.get(), ProgrammerScreen::new);
             event.register(ModMenus.PROCESSOR_MENU.get(), ProcessorScreen::new);
             event.register(ModMenus.XP_STORAGE_UNIT_MENU.get(), XpStorageUnitScreen::new);
+            if (net.neoforged.fml.ModList.get().isLoaded("mekanism")) {
+                com.wizardon007.tomsdigitalstorage.mekanism.MekanismClientCompat.registerScreens(event);
+            }
        }
 
         @SubscribeEvent
@@ -168,6 +193,7 @@ public class TomsDigitalStorageAddon {
             event.registerBlockEntityRenderer(ModBlockEntities.ITEM_SIGN.get(), ItemSignRenderer::new);
             event.registerBlockEntityRenderer(ModBlockEntities.FLUID_SIGN.get(), FluidSignRenderer::new);
             event.registerBlockEntityRenderer(ModBlockEntities.XP_STORAGE_UNIT.get(), XpStorageUnitRenderer::new);
+            if (net.neoforged.fml.ModList.get().isLoaded("mekanism")) com.wizardon007.tomsdigitalstorage.mekanism.MekanismClientCompat.registerRenderers(event);
         }
 
         @SubscribeEvent
@@ -205,6 +231,10 @@ public class TomsDigitalStorageAddon {
                 NetworkCraftingPayload::handleClient
             );
             event.register(
+                ProgrammerActionPayload.TYPE,
+                ProgrammerActionPayload::handleClient
+            );
+            event.register(
                 ProcessorTerminalPayload.TYPE,
                 ProcessorTerminalPayload::handleClient
             );
@@ -212,6 +242,9 @@ public class TomsDigitalStorageAddon {
                 NetworkMonitorPayload.TYPE,
                 NetworkMonitorPayload::handleClient
             );
+            if (net.neoforged.fml.ModList.get().isLoaded("mekanism")) {
+                com.wizardon007.tomsdigitalstorage.mekanism.MekanismClientCompat.registerClientPayloads(event);
+            }
         }
     }
 }
