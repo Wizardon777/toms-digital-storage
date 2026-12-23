@@ -136,6 +136,7 @@ public class TomsDigitalStorageAddon {
         	ModBlockEntities.DISK_DRIVE.get(),
         	(drive, _) -> drive.getCombinedFluidHandler()
         );
+        event.registerBlockEntity(Capabilities.Energy.BLOCK, ModBlockEntities.NETWORK_ENERGIZER.get(), (energizer, _) -> energizer.getEnergyHandler());
         event.registerBlockEntity(
                 Capabilities.Fluid.BLOCK,
                 ModBlockEntities.XP_STORAGE_UNIT.get(),
@@ -158,9 +159,7 @@ public class TomsDigitalStorageAddon {
     public static class ClientEvents {
         @SubscribeEvent
         public static void onItemTooltip(net.neoforged.neoforge.event.entity.player.ItemTooltipEvent event) {
-            if (event.getItemStack().getItem() instanceof ModTooltipProvider provider) {
-                provider.addModTooltip(event.getItemStack(), event.getContext(), event.getToolTip()::add, event.getFlags());
-            }
+            ModTooltips.appendTooltip(event.getItemStack(), event.getContext(), event.getToolTip()::add, event.getFlags());
         }
 
         @SubscribeEvent

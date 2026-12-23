@@ -25,8 +25,12 @@ A digital item and fluid storage addon for **Tom's Simple Storage Mod** on **Min
 * **Rack Priority & Redstone:** Adjacent drives form a shared rack with configurable priority (`Lowest` to `Highest`) and emit a proportional comparator signal (`0–15`).
 
 ### Live Network Monitor (`Net`)
-* **Terminal Network Dashboard:** Open the **`Net`** overlay directly inside any Tom's Storage Terminal to inspect real-time **Item** and **Fluid** disk capacity bars, top 5 stored items and fluids, online Disk Drives and disk counts, active Processors and queued batches, Wireless Connectors, and active Beacon levels.
+* **Terminal Network Dashboard:** Open the **`Net`** overlay directly inside any Tom's Storage Terminal to inspect real-time **Item**, **Fluid**, and **Chemical** disk capacity bars, **Network Energizer** FE power levels, top 5 stored entries, online Disk Drives and disk counts, active Processors and queued batches, Wireless Connectors, and active Beacon levels.
 * **Dimension Breakdown:** Displays a scrollable list of all connected network devices grouped by dimension with coordinates and wireless link targets.
+
+### Network Energizer & Processing Hopper
+* **Network Energizer & Induction Card:** Store Forge Energy (`FE`) in the **Network Energizer** to wirelessly power connected **Processors** and **Advanced Processors** fitted with an **Induction Card**, with live energy bars in the GUI, **Jade** HUD, and **`Net`** terminal dashboard.
+* **Processing Hopper:** Machine automation hopper supporting a **3×3 item & fluid ghost filter grid**, independent **Auto-Pull** and **Auto-Push** toggles, an **Overclock Upgrade** slot, and **Jade** status readouts.
 
 ### Item & Fluid Hoppers + Fluid Level Emitter
 * **Advanced Inventory Hopper:** Directional item importer/exporter featuring a **3×3 ghost filter grid**, **Whitelist / Blacklist** filtering, a **Clear** button, **JEI ghost ingredient drag-and-drop**, an **Overclock Upgrade** slot (up to 4 upgrades), and an **Auto-Pickup Upgrade** slot that collects dropped items in a **5×5×5** area centered on the hopper.
@@ -41,7 +45,7 @@ A digital item and fluid storage addon for **Tom's Simple Storage Mod** on **Min
 * **Auto-Pickup Upgrade:** Installing an **Auto-Pickup Upgrade** automatically collects nearby XP orbs in a **5×5×5** area around the unit.
 
 ### Stock Keeper, Autocrafting, Advanced Processor & Remote Processors
-* **Stock Keeper:** Automatically maintains target stock levels for up to **9 items or fluids** across your network by dispatching crafting and processing jobs to connected **Processors**, with per-slot target amounts, configurable batch sizes, an **ON / OFF** toggle, and live status/missing-ingredient diagnostics.
+* **Stock Keeper:** Automatically maintains target stock levels for up to **9 items or fluids** across your network by dispatching crafting and processing jobs to connected **Processors**, featuring `-64 / -10 / -1 / +1 / +10 / +64` quick-adjust buttons for target amounts and batch sizes, an **ON / OFF** toggle, and live status/missing-ingredient diagnostics.
 * **Processor & Advanced Processor:** Encode 3×3 assembly or multi-input/multi-output machine processing recipes (up to **81 item inputs**, **81 fluid inputs**, **3 item outputs**, and **3 fluid outputs**) onto **Punch Cards** with the **Handheld Programmer**, toggle **`#Tags: ON`** (or auto-detect tags via JEI `+` transfer) to substitute equivalent tagged items (`#minecraft:planks`, `#c:ingots/*`, etc.), and install up to **8 cards** in a **Processor** or **16 cards** in an **Advanced Processor** with **Overclock** and **Parallel Co-Processor** Upgrade support.
 * **Recursive Craft Chaining & Live Crafting Monitor (`Jobs`):** Automatically resolves multi-step sub-crafts in the Terminal Craft Request modal and displays **live progress bars and completion percentages** for every active job in **`Jobs`**.
 * **Remote Processor Manager (`Proc`):** Rename Processors, toggle `ON/OFF` or `Wait for Machine Output`, and manage inserted Punch Cards and Upgrades directly from any Storage Terminal.
@@ -52,7 +56,8 @@ A digital item and fluid storage addon for **Tom's Simple Storage Mod** on **Min
 * **Network Chunk Loader:** Keeps its chunk loaded whenever connected to a **Tom's Simple Storage** network powered by an active **Beacon**, ensuring remote wireless bridges, Stock Keepers, and Processors stay online.
 * **Portable Terminal:** Wearable Curios backpack (or handheld item) giving you wireless access to your inserted Storage Disks anywhere, with an optional **Auto-Pickup Upgrade** (also compatible with the **XP Storage Unit** and **Advanced Inventory Hopper**).
 
-### Disk Utilities & Quality-of-Life UI
+### Disk Utilities & Unified UI/UX Overhaul
+* **Cohesive Native Terminal Aesthetic:** Every overlay (**Items / Fluids / Chemicals**, **Jobs**, **Proc**, and **Net**), machine GUI, scrollbar, and popup modal follows Tom's Simple Storage's native beveled styling with clean tooltip layering, focused search controls, and unified `-64 / -10 / -1 / +1 / +10 / +64` adjustment buttons.
 * **Disk Workbench:** Partition disks with up to 18 Whitelist or Blacklist ghost filters and toggle **Void Overflow** protection.
 * **Disk Manager:** Migrate items or fluids between disks—or directly from a disk into your storage network—with an **Overclock Upgrade** slot (`1x` to `16x` speed), a live progress bar, animated front-panel transfer dot (`IDLE`, `ACTIVE` sliding transfer animation, and `ERROR` red indicator), and **"Unable to Transfer"** status alerts for mismatched disk types or full storage.
 * **Upgrade Slot Indicators:** Empty upgrade slots across all machines, terminals, and overlays display translucent placeholder icons and descriptive hover tooltips.
@@ -65,7 +70,7 @@ A digital item and fluid storage addon for **Tom's Simple Storage Mod** on **Min
 * **Replication:** Connect your **Tom's Simple Storage** network to a **Replication Matter Network** via the **Replication Bridge** (snaps directly to Matter Network Pipes), browse and queue replicated items straight from any linked Storage Terminal, inspect available matter & active jobs via **Jade**, and automatically import completed items from connected Replicators.
 * **Construction Sticks:** Automatically supplies building blocks to **Construction Sticks** in strict priority order: **1. Player Inventory → 2. Portable Disk Drive (inventory or Curios back slot) → 3. Bound Advanced Wireless Terminal Network**.
 * **JEI (Just Enough Items):** Recipe lookup, recipe transfer (`+`), ingredient info pages, and ghost drag-and-drop across the **Advanced Inventory Hopper**, **Fluid Inventory Hopper**, **Chemical Inventory Hopper**, **Stock Keeper**, **Handheld Programmer**, and **Disk Workbench**.
-* **Jade:** Detailed HUD overlays for Disk Drives, Advanced/Fluid/Chemical Inventory Hoppers, Stock Keepers, Processors, Wireless Connectors, Chunk Loaders, Sign Links, Disk Managers, and the **Replication Bridge**.
+* **Jade:** Detailed HUD overlays for Disk Drives, Advanced/Fluid/Chemical Inventory Hoppers, **Processing Hoppers**, **Network Energizers**, Stock Keepers, Processors, Wireless Connectors, Chunk Loaders, Sign Links, Disk Managers, and the **Replication Bridge**.
 * **Curios API:** Back-slot equipping and 3D backpack rendering for the **Portable Terminal**.
 
 ---

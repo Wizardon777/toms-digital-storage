@@ -1,12 +1,9 @@
 package com.wizardon007.tomsdigitalstorage;
 
-import com.tom.storagemod.menu.StorageTerminalMenu;
 import com.tom.storagemod.screen.AbstractStorageTerminalScreen;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.resources.Identifier;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
@@ -17,27 +14,36 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 import org.lwjgl.glfw.GLFW;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 @EventBusSubscriber(modid = TomsDigitalStorageAddon.MOD_ID, value = Dist.CLIENT)
-public class TomsTerminalProcessorOverlay {
-    private static List<ProcessorTerminalPayload.ProcessorEntry> entries = List.of();
+public final class TomsTerminalProcessorOverlay {
     private static boolean modalOpen = false;
     private static int scrollOffset = 0;
-    private static boolean draggingScrollbar = false;
-    private static long lastSyncMs = 0L;
     private static String searchFilter = "";
+    private static boolean searchFocused = false;
+    private static long lastSyncMs = 0L;
+    private static boolean draggingScrollbar = false;
+    private static List<ProcessorTerminalPayload.ProcessorEntry> entries = List.of();
+
+    private TomsTerminalProcessorOverlay() {}
 
     private record Rect(int x, int y, int w, int h) {
-        boolean contains(double mx, double my) { return mx >= x && mx < x + w && my >= y && my < y + h; }
+        boolean contains(double px, double py) { return px >= x && px < x + w && py >= y && py < y + h; }
     }
 
-    private sealed interface DisplayRow permits GroupHeaderRow, ProcessorSlotsRow {}
+    private record IndexedCard(ProcessorTerminalPayload.ProcessorEntry entry, int slotIdx, ItemStack stack) {}
+    private sealed interface DisplayRow permits GroupHeaderRow, ProcessorSlotsRow, FilteredCardsRow {}
     private record GroupHeaderRow(String name, ItemStack icon, int count) implements DisplayRow {}
     private record ProcessorSlotsRow(ProcessorTerminalPayload.ProcessorEntry entry, int indexInGroup, int slotOffset) implements DisplayRow {}
+    private record FilteredCardsRow(List<IndexedCard> cards) implements DisplayRow {}
 
     public static boolean isModalActive() { return modalOpen; }
-    public static void closeModal() { modalOpen = false; }
+    public static void closeModal() { modalOpen = false; draggingScrollbar = false; searchFocused = false; }
     public static void updateEntries(List<ProcessorTerminalPayload.ProcessorEntry> list) {
         entries = list != null ? list : List.of();
         lastSyncMs = System.currentTimeMillis();
@@ -56,61 +62,89 @@ public class TomsTerminalProcessorOverlay {
     }
 
     private static Rect getModalBounds(AbstractStorageTerminalScreen<?> screen) {
-        int x = screen.leftPos + 4;
-        int y = screen.topPos + 4;
-        int w = Math.max(182, screen.imageWidth - 8);
-        StorageTerminalMenu menu = screen.getMenu();
-        if (menu != null && menu.storageSlotList != null && !menu.storageSlotList.isEmpty()) {
-            int maxY = Integer.MIN_VALUE;
-            for (StorageTerminalMenu.SlotStorage s : menu.storageSlotList) {
-                if (s != null) maxY = Math.max(maxY, screen.topPos + s.yDisplayPosition + 17);
-            }
-            if (maxY > y + 60) {
-                return new Rect(x, y, w, (maxY - y) + 3);
-            }
-        }
-        return new Rect(x, y, w, Math.max(96, screen.imageHeight - 94));
+        TomsTerminalFluidOverlay.GridBounds b = TomsTerminalFluidOverlay.getStorageGridBounds(screen);
+        return new Rect(b.x(), b.y(), b.w(), b.h());
     }
 
-    private static int getVisibleRows(Rect modal) { return Math.max(1, Math.max(20, modal.h() - 32) / 20); }
+    private static int getVisibleRows(Rect modal) { return Math.max(1, (modal.h() - 20) / 18); }
+
+    private static boolean cardMatchesQuery(ItemStack c, String q) {
+        if (c.isEmpty()) return false;
+        if (c.getHoverName().getString().toLowerCase(Locale.ROOT).contains(q)) return true;
+        PunchCardData data = c.get(ModDataComponents.PUNCH_CARD_DATA.get());
+        if (data == null) return false;
+        if (!data.output().isEmpty() && data.output().getHoverName().getString().toLowerCase(Locale.ROOT).contains(q)) return true;
+        if (data.extraOutputs().stream().anyMatch(eo -> !eo.isEmpty() && eo.getHoverName().getString().toLowerCase(Locale.ROOT).contains(q))) return true;
+        if (data.fluidOutputs().stream().anyMatch(fo -> !fo.isEmpty() && fo.getHoverName().getString().toLowerCase(Locale.ROOT).contains(q))) return true;
+        return false;
+    }
 
     private static List<DisplayRow> buildFilteredRows() {
         String q = searchFilter.trim().toLowerCase(Locale.ROOT);
-        Map<String, List<ProcessorTerminalPayload.ProcessorEntry>> grouped = new LinkedHashMap<>();
+        Map<String, List<ProcessorTerminalPayload.ProcessorEntry>> groupedAll = new LinkedHashMap<>();
+        Map<String, List<IndexedCard>> groupedFiltered = new LinkedHashMap<>();
+        Map<String, ItemStack> groupIcons = new LinkedHashMap<>();
+        Map<String, Integer> groupCounts = new LinkedHashMap<>();
         for (ProcessorTerminalPayload.ProcessorEntry e : entries) {
-            boolean matches = q.isEmpty()
-                || e.groupName().toLowerCase(Locale.ROOT).contains(q)
-                || (!e.upgrade().isEmpty() && e.upgrade().getHoverName().getString().toLowerCase(Locale.ROOT).contains(q))
-                || (!e.parallelUpgrade().isEmpty() && e.parallelUpgrade().getHoverName().getString().toLowerCase(Locale.ROOT).contains(q))
-                || e.cards().stream().anyMatch(c -> {
-                    if (c.isEmpty()) return false;
-                    if (c.getHoverName().getString().toLowerCase(Locale.ROOT).contains(q)) return true;
-                    PunchCardData data = c.get(ModDataComponents.PUNCH_CARD_DATA.get());
-                    if (data == null) return false;
-                    if (!data.output().isEmpty() && data.output().getHoverName().getString().toLowerCase(Locale.ROOT).contains(q)) return true;
-                    if (data.extraOutputs().stream().anyMatch(eo -> !eo.isEmpty() && eo.getHoverName().getString().toLowerCase(Locale.ROOT).contains(q))) return true;
-                    if (data.fluidOutputs().stream().anyMatch(fo -> !fo.isEmpty() && fo.getHoverName().getString().toLowerCase(Locale.ROOT).contains(q))) return true;
-                    return false;
-                });
-            if (matches) grouped.computeIfAbsent(e.groupName(), k -> new ArrayList<>()).add(e);
+            if (!e.targetIcon().isEmpty()) groupIcons.putIfAbsent(e.groupName(), e.targetIcon());
+            if (q.isEmpty() || e.groupName().toLowerCase(Locale.ROOT).contains(q)) {
+                groupedAll.computeIfAbsent(e.groupName(), k -> new ArrayList<>()).add(e);
+                groupCounts.merge(e.groupName(), 1, Integer::sum);
+            } else {
+                List<IndexedCard> matchedCards = new ArrayList<>();
+                for (int idx = 0; idx < e.cards().size(); idx++) {
+                    ItemStack c = e.cards().get(idx);
+                    if (cardMatchesQuery(c, q)) matchedCards.add(new IndexedCard(e, idx, c));
+                }
+                if (!matchedCards.isEmpty()) {
+                    groupedFiltered.computeIfAbsent(e.groupName(), k -> new ArrayList<>()).addAll(matchedCards);
+                    groupCounts.merge(e.groupName(), 1, Integer::sum);
+                }
+            }
         }
         List<DisplayRow> rows = new ArrayList<>();
-        for (var group : grouped.entrySet()) {
-            List<ProcessorTerminalPayload.ProcessorEntry> list = group.getValue();
-            ItemStack icon = list.stream().map(ProcessorTerminalPayload.ProcessorEntry::targetIcon).filter(s -> !s.isEmpty()).findFirst().orElse(ItemStack.EMPTY);
-            rows.add(new GroupHeaderRow(group.getKey(), icon, list.size()));
-            for (int i = 0; i < list.size(); i++) {
-                ProcessorTerminalPayload.ProcessorEntry pe = list.get(i);
-                int totalCards = Math.max(8, pe.cards().size());
-                for (int off = 0; off < totalCards; off += 8) {
-                    rows.add(new ProcessorSlotsRow(pe, i + 1, off));
+        java.util.Set<String> allGroups = new java.util.LinkedHashSet<>();
+        allGroups.addAll(groupedAll.keySet());
+        allGroups.addAll(groupedFiltered.keySet());
+        for (String gName : allGroups) {
+            rows.add(new GroupHeaderRow(gName, groupIcons.getOrDefault(gName, ItemStack.EMPTY), groupCounts.getOrDefault(gName, 1)));
+            List<ProcessorTerminalPayload.ProcessorEntry> fullList = groupedAll.get(gName);
+            if (fullList != null) {
+                for (int i = 0; i < fullList.size(); i++) {
+                    ProcessorTerminalPayload.ProcessorEntry pe = fullList.get(i);
+                    int totalCards = Math.max(8, pe.cards().size());
+                    for (int off = 0; off < totalCards; off += 8) rows.add(new ProcessorSlotsRow(pe, i + 1, off));
+                }
+            }
+            List<IndexedCard> fCards = groupedFiltered.get(gName);
+            if (fCards != null) {
+                for (int off = 0; off < fCards.size(); off += 8) {
+                    rows.add(new FilteredCardsRow(fCards.subList(off, Math.min(fCards.size(), off + 8))));
                 }
             }
         }
         return rows;
     }
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onRenderProcButtonTooltip(ScreenEvent.Render.Post event) {
+        if (!(event.getScreen() instanceof AbstractStorageTerminalScreen<?> screen)) return;
+        if (TomsTerminalCraftingOverlay.isCraftRequestOpen()) return;
+        Rect btn = getButtonBounds(screen);
+        if (btn.contains(event.getMouseX(), event.getMouseY())) {
+            drawTopTooltip(event.getGuiGraphics(), Minecraft.getInstance().font, List.of(
+                Component.literal("Processor Terminal"),
+                Component.literal("View & edit all connected Processor slots grouped by name").withStyle(ChatFormatting.GRAY)
+            ), event.getMouseX(), event.getMouseY(), screen.width, screen.height);
+        }
+    }
 
-    @SubscribeEvent(priority = EventPriority.HIGH)
+    @SubscribeEvent
+    public static void onForegroundRender(ScreenEvent.Render.Foreground event) {
+        if (!(event.getScreen() instanceof AbstractStorageTerminalScreen<?> screen)) return;
+        drawButton(event.getGuiGraphics(), Minecraft.getInstance().font, getButtonBounds(screen), "Proc", event.getMouseX(), event.getMouseY(), modalOpen ? 0xFF5A82B8 : 0xFF9E9E9E, true);
+    }
+
+    @SubscribeEvent
     public static void onScreenRenderPost(ScreenEvent.Render.Post event) {
         if (!(event.getScreen() instanceof AbstractStorageTerminalScreen<?> screen)) return;
         GuiGraphicsExtractor graphics = event.getGuiGraphics();
@@ -122,142 +156,99 @@ public class TomsTerminalProcessorOverlay {
             ProcessorTerminalPayload.requestSync();
         }
 
-        Rect btn = getButtonBounds(screen);
-        drawButton(graphics, font, btn, "Proc", mouseX, mouseY, modalOpen ? 0xFF7EA8B8 : 0xFF9E9E9E, true);
-        if (!modalOpen && !TomsTerminalCraftingOverlay.isModalActive() && btn.contains(mouseX, mouseY)) {
-            graphics.setComponentTooltipForNextFrame(font, List.of(
-                Component.literal("Processor Terminal"),
-                Component.literal("View & edit all connected Processor slots grouped by name").withStyle(ChatFormatting.GRAY)
-            ), mouseX, mouseY);
-        }
         if (!modalOpen) return;
 
         Rect modal = getModalBounds(screen);
-        ModGuiHelper.drawRoundedPanel(graphics, modal.x(), modal.y(), modal.w(), modal.h());
-        graphics.text(font, Component.literal("Processors (" + entries.size() + ")"), modal.x() + 5, modal.y() + 4, 0xFF404040, false);
+        TomsTerminalFluidOverlay.drawGridBackdrop(graphics, new TomsTerminalFluidOverlay.GridBounds(modal.x(), modal.y(), modal.w(), modal.h()));
+        graphics.fill(screen.leftPos + 7, screen.topPos + 4, screen.leftPos + 80, screen.topPos + 16, 0xFFC6C6C6);
+        graphics.text(font, Component.literal("Processors"), screen.leftPos + 8, screen.topPos + 6, 0xFF404040, false);
 
-        Rect closeBtn = new Rect(modal.x() + modal.w() - 14, modal.y() + 3, 10, 10);
-        drawButton(graphics, font, closeBtn, "x", mouseX, mouseY, 0xFFC06060, true);
+        int bx = screen.leftPos + 82, by = screen.topPos + 4, bw = 87, bh = 12;
+        graphics.fill(bx, by, bx + bw, by + bh, 0xFF8B8B8B);
+        graphics.fill(bx, by, bx + bw - 1, by + 1, 0xFF373737);
+        graphics.fill(bx, by, bx + 1, by + bh - 1, 0xFF373737);
+        graphics.fill(bx + 1, by + bh - 1, bx + bw, by + bh, 0xFFFFFFFF);
+        graphics.fill(bx + bw - 1, by + 1, bx + bw, by + bh, 0xFFFFFFFF);
 
-        int searchX = modal.x() + 4, searchY = modal.y() + 15, searchW = modal.w() - 8, searchH = 12;
-        graphics.fill(searchX, searchY, searchX + searchW, searchY + searchH, 0xFF202020);
-        String dispSearch = searchFilter.isEmpty() ? "Filter name/card..." : searchFilter + "_";
-        graphics.text(font, Component.literal(font.plainSubstrByWidth(dispSearch, searchW - 4)), searchX + 2, searchY + 2, searchFilter.isEmpty() ? 0xFF888888 : 0xFFFFFFFF, false);
+        int searchX = bx + 2, searchY = by + 2, searchW = bw - 4;
+        boolean blink = searchFocused && ((System.currentTimeMillis() / 500L) % 2L == 0L);
+        String dispSearch = searchFilter + (blink ? "_" : "");
+        if (!dispSearch.isEmpty()) {
+            graphics.text(font, Component.literal(font.plainSubstrByWidth(dispSearch, searchW - 4)), searchX, searchY, 0xFFFFFFFF, true);
+        }
+
+        int boxX = modal.x() + 3, boxY = screen.topPos + screen.slotStartY, boxW = modal.w() - 21, boxH = (modal.y() + modal.h()) - boxY;
+        drawSunkenBox(graphics, boxX, boxY, boxW, boxH);
 
         List<DisplayRow> rows = buildFilteredRows();
-        int listX = modal.x() + 4, listY = modal.y() + 29, listW = modal.w() - 22, rowH = 20, visibleRows = getVisibleRows(modal);
+        int listX = boxX + 3, listY = boxY + 2, listW = boxW - 6;
+        int visibleRows = Math.max(1, (boxH - 4) / 18);
+        int rowH = Math.max(18, (boxH - 4) / visibleRows);
         int maxScroll = Math.max(0, rows.size() - visibleRows);
         scrollOffset = Math.max(0, Math.min(maxScroll, scrollOffset));
 
         ItemStack hoveredStack = ItemStack.EMPTY;
         List<Component> hoveredExtraTip = null;
-        if (rows.isEmpty()) graphics.text(font, Component.literal("No processors found."), listX + 3, listY + 6, 0xFF606060, false);
+        if (rows.isEmpty()) graphics.text(font, Component.literal("No processors found."), listX + 3, listY + 6, 0xFFFFFFFF, true);
 
-        int slotsStartX = listX + 1, slotStep = 16, upgradeX = slotsStartX + 8 * slotStep + 1;
+        int slotStep = 18, slotsW = 8 * slotStep, slotsStartX = listX + (listW - slotsW) / 2;
         for (int r = 0; r < visibleRows; r++) {
             int idx = scrollOffset + r;
             if (idx >= rows.size()) break;
             int ry = listY + r * rowH;
             DisplayRow row = rows.get(idx);
             if (row instanceof GroupHeaderRow gh) {
-                graphics.fill(listX, ry + 1, listX + listW, ry + rowH - 1, 0xFF5A6570);
-                int tx = listX + 3;
+                graphics.fill(slotsStartX, ry + 1, slotsStartX + slotsW, ry + rowH - 1, 0xFF5A6570);
+                int tx = slotsStartX + 3;
                 if (!gh.icon().isEmpty()) {
                     graphics.pose().pushMatrix();
-                    graphics.pose().translate(listX + 2, ry + 3);
+                    graphics.pose().translate(slotsStartX + 2, ry + 3);
                     graphics.pose().scale(0.75f, 0.75f);
                     graphics.item(gh.icon(), 0, 0);
                     graphics.pose().popMatrix();
                     tx += 14;
                 }
                 String label = gh.name() + " (" + gh.count() + ")";
-                graphics.text(font, Component.literal(font.plainSubstrByWidth(label, listW - (tx - listX) - 2)), tx, ry + 6, 0xFFFFFFFF, true);
+                graphics.text(font, Component.literal(font.plainSubstrByWidth(label, slotsW - (tx - slotsStartX) - 2)), tx, ry + (rowH - 8) / 2, 0xFFFFFFFF, true);
             } else if (row instanceof ProcessorSlotsRow pr) {
                 ProcessorTerminalPayload.ProcessorEntry pe = pr.entry();
                 int off = pr.slotOffset();
                 boolean twoRows = pe.cards().size() > 8;
                 int bgTop = (twoRows && off == 8 && r > 0) ? ry : ry + 1;
                 int bgBot = (twoRows && off == 0 && r + 1 < visibleRows) ? ry + rowH : ry + rowH - 1;
-                graphics.fill(listX, bgTop, listX + listW, bgBot, 0x33000000);
+                graphics.fill(slotsStartX, bgTop, slotsStartX + slotsW, bgBot, 0x33000000);
                 for (int s = 0; s < 8; s++) {
                     int cardIdx = off + s;
-                    int sx = slotsStartX + s * slotStep, sy = ry + 2;
-                    drawCompactSlot(graphics, sx, sy);
+                    int sx = slotsStartX + s * slotStep, sy = ry + (rowH - 18) / 2;
+                    drawNormalSlot(graphics, sx, sy);
                     ItemStack st = cardIdx < pe.cards().size() ? pe.cards().get(cardIdx) : ItemStack.EMPTY;
                     if (!st.isEmpty()) drawCompactItem(graphics, font, st, sx, sy);
-                    if (mouseX >= sx && mouseX < sx + 17 && mouseY >= sy && mouseY < sy + 16) {
+                    if (mouseX >= sx && mouseX < sx + 18 && mouseY >= sy && mouseY < sy + 18) {
                         graphics.fill(sx + 1, sy + 1, sx + 17, sy + 17, 0x66FFFFFF);
                         hoveredStack = st;
                         hoveredExtraTip = List.of(Component.literal(pe.groupName() + " (#" + pr.indexInGroup() + ") - Card " + (cardIdx + 1)).withStyle(ChatFormatting.AQUA),
                             Component.literal(pe.pos().pos().toShortString() + " (" + pe.pos().dimension().identifier().getPath() + ")").withStyle(ChatFormatting.DARK_GRAY));
                     }
                 }
-                int uy = ry + 2;
-                if (!twoRows) {
-                    drawCompactSlot(graphics, upgradeX, uy);
-                    ItemStack upg = pe.upgrade();
-                    if (!upg.isEmpty()) drawCompactItem(graphics, font, upg, upgradeX, uy);
-                    else drawGhostTexture(graphics, "overclock_upgrade.png", upgradeX, uy);
-                    if (mouseX >= upgradeX && mouseX < upgradeX + 18 && mouseY >= uy && mouseY < uy + 18) {
-                        graphics.fill(upgradeX + 1, uy + 1, upgradeX + 17, uy + 17, 0x66FFFFFF);
-                        hoveredStack = upg;
-                        hoveredExtraTip = List.of(Component.literal(pe.groupName() + " (#" + pr.indexInGroup() + ") - Overclock Upgrade").withStyle(ChatFormatting.GOLD),
-                            Component.literal(pe.pos().pos().toShortString() + " (" + pe.pos().dimension().identifier().getPath() + ")").withStyle(ChatFormatting.DARK_GRAY));
-                    }
-                    int px = upgradeX + 17;
-                    drawCompactSlot(graphics, px, uy);
-                    ItemStack par = pe.parallelUpgrade();
-                    if (!par.isEmpty()) drawCompactItem(graphics, font, par, px, uy);
-                    else drawGhostTexture(graphics, "parallel_upgrade.png", px, uy);
-                    if (mouseX >= px && mouseX < px + 18 && mouseY >= uy && mouseY < uy + 18) {
-                        graphics.fill(px + 1, uy + 1, px + 17, uy + 17, 0x66FFFFFF);
-                        hoveredStack = par;
-                        hoveredExtraTip = List.of(Component.literal(pe.groupName() + " (#" + pr.indexInGroup() + ") - Parallel Upgrade").withStyle(ChatFormatting.AQUA),
-                            Component.literal(pe.pos().pos().toShortString() + " (" + pe.pos().dimension().identifier().getPath() + ")").withStyle(ChatFormatting.DARK_GRAY));
-                    }
-                } else {
-                    int ux = upgradeX + 8;
-                    drawCompactSlot(graphics, ux, uy);
-                    ItemStack upg = off == 0 ? pe.upgrade() : pe.parallelUpgrade();
-                    if (!upg.isEmpty()) drawCompactItem(graphics, font, upg, ux, uy);
-                    else drawGhostTexture(graphics, off == 0 ? "overclock_upgrade.png" : "parallel_upgrade.png", ux, uy);
-                    if (mouseX >= ux && mouseX < ux + 18 && mouseY >= uy && mouseY < uy + 18) {
-                        graphics.fill(ux + 1, uy + 1, ux + 17, uy + 17, 0x66FFFFFF);
-                        hoveredStack = upg;
-                        String label = off == 0 ? " - Overclock Upgrade" : " - Parallel Upgrade";
-                        ChatFormatting col = off == 0 ? ChatFormatting.GOLD : ChatFormatting.AQUA;
-                        hoveredExtraTip = List.of(Component.literal(pe.groupName() + " (#" + pr.indexInGroup() + ")" + label).withStyle(col),
-                            Component.literal(pe.pos().pos().toShortString() + " (" + pe.pos().dimension().identifier().getPath() + ")").withStyle(ChatFormatting.DARK_GRAY));
+            } else if (row instanceof FilteredCardsRow fr) {
+                graphics.fill(slotsStartX, ry + 1, slotsStartX + slotsW, ry + rowH - 1, 0x33000000);
+                for (int s = 0; s < fr.cards().size(); s++) {
+                    IndexedCard ic = fr.cards().get(s);
+                    int sx = slotsStartX + s * slotStep, sy = ry + (rowH - 18) / 2;
+                    drawNormalSlot(graphics, sx, sy);
+                    drawCompactItem(graphics, font, ic.stack(), sx, sy);
+                    if (mouseX >= sx && mouseX < sx + 18 && mouseY >= sy && mouseY < sy + 18) {
+                        graphics.fill(sx + 1, sy + 1, sx + 17, sy + 17, 0x66FFFFFF);
+                        hoveredStack = ic.stack();
+                        hoveredExtraTip = List.of(Component.literal(ic.entry().groupName() + " - Card " + (ic.slotIdx() + 1)).withStyle(ChatFormatting.AQUA),
+                            Component.literal(ic.entry().pos().pos().toShortString() + " (" + ic.entry().pos().dimension().identifier().getPath() + ")").withStyle(ChatFormatting.DARK_GRAY));
                     }
                 }
             }
         }
+        int trackX = screen.leftPos + 173, trackY = screen.topPos + screen.slotStartY, trackW = 14, trackH = (modal.y() + modal.h()) - trackY;
+        TomsTerminalFluidOverlay.drawNativeScrollbar(graphics, trackX, trackY, trackW, trackH, rows.size(), visibleRows, scrollOffset);
 
-        int trackX = listX + listW + 2, trackY = listY, trackW = 12, trackH = visibleRows * rowH;
-        // Inset recessed track matching Tom's Storage Terminal scrollbar
-        graphics.fill(trackX, trackY, trackX + trackW, trackY + trackH, 0xFF8B8B8B);
-        graphics.fill(trackX, trackY, trackX + trackW - 1, trackY + 1, 0xFF373737);
-        graphics.fill(trackX, trackY, trackX + 1, trackY + trackH - 1, 0xFF373737);
-        graphics.fill(trackX + 1, trackY + trackH - 1, trackX + trackW, trackY + trackH, 0xFFFFFFFF);
-        graphics.fill(trackX + trackW - 1, trackY + 1, trackX + trackW, trackY + trackH, 0xFFFFFFFF);
-
-        boolean canScroll = rows.size() > visibleRows;
-        int thumbW = trackW - 2;
-        int thumbH = 15;
-        int thumbX = trackX + 1;
-        int thumbY = trackY + 1 + (canScroll && maxScroll > 0 ? (int) ((double) scrollOffset / maxScroll * (trackH - 2 - thumbH)) : 0);
-        int thumbBg = canScroll ? 0xFFC6C6C6 : 0xFF8B8B8B;
-        graphics.fill(thumbX, thumbY, thumbX + thumbW, thumbY + thumbH, thumbBg);
-        graphics.fill(thumbX, thumbY, thumbX + thumbW - 1, thumbY + 1, canScroll ? 0xFFFFFFFF : 0xFFA8A8A8);
-        graphics.fill(thumbX, thumbY, thumbX + 1, thumbY + thumbH - 1, canScroll ? 0xFFFFFFFF : 0xFFA8A8A8);
-        graphics.fill(thumbX + 1, thumbY + thumbH - 1, thumbX + thumbW, thumbY + thumbH, 0xFF555555);
-        graphics.fill(thumbX + thumbW - 1, thumbY + 1, thumbX + thumbW, thumbY + thumbH, 0xFF555555);
-        int gripCol = canScroll ? 0xFF6B6B6B : 0xFF555555;
-        for (int g = 3; g <= 11; g += 2) {
-            graphics.fill(thumbX + 2, thumbY + g, thumbX + thumbW - 2, thumbY + g + 1, gripCol);
-        }
-
-        graphics.nextStratum();
         ItemStack carried = screen.getMenu().getCarried();
         if (!carried.isEmpty()) {
             graphics.item(carried, mouseX - 8, mouseY - 8);
@@ -281,75 +272,68 @@ public class TomsTerminalProcessorOverlay {
         double mx = event.getMouseX(), my = event.getMouseY();
         int button = event.getButton();
         if (!modalOpen) {
-            if (!TomsTerminalCraftingOverlay.isModalActive() && getButtonBounds(screen).contains(mx, my) && button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
-                TomsTerminalNetworkOverlay.closeModal();
-                modalOpen = true; scrollOffset = 0; searchFilter = "";
+            if (!TomsTerminalCraftingOverlay.isCraftRequestOpen() && getButtonBounds(screen).contains(mx, my) && button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+                TomsTerminalFluidOverlay.closeAllSecondaryViews();
+                modalOpen = true; scrollOffset = 0; searchFocused = false;
+                TomsTerminalFluidOverlay.hideItemSlots(screen.getMenu());
                 ProcessorTerminalPayload.requestSync();
                 event.setCanceled(true);
             }
             return;
         }
-        Rect modal = getModalBounds(screen);
-        if (new Rect(modal.x() + modal.w() - 14, modal.y() + 3, 10, 10).contains(mx, my)) { modalOpen = false; event.setCanceled(true); return; }
-        if (!modal.contains(mx, my)) {
-            int invX = screen.leftPos + 6, invY = screen.topPos + screen.imageHeight - 84;
-            int invW = screen.imageWidth - 12, invH = 80;
-            boolean inPlayerInv = mx >= invX && mx < invX + invW && my >= invY && my < invY + invH;
-            if (!inPlayerInv) {
-                modalOpen = false;
-                if (getButtonBounds(screen).contains(mx, my)) {
-                    event.setCanceled(true);
-                }
-            }
+        if (getButtonBounds(screen).contains(mx, my) && button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+            event.setCanceled(true);
             return;
         }
+        Rect modal = getModalBounds(screen);
+        int searchX = screen.leftPos + 81, searchY = screen.topPos + 4, searchW = 89, searchH = 12;
+        if (mx >= searchX && mx <= searchX + searchW && my >= searchY && my <= searchY + searchH) {
+            searchFocused = true;
+            if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT) { searchFilter = ""; scrollOffset = 0; }
+            event.setCanceled(true);
+            return;
+        }
+        searchFocused = false;
+        if (!modal.contains(mx, my)) return;
+        int boxX = modal.x() + 3, boxY = screen.topPos + screen.slotStartY, boxW = modal.w() - 21, boxH = (modal.y() + modal.h()) - boxY;
         List<DisplayRow> rows = buildFilteredRows();
-        int listX = modal.x() + 4, listY = modal.y() + 29, listW = modal.w() - 22, rowH = 20, visibleRows = getVisibleRows(modal);
+        int listX = boxX + 3, listY = boxY + 2, listW = boxW - 6;
+        int visibleRows = Math.max(1, (boxH - 4) / 18);
+        int rowH = Math.max(18, (boxH - 4) / visibleRows);
         int maxScroll = Math.max(0, rows.size() - visibleRows);
         if (rows.size() > visibleRows && button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
-            int trackX = listX + listW + 2, trackY = listY, trackH = visibleRows * rowH;
-            if (mx >= trackX && mx <= trackX + 12 && my >= trackY && my <= trackY + trackH) {
+            int trackX = screen.leftPos + 173, trackY = screen.topPos + screen.slotStartY, trackH = (modal.y() + modal.h()) - trackY;
+            if (mx >= trackX && mx <= trackX + 14 && my >= trackY && my <= trackY + trackH) {
                 draggingScrollbar = true;
                 scrollOffset = (int) Math.round(Math.max(0.0, Math.min(1.0, (my - trackY) / (double) trackH)) * maxScroll);
                 event.setCanceled(true);
                 return;
             }
         }
-        int slotsStartX = listX + 1, slotStep = 16, upgradeX = slotsStartX + 8 * slotStep + 1;
+        int slotStep = 18, slotsW = 8 * slotStep, slotsStartX = listX + (listW - slotsW) / 2;
         for (int r = 0; r < visibleRows; r++) {
             int idx = scrollOffset + r;
-            if (idx >= rows.size() || !(rows.get(idx) instanceof ProcessorSlotsRow pr)) continue;
+            if (idx >= rows.size()) continue;
             int ry = listY + r * rowH;
-            int off = pr.slotOffset();
-            for (int s = 0; s < 8; s++) {
-                int sx = slotsStartX + s * slotStep, sy = ry + 2;
-                if (mx >= sx && mx < sx + 17 && my >= sy && my < sy + 16) {
-                    ProcessorTerminalPayload.sendClickSlot(pr.entry().pos(), off + s, button == GLFW.GLFW_MOUSE_BUTTON_RIGHT);
-                    event.setCanceled(true);
-                    return;
+            if (rows.get(idx) instanceof ProcessorSlotsRow pr) {
+                int off = pr.slotOffset();
+                for (int s = 0; s < 8; s++) {
+                    int sx = slotsStartX + s * slotStep, sy = ry + (rowH - 18) / 2;
+                    if (mx >= sx && mx < sx + 18 && my >= sy && my < sy + 18) {
+                        ProcessorTerminalPayload.sendClickSlot(pr.entry().pos(), off + s, button == GLFW.GLFW_MOUSE_BUTTON_RIGHT);
+                        event.setCanceled(true);
+                        return;
+                    }
                 }
-            }
-            boolean twoRows = pr.entry().cards().size() > 8;
-            int uy = ry + 2;
-            int baseUpgIdx = Math.max(8, pr.entry().cards().size());
-            if (!twoRows) {
-                if (mx >= upgradeX && mx < upgradeX + 18 && my >= uy && my < uy + 18) {
-                    ProcessorTerminalPayload.sendClickSlot(pr.entry().pos(), baseUpgIdx, button == GLFW.GLFW_MOUSE_BUTTON_RIGHT);
-                    event.setCanceled(true);
-                    return;
-                }
-                int px = upgradeX + 17;
-                if (mx >= px && mx < px + 18 && my >= uy && my < uy + 18) {
-                    ProcessorTerminalPayload.sendClickSlot(pr.entry().pos(), baseUpgIdx + 1, button == GLFW.GLFW_MOUSE_BUTTON_RIGHT);
-                    event.setCanceled(true);
-                    return;
-                }
-            } else {
-                int ux = upgradeX + 8;
-                if (mx >= ux && mx < ux + 18 && my >= uy && my < uy + 18) {
-                    ProcessorTerminalPayload.sendClickSlot(pr.entry().pos(), baseUpgIdx + (off == 0 ? 0 : 1), button == GLFW.GLFW_MOUSE_BUTTON_RIGHT);
-                    event.setCanceled(true);
-                    return;
+            } else if (rows.get(idx) instanceof FilteredCardsRow fr) {
+                for (int s = 0; s < fr.cards().size(); s++) {
+                    int sx = slotsStartX + s * slotStep, sy = ry + (rowH - 18) / 2;
+                    if (mx >= sx && mx < sx + 18 && my >= sy && my < sy + 18) {
+                        IndexedCard ic = fr.cards().get(s);
+                        ProcessorTerminalPayload.sendClickSlot(ic.entry().pos(), ic.slotIdx(), button == GLFW.GLFW_MOUSE_BUTTON_RIGHT);
+                        event.setCanceled(true);
+                        return;
+                    }
                 }
             }
         }
@@ -360,40 +344,46 @@ public class TomsTerminalProcessorOverlay {
     public static void onMouseDragPre(ScreenEvent.MouseDragged.Pre event) {
         if (!modalOpen || !draggingScrollbar || !(event.getScreen() instanceof AbstractStorageTerminalScreen<?> screen)) return;
         Rect modal = getModalBounds(screen);
-        int listY = modal.y() + 29, rowH = 20, visibleRows = getVisibleRows(modal), trackH = visibleRows * rowH;
-        int maxScroll = Math.max(0, buildFilteredRows().size() - visibleRows);
-        scrollOffset = (int) Math.round(Math.max(0.0, Math.min(1.0, (event.getMouseY() - listY) / (double) trackH)) * maxScroll);
+        List<DisplayRow> rows = buildFilteredRows();
+        int visibleRows = getVisibleRows(modal), maxScroll = Math.max(0, rows.size() - visibleRows);
+        int trackY = screen.topPos + screen.slotStartY, trackH = (modal.y() + modal.h()) - trackY;
+        scrollOffset = (int) Math.round(Math.max(0.0, Math.min(1.0, (event.getMouseY() - trackY) / (double) trackH)) * maxScroll);
         event.setCanceled(true);
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onMouseReleasePre(ScreenEvent.MouseButtonReleased.Pre event) {
-        if (draggingScrollbar) { draggingScrollbar = false; if (modalOpen) event.setCanceled(true); }
+        if (draggingScrollbar) { draggingScrollbar = false; event.setCanceled(true); }
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onMouseScrollPre(ScreenEvent.MouseScrolled.Pre event) {
         if (!modalOpen || !(event.getScreen() instanceof AbstractStorageTerminalScreen<?> screen)) return;
-        int maxScroll = Math.max(0, buildFilteredRows().size() - getVisibleRows(getModalBounds(screen)));
-        int delta = event.getScrollDeltaY() > 0 ? -1 : (event.getScrollDeltaY() < 0 ? 1 : 0);
-        if (delta != 0) scrollOffset = Math.max(0, Math.min(maxScroll, scrollOffset + delta));
+        Rect modal = getModalBounds(screen);
+        if (!modal.contains(event.getMouseX(), event.getMouseY())) return;
+        int maxScroll = Math.max(0, buildFilteredRows().size() - getVisibleRows(modal));
+        scrollOffset = Math.max(0, Math.min(maxScroll, scrollOffset + (event.getScrollDeltaY() < 0 ? 1 : -1)));
         event.setCanceled(true);
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onKeyPressedPre(ScreenEvent.KeyPressed.Pre event) {
-        if (!modalOpen || !(event.getScreen() instanceof AbstractStorageTerminalScreen<?>)) return;
+        if (!modalOpen) return;
         int key = event.getKeyCode();
-        if (key == GLFW.GLFW_KEY_ESCAPE) { modalOpen = false; event.setCanceled(true); return; }
-        if (key == GLFW.GLFW_KEY_BACKSPACE && !searchFilter.isEmpty()) { searchFilter = searchFilter.substring(0, searchFilter.length() - 1); scrollOffset = 0; }
+        if (key == GLFW.GLFW_KEY_ESCAPE) { closeModal(); return; }
+        if (key == GLFW.GLFW_KEY_BACKSPACE) {
+            if (!searchFilter.isEmpty()) { searchFilter = searchFilter.substring(0, searchFilter.length() - 1); scrollOffset = 0; }
+            event.setCanceled(true);
+            return;
+        }
         event.setCanceled(true);
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onCharTypedPre(ScreenEvent.CharacterTyped.Pre event) {
-        if (!modalOpen || !(event.getScreen() instanceof AbstractStorageTerminalScreen<?>)) return;
-        char c = (char) event.getCodePoint();
-        if (c >= 32 && searchFilter.length() < 32) { searchFilter += c; scrollOffset = 0; }
+        if (!modalOpen || !searchFocused) return;
+        int cp = event.getCodePoint();
+        if (cp >= 32 && cp != 127 && searchFilter.length() < 32) { searchFilter += Character.toString(cp); scrollOffset = 0; }
         event.setCanceled(true);
     }
 
@@ -406,44 +396,41 @@ public class TomsTerminalProcessorOverlay {
     public static void onRenderTooltipPre(net.neoforged.neoforge.client.event.RenderTooltipEvent.Pre event) {
         if (!modalOpen) return;
         if (Minecraft.getInstance().screen instanceof AbstractStorageTerminalScreen<?> screen) {
-            if (getModalBounds(screen).contains(event.getX(), event.getY())) {
-                event.setCanceled(true);
-            }
+            if (getModalBounds(screen).contains(event.getX(), event.getY())) event.setCanceled(true);
         }
     }
 
-    private static void drawTopTooltip(GuiGraphicsExtractor graphics, net.minecraft.client.gui.Font font, List<Component> lines, int mx, int my, int screenW, int screenH) {
+    public static void drawTopTooltip(GuiGraphicsExtractor graphics, net.minecraft.client.gui.Font font, List<Component> lines, int mx, int my, int screenW, int screenH) {
         int maxW = 0;
         for (Component c : lines) maxW = Math.max(maxW, font.width(c));
-        int boxW = maxW + 8;
-        int boxH = lines.size() * 10 + 6;
-        int x = mx + 12;
-        int y = my - 12;
-        if (x + boxW > screenW - 4) x = Math.max(4, mx - boxW - 8);
-        if (y + boxH > screenH - 4) y = Math.max(4, screenH - boxH - 4);
-        if (y < 4) y = 4;
-        graphics.fill(x - 1, y, x + boxW + 1, y + boxH, 0xF0100010);
-        graphics.fill(x, y - 1, x + boxW, y + boxH + 1, 0xF0100010);
-        graphics.fill(x, y, x + boxW, y + 1, 0x505000FF);
-        graphics.fill(x, y + boxH - 1, x + boxW, y + boxH, 0x5028007F);
-        graphics.fill(x, y + 1, x + 1, y + boxH - 1, 0x505000FF);
-        graphics.fill(x + boxW - 1, y + 1, x + boxW, y + boxH - 1, 0x505000FF);
-        for (int i = 0; i < lines.size(); i++) {
-            graphics.text(font, lines.get(i), x + 4, y + 4 + i * 10, 0xFFFFFFFF, true);
-        }
+        int boxW = maxW + 8, boxH = lines.size() * 10 + 6;
+        int tx = mx + 12, ty = my - 12;
+        if (tx + boxW > screenW - 4) tx = Math.max(4, mx - boxW - 8);
+        if (ty < 4) ty = 4;
+        if (ty + boxH > screenH - 4) ty = Math.max(4, screenH - boxH - 4);
+        graphics.fill(tx - 1, ty, tx + boxW + 1, ty + boxH, 0xF0100010);
+        graphics.fill(tx, ty - 1, tx + boxW, ty + boxH + 1, 0xF0100010);
+        graphics.fill(tx, ty, tx + boxW, ty + 1, 0x505000FF);
+        graphics.fill(tx, ty + boxH - 1, tx + boxW, ty + boxH, 0x5028007F);
+        graphics.fill(tx, ty + 1, tx + 1, ty + boxH - 1, 0x505000FF);
+        graphics.fill(tx + boxW - 1, ty + 1, tx + boxW, ty + boxH - 1, 0x505000FF);
+        for (int i = 0; i < lines.size(); i++) graphics.text(font, lines.get(i), tx + 4, ty + 4 + i * 10, 0xFFFFFFFF, true);
     }
 
-    private static void drawCompactSlot(GuiGraphicsExtractor graphics, int x, int y) {
-        graphics.fill(x, y, x + 17, y + 17, 0xFF8B8B8B);
-        graphics.fill(x, y, x + 16, y + 1, 0xFF373737);
-        graphics.fill(x, y, x + 1, y + 16, 0xFF373737);
-        graphics.fill(x + 1, y + 16, x + 17, y + 17, 0xFFFFFFFF);
-        graphics.fill(x + 16, y + 1, x + 17, y + 17, 0xFFFFFFFF);
+    private static void drawSunkenBox(GuiGraphicsExtractor g, int x, int y, int w, int h) {
+        g.fill(x, y, x + w, y + h, 0xFF8B8B8B);
+        g.fill(x, y, x + w - 1, y + 1, 0xFF373737);
+        g.fill(x, y, x + 1, y + h - 1, 0xFF373737);
+        g.fill(x + 1, y + h - 1, x + w, y + h, 0xFFFFFFFF);
+        g.fill(x + w - 1, y + 1, x + w, y + h, 0xFFFFFFFF);
     }
 
-    private static void drawGhostTexture(GuiGraphicsExtractor graphics, String texName, int x, int y) {
-        Identifier tex = Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "textures/item/" + texName);
-        graphics.blit(RenderPipelines.GUI_TEXTURED, tex, x + 1, y + 1, 0.0F, 0.0F, 15, 15, 16, 16, 0x35FFFFFF);
+    private static void drawNormalSlot(GuiGraphicsExtractor g, int x, int y) {
+        g.fill(x, y, x + 18, y + 18, 0xFF8B8B8B);
+        g.fill(x, y, x + 17, y + 1, 0xFF373737);
+        g.fill(x, y, x + 1, y + 17, 0xFF373737);
+        g.fill(x + 1, y + 17, x + 18, y + 18, 0xFFFFFFFF);
+        g.fill(x + 17, y + 1, x + 18, y + 18, 0xFFFFFFFF);
     }
 
     private static void drawCompactItem(GuiGraphicsExtractor graphics, net.minecraft.client.gui.Font font, ItemStack stack, int x, int y) {
@@ -460,14 +447,14 @@ public class TomsTerminalProcessorOverlay {
         graphics.fill(r.x(), r.y(), r.x() + r.w(), r.y() + r.h(), 0xFF000000);
         graphics.fill(r.x() + 1, r.y() + 1, r.x() + r.w() - 1, r.y() + r.h() - 1, fill);
         if (enabled) {
-            graphics.fill(r.x() + 1, r.y() + 1, r.x() + r.w() - 2, r.y() + 2, 0xFFDCDCDC);
-            graphics.fill(r.x() + 1, r.y() + 1, r.x() + 2, r.y() + r.h() - 2, 0xFFDCDCDC);
-            graphics.fill(r.x() + 2, r.y() + r.h() - 2, r.x() + r.w() - 1, r.y() + r.h() - 1, 0xFF555555);
-            graphics.fill(r.x() + r.w() - 2, r.y() + 2, r.x() + r.w() - 1, r.y() + r.h() - 1, 0xFF555555);
-        }
-        int tx = r.x() + (r.w() - font.width(label)) / 2;
-        int ty = r.y() + (r.h() - 8) / 2;
-        int labelColor = !enabled ? 0xFFA0A0A0 : (hover ? 0xFFFFFFA0 : 0xFFFFFFFF);
-        graphics.text(font, Component.literal(label), tx, ty, labelColor, true);
-    }
+graphics.fill(r.x() + 1, r.y() + 1, r.x() + r.w() - 2, r.y() + 2, 0xFFDCDCDC);
+graphics.fill(r.x() + 1, r.y() + 1, r.x() + 2, r.y() + r.h() - 2, 0xFFDCDCDC);
+graphics.fill(r.x() + 2, r.y() + r.h() - 2, r.x() + r.w() - 1, r.y() + r.h() - 1, 0xFF555555);
+graphics.fill(r.x() + r.w() - 2, r.y() + 2, r.x() + r.w() - 1, r.y() + r.h() - 1, 0xFF555555);
+}
+int tx = r.x() + (r.w() - font.width(label)) / 2;
+int ty = r.y() + (r.h() - 8) / 2;
+int labelColor = !enabled ? 0xFFA0A0A0 : (hover ? 0xFFFFFFA0 : 0xFFFFFFFF);
+graphics.text(font, Component.literal(label), tx, ty, labelColor, true);
+}
 }

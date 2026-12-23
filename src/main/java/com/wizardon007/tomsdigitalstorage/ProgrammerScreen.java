@@ -143,12 +143,14 @@ public class ProgrammerScreen extends AbstractContainerScreen<ProgrammerMenu> {
         popupButtons.clear();
         if (!editingAmount) return;
         int left = this.leftPos, top = this.topPos;
-        int[] steps = editingFluid ? new int[]{-1000, -100, 100, 1000} : new int[]{-64, -10, 10, 64};
-        for (int i = 0; i < 4; i++) {
+        int[] steps = editingFluid ? new int[]{-1000, -100, -10, 10, 100, 1000} : new int[]{-64, -10, -1, 1, 10, 64};
+        int[] xs = new int[]{left + 17, left + 42, left + 67, left + 89, left + 110, left + 135};
+        int[] ws = new int[]{24, 24, 20, 20, 24, 24};
+        for (int i = 0; i < 6; i++) {
             final int delta = steps[i];
             String lbl = (delta > 0 ? "+" : "") + delta;
             Button stepBtn = addRenderableWidget(Button.builder(Component.literal(lbl), b -> adjustPopupAmount(delta))
-                .bounds(left + 20 + i * 35, top + 65, 33, 14).build());
+                .bounds(xs[i], top + 65, ws[i], 14).build());
             popupButtons.add(stepBtn);
         }
         popupButtons.add(addRenderableWidget(Button.builder(Component.literal("Set"), b -> applyAmountEditor())

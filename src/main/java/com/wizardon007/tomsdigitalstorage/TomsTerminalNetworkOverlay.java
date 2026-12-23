@@ -62,18 +62,8 @@ public class TomsTerminalNetworkOverlay {
     }
 
     private static Rect getModalBounds(AbstractStorageTerminalScreen<?> screen) {
-        int x = screen.leftPos + 4;
-        int y = screen.topPos + 4;
-        int w = Math.max(182, screen.imageWidth - 8);
-        StorageTerminalMenu menu = screen.getMenu();
-        if (menu != null && menu.storageSlotList != null && !menu.storageSlotList.isEmpty()) {
-            int maxY = Integer.MIN_VALUE;
-            for (StorageTerminalMenu.SlotStorage s : menu.storageSlotList) {
-                if (s != null) maxY = Math.max(maxY, screen.topPos + s.yDisplayPosition + 17);
-            }
-            if (maxY > y + 60) return new Rect(x, y, w, (maxY - y) + 3);
-        }
-        return new Rect(x, y, w, Math.max(96, screen.imageHeight - 94));
+        TomsTerminalFluidOverlay.GridBounds b = TomsTerminalFluidOverlay.getStorageGridBounds(screen);
+        return new Rect(b.x(), b.y(), b.w(), b.h());
     }
 
     private static String fmtCompact(long v) {
@@ -105,65 +95,85 @@ public class TomsTerminalNetworkOverlay {
     private static List<MonitorRow> buildRows(NetworkMonitorPayload s) {
         List<MonitorRow> rows = new ArrayList<>();
         int itemPct = s.itemCapacity() > 0 ? (int) Math.min(100, Math.round(100.0 * s.itemUsed() / s.itemCapacity())) : 0;
-        rows.add(new TextRow("Items: " + fmtCompact(s.itemUsed()) + " / " + fmtCompact(s.itemCapacity()) + " (" + itemPct + "%)", 0xFF303030));
+        rows.add(new TextRow("Items: " + fmtCompact(s.itemUsed()) + "/" + fmtCompact(s.itemCapacity()) + " (" + itemPct + "%)", 0xFFFFFFFF));
         rows.add(new BarRow(s.itemUsed(), s.itemCapacity(), 0xFF2EA043));
 
         int fluidPct = s.fluidCapacityMb() > 0 ? (int) Math.min(100, Math.round(100.0 * s.fluidUsedMb() / s.fluidCapacityMb())) : 0;
-        rows.add(new TextRow("Fluids: " + fmtCompact(s.fluidUsedMb()) + " / " + fmtCompact(s.fluidCapacityMb()) + " mB (" + fluidPct + "%)", 0xFF303030));
+        rows.add(new TextRow("Fluids: " + fmtCompact(s.fluidUsedMb()) + "/" + fmtCompact(s.fluidCapacityMb()) + " mB (" + fluidPct + "%)", 0xFFFFFFFF));
         rows.add(new BarRow(s.fluidUsedMb(), s.fluidCapacityMb(), 0xFF1F8FEB));
         if (s.chemicalDiskCount() > 0 || s.chemicalUsedMb() > 0) {
             int chemPct = s.chemicalCapacityMb() > 0 ? (int) Math.min(100, Math.round(100.0 * s.chemicalUsedMb() / s.chemicalCapacityMb())) : 0;
-            rows.add(new TextRow("Chemicals: " + fmtCompact(s.chemicalUsedMb()) + " / " + fmtCompact(s.chemicalCapacityMb()) + " mB (" + chemPct + "%)", 0xFF303030));
+            rows.add(new TextRow("Chemicals: " + fmtCompact(s.chemicalUsedMb()) + "/" + fmtCompact(s.chemicalCapacityMb()) + " mB (" + chemPct + "%)", 0xFFFFFFFF));
             rows.add(new BarRow(s.chemicalUsedMb(), s.chemicalCapacityMb(), 0xFFC026D3));
         }
 
-        rows.add(new TextRow("Processors: " + s.activeProcessors() + "/" + s.totalProcessors() + " active", 0xFF303030));
-        rows.add(new TextRow(" - (" + s.queuedBatches() + " queued)", 0xFF2D6A4F));
-        rows.add(new TextRow("Disk Drives: " + s.onlineDrives() + " online", 0xFF303030));
-        rows.add(new TextRow(" - " + s.itemDiskCount() + " Item Disks", 0xFF2EA043));
-        rows.add(new TextRow(" - " + s.fluidDiskCount() + " Fluid Disks", 0xFF1F8FEB));
-        if (s.chemicalDiskCount() > 0) rows.add(new TextRow(" - " + s.chemicalDiskCount() + " Chemical Disks", 0xFFC026D3));
-        rows.add(new TextRow("Stock Keepers: " + s.onlineStockKeepers() + " online", 0xFF303030));
-        if (s.onlineFluidInterfaces() > 0) rows.add(new TextRow("Fluid Interfaces: " + s.onlineFluidInterfaces() + " online", 0xFF303030));
-        if (s.onlineChemicalInterfaces() > 0) rows.add(new TextRow("Chemical Interfaces: " + s.onlineChemicalInterfaces() + " online", 0xFF303030));
+        rows.add(new TextRow("Processors: " + s.activeProcessors() + "/" + s.totalProcessors() + " active", 0xFFFFFFFF));
+        rows.add(new TextRow(" - (" + s.queuedBatches() + " queued)", 0xFF8CE99A));
+        rows.add(new TextRow("Disk Drives: " + s.onlineDrives() + " online", 0xFFFFFFFF));
+        rows.add(new TextRow(" - " + s.itemDiskCount() + " Item Disks", 0xFF8CE99A));
+        rows.add(new TextRow(" - " + s.fluidDiskCount() + " Fluid Disks", 0xFF74C0FC));
+        if (s.chemicalDiskCount() > 0) rows.add(new TextRow(" - " + s.chemicalDiskCount() + " Chemical Disks", 0xFFE599F7));
+        rows.add(new TextRow("Stock Keepers: " + s.onlineStockKeepers() + " online", 0xFFFFFFFF));
+        if (s.onlineFluidInterfaces() > 0) rows.add(new TextRow("Fluid Interfaces: " + s.onlineFluidInterfaces() + " online", 0xFFFFFFFF));
+        if (s.onlineChemicalInterfaces() > 0) rows.add(new TextRow("Chemical Interfaces: " + s.onlineChemicalInterfaces() + " online", 0xFFFFFFFF));
 
         String beaconStatus = s.beaconLevel() >= 4 ? " (Max)" : (s.beaconLevel() == 0 ? " (None)" : "");
-        rows.add(new TextRow("Beacon Level: " + s.beaconLevel() + beaconStatus, 0xFF5A3E85));
+        rows.add(new TextRow("Beacon Level: " + s.beaconLevel() + beaconStatus, 0xFFD0BFFF));
 
-        List<String> dims = s.dimensions().isEmpty() ? List.of("overworld") : s.dimensions();
-        rows.add(new TextRow("Dimensions (" + dims.size() + "):", 0xFF1F4E78));
-        for (String dim : dims) {
-            rows.add(new TextRow(" - " + formatDimensionName(dim), 0xFF1F4E78));
-            for (NetworkMonitorPayload.WirelessLinkEntry link : s.wirelessLinks()) {
-                if (link.srcDim().equals(dim)) {
+        java.util.LinkedHashSet<String> mainTargets = new java.util.LinkedHashSet<>();
+        for (NetworkMonitorPayload.WirelessLinkEntry link : s.wirelessLinks()) {
+            mainTargets.add(formatDimensionName(link.dstDim()) + ": " + link.dstPos().toShortString());
+        }
+        if (!mainTargets.isEmpty()) {
+            rows.add(new TextRow("Main Network:", 0xFF9ED0FF));
+            for (String mt : mainTargets) {
+                rows.add(new TextRow(" - " + mt, 0xFF8CE99A));
+            }
+        }
+
+        java.util.Map<String, java.util.List<NetworkMonitorPayload.WirelessLinkEntry>> byDim = new java.util.LinkedHashMap<>();
+        for (NetworkMonitorPayload.WirelessLinkEntry link : s.wirelessLinks()) {
+            byDim.computeIfAbsent(link.srcDim(), k -> new java.util.ArrayList<>()).add(link);
+        }
+        if (!byDim.isEmpty()) {
+            rows.add(new TextRow("Wireless Connectors (" + s.wirelessLinks().size() + "):", 0xFF9ED0FF));
+            for (var entry : byDim.entrySet()) {
+                rows.add(new TextRow(" - " + formatDimensionName(entry.getKey()), 0xFF9ED0FF));
+                for (NetworkMonitorPayload.WirelessLinkEntry link : entry.getValue()) {
                     String tag = link.inRange() ? "" : " [Out of Range]";
-                    rows.add(new TextRow("   -> " + link.srcPos().toShortString() + " to " + link.dstPos().toShortString() + tag, link.inRange() ? 0xFF2D6A4F : 0xFFB02A37));
-                } else if (link.dstDim().equals(dim) && !link.srcDim().equals(link.dstDim())) {
-                    rows.add(new TextRow("   <- Linked at " + link.dstPos().toShortString(), 0xFF2D6A4F));
+                    rows.add(new TextRow("   " + link.srcPos().toShortString() + tag, link.inRange() ? 0xFF8CE99A : 0xFFFF8787));
                 }
             }
         }
 
         if (!s.topItems().isEmpty()) {
-            rows.add(new TextRow("Top Items:", 0xFF303030));
+            rows.add(new TextRow("Top Items:", 0xFFFFFFFF));
             rows.add(new TopItemsRow(s.topItems()));
-            rows.add(new TextRow("", 0xFF303030));
+            rows.add(new TextRow("", 0xFFFFFFFF));
         }
         if (!s.topFluids().isEmpty()) {
-            rows.add(new TextRow("Top Fluids:", 0xFF303030));
+            rows.add(new TextRow("Top Fluids:", 0xFFFFFFFF));
             rows.add(new TopFluidsRow(s.topFluids()));
-            rows.add(new TextRow("", 0xFF303030));
+            rows.add(new TextRow("", 0xFFFFFFFF));
         }
         if (!s.topChemicals().isEmpty() && net.neoforged.fml.ModList.get().isLoaded("mekanism")) {
-            rows.add(new TextRow("Top Chemicals:", 0xFF303030));
+            rows.add(new TextRow("Top Chemicals:", 0xFFFFFFFF));
             rows.add(new TopChemicalsRow(s.topChemicals()));
-            rows.add(new TextRow("", 0xFF303030));
+            rows.add(new TextRow("", 0xFFFFFFFF));
         }
         return rows;
     }
 
     private static int getVisibleRows(Rect modal) {
         return Math.max(1, (modal.h() - 20) / 10);
+    }
+
+    private static void drawSunkenBox(GuiGraphicsExtractor g, int x, int y, int w, int h) {
+        g.fill(x, y, x + w, y + h, 0xFF8B8B8B);
+        g.fill(x, y, x + w - 1, y + 1, 0xFF373737);
+        g.fill(x, y, x + 1, y + h - 1, 0xFF373737);
+        g.fill(x + 1, y + h - 1, x + w, y + h, 0xFFFFFFFF);
+        g.fill(x + w - 1, y + 1, x + w, y + h, 0xFFFFFFFF);
     }
 
     private static void drawBar(GuiGraphicsExtractor g, int x, int y, int w, int h, long used, long cap, int fillCol) {
@@ -179,7 +189,27 @@ public class TomsTerminalNetworkOverlay {
         }
     }
 
-    @SubscribeEvent(priority = EventPriority.HIGH)
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onRenderNetButtonTooltip(ScreenEvent.Render.Post event) {
+        if (!(event.getScreen() instanceof AbstractStorageTerminalScreen<?> screen)) return;
+        if (TomsTerminalCraftingOverlay.isCraftRequestOpen()) return;
+        Rect btn = getButtonBounds(screen);
+        if (btn.contains(event.getMouseX(), event.getMouseY())) {
+            TomsTerminalProcessorOverlay.drawTopTooltip(event.getGuiGraphics(), Minecraft.getInstance().font, List.of(
+                Component.literal("Network Monitor"),
+                Component.literal("View disk capacity, dimensions & devices").withStyle(ChatFormatting.GRAY)
+            ), event.getMouseX(), event.getMouseY(), screen.width, screen.height);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onForegroundRender(ScreenEvent.Render.Foreground event) {
+        if (!(event.getScreen() instanceof AbstractStorageTerminalScreen<?> screen)) return;
+        GuiGraphicsExtractor g = event.getGuiGraphics();
+        drawButton(g, Minecraft.getInstance().font, getButtonBounds(screen), "Net", event.getMouseX(), event.getMouseY(), modalOpen ? 0xFF5A82B8 : 0xFF9E9E9E, true);
+    }
+
+    @SubscribeEvent
     public static void onScreenRenderPost(ScreenEvent.Render.Post event) {
         if (!(event.getScreen() instanceof AbstractStorageTerminalScreen<?> screen)) return;
         GuiGraphicsExtractor g = event.getGuiGraphics();
@@ -191,27 +221,21 @@ public class TomsTerminalNetworkOverlay {
             NetworkMonitorPayload.requestSync();
         }
 
-        Rect btn = getButtonBounds(screen);
-        drawButton(g, font, btn, "Net", mx, my, modalOpen ? 0xFF7EA8B8 : 0xFF9E9E9E, true);
-        if (!modalOpen && !TomsTerminalCraftingOverlay.isModalActive() && !TomsTerminalProcessorOverlay.isModalActive() && btn.contains(mx, my)) {
-            g.setComponentTooltipForNextFrame(font, List.of(
-                Component.literal("Network Monitor"),
-                Component.literal("View disk capacity, dimensions & devices").withStyle(ChatFormatting.GRAY)
-            ), mx, my);
-        }
+
+
         if (!modalOpen) return;
 
         Rect m = getModalBounds(screen);
-        ModGuiHelper.drawRoundedPanel(g, m.x(), m.y(), m.w(), m.h());
-        g.text(font, Component.literal("Network Monitor"), m.x() + 5, m.y() + 4, 0xFF404040, false);
+        TomsTerminalFluidOverlay.drawGridBackdrop(g, new TomsTerminalFluidOverlay.GridBounds(m.x(), m.y(), m.w(), m.h()));
+        g.text(font, Component.literal("Network Monitor"), m.x() + 4, m.y() + 3, 0xFF404040, false);
 
-        Rect closeBtn = new Rect(m.x() + m.w() - 14, m.y() + 3, 10, 10);
-        drawButton(g, font, closeBtn, "x", mx, my, 0xFFC06060, true);
+        int boxX = m.x() + 3, boxY = screen.topPos + screen.slotStartY, boxW = m.w() - 21, boxH = (m.y() + m.h()) - boxY;
+        drawSunkenBox(g, boxX, boxY, boxW, boxH);
 
         List<MonitorRow> rows = buildRows(snapshot);
-        int listX = m.x() + 5, listY = m.y() + 16, rowH = 10;
-        int visibleRows = getVisibleRows(m);
-        int listW = m.w() - 22;
+        int listX = boxX + 3, listY = boxY + 3, rowH = 10;
+        int visibleRows = Math.max(1, (boxH - 5) / 10);
+        int listW = boxW - 6;
         int maxScroll = Math.max(0, rows.size() - visibleRows);
         scrollOffset = Math.max(0, Math.min(maxScroll, scrollOffset));
 
@@ -225,12 +249,12 @@ public class TomsTerminalNetworkOverlay {
             MonitorRow row = rows.get(idx);
             if (row instanceof TextRow tr) {
                 if (!tr.text().isEmpty()) {
-                    g.text(font, Component.literal(font.plainSubstrByWidth(tr.text(), listW)), listX, ry + 1, tr.color(), false);
+                    g.text(font, Component.literal(font.plainSubstrByWidth(tr.text(), listW)), listX, ry + 1, tr.color(), true);
                 }
             } else if (row instanceof BarRow br) {
                 drawBar(g, listX, ry + 1, listW, 7, br.used(), br.cap(), br.color());
             } else if (row instanceof TopItemsRow tir && r + 1 < visibleRows) {
-                int colW = Math.max(32, listW / Math.min(5, tir.items().size()));
+                int colW = Math.max(26, listW / Math.min(5, tir.items().size()));
                 for (int i = 0; i < tir.items().size(); i++) {
                     NetworkMonitorPayload.TopItemEntry it = tir.items().get(i);
                     int ix = listX + i * colW;
@@ -239,7 +263,7 @@ public class TomsTerminalNetworkOverlay {
                     g.pose().pushMatrix();
                     g.pose().translate(ix + 16, ry + 8);
                     g.pose().scale(0.75f, 0.75f);
-                    g.text(font, Component.literal(cnt), 0, 0, 0xFF222222, false);
+                    g.text(font, Component.literal(cnt), 0, 0, 0xFFFFFFFF, true);
                     g.pose().popMatrix();
                     if (mx >= ix && mx < ix + colW && my >= ry && my < ry + 16) {
                         hoveredStack = it.stack();
@@ -247,7 +271,7 @@ public class TomsTerminalNetworkOverlay {
                     }
                 }
             } else if (row instanceof TopFluidsRow tfr && r + 1 < visibleRows) {
-                int colW = Math.max(38, listW / Math.min(5, tfr.fluids().size()));
+                int colW = Math.max(28, listW / Math.min(5, tfr.fluids().size()));
                 for (int i = 0; i < tfr.fluids().size(); i++) {
                     NetworkMonitorPayload.TopFluidEntry fl = tfr.fluids().get(i);
                     int fx = listX + i * colW;
@@ -258,14 +282,14 @@ public class TomsTerminalNetworkOverlay {
                     g.pose().pushMatrix();
                     g.pose().translate(fx + 16, ry + 8);
                     g.pose().scale(0.72f, 0.72f);
-                    g.text(font, Component.literal(cnt), 0, 0, 0xFF0E4A7B, false);
+                    g.text(font, Component.literal(cnt), 0, 0, 0xFFFFFFFF, true);
                     g.pose().popMatrix();
                     if (mx >= fx && mx < fx + colW && my >= ry && my < ry + 16) {
                         hoveredTip = List.of(fs.getHoverName(), Component.literal(NumberFormat.getNumberInstance(Locale.US).format(fl.amountMb()) + " mB stored").withStyle(ChatFormatting.AQUA));
                     }
                 }
             } else if (row instanceof TopChemicalsRow tcr && r + 1 < visibleRows) {
-                int colW = Math.max(38, listW / Math.min(5, tcr.chemicals().size()));
+                int colW = Math.max(28, listW / Math.min(5, tcr.chemicals().size()));
                 for (int i = 0; i < tcr.chemicals().size(); i++) {
                     NetworkMonitorPayload.TopChemicalEntry ch = tcr.chemicals().get(i);
                     int cx = listX + i * colW;
@@ -275,7 +299,7 @@ public class TomsTerminalNetworkOverlay {
                     g.pose().pushMatrix();
                     g.pose().translate(cx + 16, ry + 8);
                     g.pose().scale(0.72f, 0.72f);
-                    g.text(font, Component.literal(cnt), 0, 0, 0xFF701A75, false);
+                    g.text(font, Component.literal(cnt), 0, 0, 0xFFFFFFFF, true);
                     g.pose().popMatrix();
                     if (mx >= cx && mx < cx + colW && my >= ry && my < ry + 16 && cid != null) {
                         hoveredTip = List.of(com.wizardon007.tomsdigitalstorage.mekanism.MekanismClientHelper.getChemicalName(cid), Component.literal(NumberFormat.getNumberInstance(Locale.US).format(ch.amountMb()) + " mB stored").withStyle(ChatFormatting.LIGHT_PURPLE));
@@ -284,25 +308,8 @@ public class TomsTerminalNetworkOverlay {
             }
         }
 
-        int trackX = m.x() + m.w() - 16, trackY = listY, trackW = 12, trackH = visibleRows * rowH;
-        g.fill(trackX, trackY, trackX + trackW, trackY + trackH, 0xFF8B8B8B);
-        g.fill(trackX, trackY, trackX + trackW - 1, trackY + 1, 0xFF373737);
-        g.fill(trackX, trackY, trackX + 1, trackY + trackH - 1, 0xFF373737);
-        g.fill(trackX + 1, trackY + trackH - 1, trackX + trackW, trackY + trackH, 0xFFFFFFFF);
-        g.fill(trackX + trackW - 1, trackY + 1, trackX + trackW, trackY + trackH, 0xFFFFFFFF);
-
-        boolean canScroll = rows.size() > visibleRows;
-        int thumbW = trackW - 2, thumbH = 15, thumbX = trackX + 1;
-        int thumbY = trackY + 1 + (canScroll && maxScroll > 0 ? (int) ((double) scrollOffset / maxScroll * (trackH - 2 - thumbH)) : 0);
-        g.fill(thumbX, thumbY, thumbX + thumbW, thumbY + thumbH, canScroll ? 0xFFC6C6C6 : 0xFF8B8B8B);
-        g.fill(thumbX, thumbY, thumbX + thumbW - 1, thumbY + 1, canScroll ? 0xFFFFFFFF : 0xFFA8A8A8);
-        g.fill(thumbX, thumbY, thumbX + 1, thumbY + thumbH - 1, canScroll ? 0xFFFFFFFF : 0xFFA8A8A8);
-        g.fill(thumbX + 1, thumbY + thumbH - 1, thumbX + thumbW, thumbY + thumbH, 0xFF555555);
-        g.fill(thumbX + thumbW - 1, thumbY + 1, thumbX + thumbW, thumbY + thumbH, 0xFF555555);
-        int gripCol = canScroll ? 0xFF6B6B6B : 0xFF555555;
-        for (int gLine = 3; gLine <= 11; gLine += 2) {
-            g.fill(thumbX + 2, thumbY + gLine, thumbX + thumbW - 2, thumbY + gLine + 1, gripCol);
-        }
+        int trackX = screen.leftPos + 173, trackY = screen.topPos + screen.slotStartY, trackW = 14, trackH = (m.y() + m.h()) - trackY;
+        TomsTerminalFluidOverlay.drawNativeScrollbar(g, trackX, trackY, trackW, trackH, rows.size(), visibleRows, scrollOffset);
 
         if (hoveredTip != null) g.setComponentTooltipForNextFrame(font, hoveredTip, mx, my);
         else if (!hoveredStack.isEmpty()) g.setTooltipForNextFrame(font, hoveredStack, mx, my);
@@ -314,37 +321,28 @@ public class TomsTerminalNetworkOverlay {
         double mx = event.getMouseX(), my = event.getMouseY();
         int button = event.getButton();
         if (!modalOpen) {
-            if (!TomsTerminalCraftingOverlay.isModalActive() && getButtonBounds(screen).contains(mx, my) && button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
-                TomsTerminalProcessorOverlay.closeModal();
+            if (!TomsTerminalCraftingOverlay.isCraftRequestOpen() && getButtonBounds(screen).contains(mx, my) && button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+                TomsTerminalFluidOverlay.closeAllSecondaryViews();
                 modalOpen = true;
                 scrollOffset = 0;
+                TomsTerminalFluidOverlay.hideItemSlots(screen.getMenu());
                 NetworkMonitorPayload.requestSync();
                 event.setCanceled(true);
             }
             return;
         }
-        Rect m = getModalBounds(screen);
-        if (new Rect(m.x() + m.w() - 14, m.y() + 3, 10, 10).contains(mx, my)) {
-            closeModal();
+        if (getButtonBounds(screen).contains(mx, my) && button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
             event.setCanceled(true);
             return;
         }
-        if (!m.contains(mx, my)) {
-            int invX = screen.leftPos + 6, invY = screen.topPos + screen.imageHeight - 84;
-            int invW = screen.imageWidth - 12, invH = 80;
-            boolean inPlayerInv = mx >= invX && mx < invX + invW && my >= invY && my < invY + invH;
-            if (!inPlayerInv) {
-                closeModal();
-                if (getButtonBounds(screen).contains(mx, my)) event.setCanceled(true);
-            }
-            return;
-        }
+        Rect m = getModalBounds(screen);
+        if (!m.contains(mx, my)) return;
         List<MonitorRow> rows = buildRows(snapshot);
         int visibleRows = getVisibleRows(m);
         int maxScroll = Math.max(0, rows.size() - visibleRows);
         if (rows.size() > visibleRows && button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
-            int trackX = m.x() + m.w() - 16, trackY = m.y() + 16, trackH = visibleRows * 10;
-            if (mx >= trackX && mx <= trackX + 12 && my >= trackY && my <= trackY + trackH) {
+            int trackX = screen.leftPos + 173, trackY = screen.topPos + screen.slotStartY - 1, trackH = (m.y() + m.h()) - trackY;
+            if (mx >= trackX && mx <= trackX + 14 && my >= trackY && my <= trackY + trackH) {
                 draggingScrollbar = true;
                 scrollOffset = (int) Math.round(Math.max(0.0, Math.min(1.0, (my - trackY) / (double) trackH)) * maxScroll);
                 event.setCanceled(true);
@@ -385,7 +383,6 @@ public class TomsTerminalNetworkOverlay {
     public static void onKeyPressedPre(ScreenEvent.KeyPressed.Pre event) {
         if (modalOpen && event.getKeyCode() == GLFW.GLFW_KEY_ESCAPE) {
             closeModal();
-            event.setCanceled(true);
         }
     }
 

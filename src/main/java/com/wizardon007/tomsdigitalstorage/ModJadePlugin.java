@@ -28,6 +28,7 @@ public class ModJadePlugin implements IWailaPlugin {
         Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "processor");
     public static final Identifier ITEM_SIGN_UID =
     	Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "item_sign");
+    public static final Identifier PROCESSING_HOPPER_UID = Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "processing_hopper");
     public static final Identifier CHUNK_LOADER_UID =
      Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "chunk_loader");
     public static final Identifier FLUID_SIGN_UID = 
@@ -40,6 +41,7 @@ public class ModJadePlugin implements IWailaPlugin {
         registration.registerBlockDataProvider(ProcessorDataProvider.INSTANCE, ProcessorBlockEntity.class);
         registration.registerBlockDataProvider(WirelessConnectorDataProvider.INSTANCE, WirelessConnectorBlockEntity.class);
         registration.registerBlockDataProvider(ChunkLoaderDataProvider.INSTANCE, ChunkLoaderBlockEntity.class);
+        registration.registerBlockDataProvider(ProcessingHopperDataProvider.INSTANCE, ProcessingHopperBlockEntity.class);
         registration.registerBlockDataProvider(ItemSignDataProvider.INSTANCE, ItemSignBlockEntity.class);
         registration.registerBlockDataProvider(FluidSignDataProvider.INSTANCE, FluidSignBlockEntity.class);
         if (net.neoforged.fml.ModList.get().isLoaded("replication")) {
@@ -55,6 +57,7 @@ public class ModJadePlugin implements IWailaPlugin {
         registration.registerBlockComponent(ProcessorComponentProvider.INSTANCE, ProcessorBlock.class);
         registration.registerBlockComponent(WirelessConnectorComponentProvider.INSTANCE, WirelessConnectorBlock.class);
         registration.registerBlockComponent(ChunkLoaderComponentProvider.INSTANCE, ChunkLoaderBlock.class);
+        registration.registerBlockComponent(ProcessingHopperComponentProvider.INSTANCE, ProcessingHopperBlock.class);
         registration.registerBlockComponent(ItemSignComponentProvider.INSTANCE, ItemSignBlock.class);
         registration.registerBlockComponent(FluidSignComponentProvider.INSTANCE, FluidSignBlock.class);
         if (net.neoforged.fml.ModList.get().isLoaded("replication")) {
@@ -562,5 +565,41 @@ public class ModJadePlugin implements IWailaPlugin {
         public Identifier getUid() {
             return CHUNK_LOADER_UID;
         }
+    }
+
+    public enum ProcessingHopperDataProvider implements IServerDataProvider<BlockAccessor> {
+        INSTANCE;
+
+        @Override
+        public void appendServerData(CompoundTag data, BlockAccessor accessor) {
+            if (accessor.getBlockEntity() instanceof ProcessingHopperBlockEntity ph) {
+                data.putBoolean("Online", ph.isOnline());
+                data.putInt("Expected", ph.getTotalExpectedJobItems());
+            }
+        }
+
+        @Override
+        public Identifier getUid() { return PROCESSING_HOPPER_UID; }
+    }
+
+    public enum ProcessingHopperComponentProvider implements IBlockComponentProvider {
+        INSTANCE;
+
+        @Override
+        public void appendTooltip(ITooltip tooltip, BlockAccessor accessor, IPluginConfig config) {
+            CompoundTag data = accessor.getServerData();
+            boolean online = data.getBoolean("Online").orElse(false);
+            int expected = data.getInt("Expected").orElse(0);
+            if (!online) {
+                tooltip.add(Component.literal("Status: Offline (Not Connected)"));
+            } else if (expected > 0) {
+                tooltip.add(Component.literal("Status: Active (Expecting " + expected + " job item" + (expected == 1 ? "" : "s") + ")"));
+            } else {
+                tooltip.add(Component.literal("Status: Idle (No active job outputs)"));
+            }
+        }
+
+        @Override
+        public Identifier getUid() { return PROCESSING_HOPPER_UID; }
     }
 }

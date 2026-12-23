@@ -18,6 +18,7 @@ public class ModItems {
         ITEMS.registerSimpleBlockItem("disk_workbench", ModBlocks.DISK_WORKBENCH);
     public static final DeferredItem<BlockItem> FLUID_HOPPER_ITEM =
     	ITEMS.registerSimpleBlockItem("fluid_inventory_hopper",ModBlocks.FLUID_HOPPER);
+    public static final DeferredItem<BlockItem> PROCESSING_HOPPER_ITEM = ITEMS.registerSimpleBlockItem("processing_hopper", ModBlocks.PROCESSING_HOPPER);
     public static final DeferredItem<BlockItem> ADVANCED_HOPPER_ITEM = ITEMS.registerSimpleBlockItem("advanced_inventory_hopper", ModBlocks.ADVANCED_HOPPER);
     public static final DeferredItem<BlockItem> FLUID_CONNECTOR_ITEM = 
     	ITEMS.registerSimpleBlockItem("fluid_inventory_connector",ModBlocks.FLUID_CONNECTOR);
@@ -41,6 +42,8 @@ public class ModItems {
     public static final DeferredItem<OverclockUpgradeItem> OVERCLOCK_UPGRADE =
         ITEMS.registerItem("overclock_upgrade", OverclockUpgradeItem::new);
 
+    public static final DeferredItem<InductionCardItem> INDUCTION_CARD = ITEMS.registerItem("induction_card", InductionCardItem::new);
+    public static final DeferredItem<BlockItem> NETWORK_ENERGIZER = ITEMS.registerSimpleBlockItem("network_energizer", ModBlocks.NETWORK_ENERGIZER);
     public static final DeferredItem<ParallelUpgradeItem> PARALLEL_UPGRADE =
       ITEMS.registerItem("parallel_upgrade", ParallelUpgradeItem::new);
     public static final DeferredItem<ProgrammerItem> PROGRAMMER =

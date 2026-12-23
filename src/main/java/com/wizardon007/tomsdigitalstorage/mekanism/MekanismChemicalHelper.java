@@ -67,6 +67,37 @@ public final class MekanismChemicalHelper {
         return filter == null || filter.items().isEmpty() || (filter.blacklist() != filter.items().contains(chemId.toString()));
     }
 
+    public static long pullExpectedChemicals(ServerLevel level, BlockPos origin, BlockPos targetPos, Direction side, List<ProcessorBlockEntity> processors, List<DiskDriveBlockEntity> drives, DiskStorageManager manager, long budgetMb) {
+        var handler = getBlockChemicalHandler(level, targetPos, side);
+        if (handler == null) return 0L;
+        List<ChemicalConnectorBlockEntity> connectors = getConnectedConnectors(level, origin);
+        long pulledTotal = 0L;
+        for (int slot = 0; slot < handler.size() && budgetMb > 0L; slot++) {
+            ChemicalResource res = handler.getResource(slot);
+            if (res.isEmpty()) continue;
+            Identifier chemId = MekanismAPI.CHEMICAL_REGISTRY.getKey(res.getChemical());
+            if (chemId == null || chemId.equals(MekanismAPI.EMPTY_CHEMICAL_KEY.identifier())) continue;
+            long needed = 0L;
+            for (ProcessorBlockEntity proc : processors) needed += proc.getExpectedChemicalNeed(chemId);
+            if (needed <= 0L) continue;
+            long avail = handler.getAmountAsLong(slot);
+            int toPull = (int) Math.min(Integer.MAX_VALUE, Math.min(budgetMb, Math.min(needed, avail)));
+            if (toPull <= 0) continue;
+            try (var tx = Transaction.openRoot()) {
+                int extracted = handler.extract(slot, res, toPull, tx);
+                if (extracted > 0) {
+                    long stored = insertIntoNetwork(level, drives, connectors, manager, chemId, extracted);
+                    if (stored == extracted) {
+                        tx.commit();
+                        budgetMb -= extracted;
+                        pulledTotal += extracted;
+                    }
+                }
+            }
+        }
+        return pulledTotal;
+    }
+
     public static long insertIntoDrives(List<DiskDriveBlockEntity> drives, DiskStorageManager manager, Identifier chemId, long amountMb) {
         if (amountMb <= 0L || chemId == null || chemId.equals(MekanismAPI.EMPTY_CHEMICAL_KEY.identifier())) return 0L;
         long remaining = amountMb;

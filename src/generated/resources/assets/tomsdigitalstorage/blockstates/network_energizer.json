@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "powered=false": {
+      "model": "tomsdigitalstorage:block/network_energizer"
+    },
+    "powered=true": {
+      "model": "tomsdigitalstorage:block/network_energizer_active"
+    }
+  }
+}

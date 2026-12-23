@@ -83,6 +83,18 @@ public final class TomsTerminalChemicalOverlay {
         if (menu == null) return;
         int cols = 9, rows = Math.max(1, Math.max(screen.textureSlotCount, menu.storageSlotList.size() / 9));
         int startX = screen.leftPos + screen.slotStartX, startY = screen.topPos + screen.slotStartY;
+        for (int r = 0; r < rows; r++) for (int c = 0; c < cols; c++) { int cx = startX + c * 18, cy = startY + r * 18; g.fill(cx, cy, cx + 18, cy + 18, 0xFF8B8B8B); g.fill(cx, cy, cx + 17, cy + 1, 0xFF373737); g.fill(cx, cy, cx + 1, cy + 17, 0xFF373737); g.fill(cx + 1, cy + 17, cx + 18, cy + 18, 0xFFFFFFFF); g.fill(cx + 17, cy + 1, cx + 18, cy + 18, 0xFFFFFFFF); }
+        for (int r = 0; r < rows; r++) {
+            for (int c = 0; c < cols; c++) {
+                int cx = startX + c * 18;
+                int cy = startY + r * 18;
+                g.fill(cx, cy, cx + 18, cy + 18, 0xFF8B8B8B);
+                g.fill(cx, cy, cx + 17, cy + 1, 0xFF373737);
+                g.fill(cx, cy, cx + 1, cy + 17, 0xFF373737);
+                g.fill(cx + 1, cy + 17, cx + 18, cy + 18, 0xFFFFFFFF);
+                g.fill(cx + 17, cy + 1, cx + 18, cy + 18, 0xFFFFFFFF);
+            }
+        }
         var visible = getFilteredChemicals(screen);
         if (visible.isEmpty()) {
             g.text(Minecraft.getInstance().font, Component.literal(clientChemicals.isEmpty() ? "No chemicals stored on network" : "No matching chemicals").withStyle(ChatFormatting.DARK_GRAY), startX + 4, startY + 4, 0xFF404040, false);

@@ -27,7 +27,7 @@ public class ModCreativeTabs {
                 output.accept(ModBlocks.ADVANCED_PROCESSOR.get());
                 output.accept(ModItems.XP_STORAGE_UNIT_ITEM.get());
                 output.accept(ModFluids.LIQUID_XP_BUCKET.get());
-                output.accept(ModItems.FLUID_HOPPER_ITEM.get()); output.accept(ModItems.ADVANCED_HOPPER_ITEM.get());
+                output.accept(ModItems.FLUID_HOPPER_ITEM.get()); output.accept(ModItems.ADVANCED_HOPPER_ITEM.get()); output.accept(ModItems.PROCESSING_HOPPER_ITEM.get());
                 output.accept(ModItems.FLUID_CABLE_CONNECTOR_ITEM.get());
                 output.accept(ModItems.ITEM_SIGN_ITEM.get());
                 output.accept(ModItems.FLUID_SIGN_ITEM.get());
@@ -67,6 +67,8 @@ public class ModCreativeTabs {
                 output.accept(ModItems.AUTO_PICKUP_UPGRADE.get());
                 output.accept(ModItems.OVERCLOCK_UPGRADE.get());
                 output.accept(ModItems.PARALLEL_UPGRADE.get());
+                output.accept(ModItems.INDUCTION_CARD.get());
+                output.accept(ModItems.NETWORK_ENERGIZER.get());
                 
                })
             .build()

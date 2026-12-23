@@ -65,7 +65,7 @@ public class TomsTerminalFluidOverlay {
         return total;
     }
 
-    private static String getSearchQuery(AbstractStorageTerminalScreen<?> screen) {
+    static String getSearchQuery(AbstractStorageTerminalScreen<?> screen) {
         try {
             if (searchFieldRef == null) {
                 searchFieldRef = AbstractStorageTerminalScreen.class.getDeclaredField("searchField");
@@ -111,6 +111,49 @@ public class TomsTerminalFluidOverlay {
         return filtered;
     }
 
+    public record GridBounds(int x, int y, int w, int h) {
+        public boolean contains(double mx, double my) { return mx >= x && mx < x + w && my >= y && my < y + h; }
+    }
+    public static GridBounds getStorageGridBounds(AbstractStorageTerminalScreen<?> screen) {
+        int rows = 5;
+        if (screen.getMenu() != null && screen.getMenu().storageSlotList != null)
+            rows = Math.max(1, Math.max(screen.textureSlotCount, screen.getMenu().storageSlotList.size() / 9));
+        int x = screen.leftPos + 4;
+        int y = screen.topPos + 4;
+        int w = screen.imageWidth - 8;
+        int h = (screen.slotStartY + rows * 18) - 4;
+        return new GridBounds(x, y, w, h);
+    }
+    public static void drawNativeScrollbar(GuiGraphicsExtractor g, int trackX, int trackY, int trackW, int trackH, int totalRows, int visibleRows, int scrollOffset) {
+        g.fill(trackX, trackY, trackX + trackW, trackY + trackH, 0xFF8B8B8B);
+        g.fill(trackX, trackY, trackX + trackW - 1, trackY + 1, 0xFF373737);
+        g.fill(trackX, trackY, trackX + 1, trackY + trackH - 1, 0xFF373737);
+        g.fill(trackX + 1, trackY + trackH - 1, trackX + trackW, trackY + trackH, 0xFFFFFFFF);
+        g.fill(trackX + trackW - 1, trackY + 1, trackX + trackW, trackY + trackH, 0xFFFFFFFF);
+        boolean canScroll = totalRows > visibleRows;
+        int maxScroll = Math.max(0, totalRows - visibleRows);
+        int thumbX = trackX + 1;
+        int thumbY = trackY + 1 + (canScroll && maxScroll > 0 ? (int) ((double) scrollOffset / maxScroll * (trackH - 2 - 15)) : 0);
+        net.minecraft.resources.Identifier sprite = net.minecraft.resources.Identifier.withDefaultNamespace(
+            canScroll ? "container/creative_inventory/scroller" : "container/creative_inventory/scroller_disabled");
+        g.blitSprite(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, sprite, thumbX, thumbY, 12, 15);
+    }
+
+    public static void drawGridBackdrop(GuiGraphicsExtractor g, GridBounds b) {
+        g.fill(b.x(), b.y(), b.x() + b.w(), b.y() + b.h(), 0xFFC6C6C6);
+    }
+    public static boolean isAnyOverlayGridOpen() {
+        return fluidMode || chemicalMode || TomsTerminalCraftingOverlay.isMonitorOpen() || TomsTerminalProcessorOverlay.isModalActive() || TomsTerminalNetworkOverlay.isModalActive();
+    }
+    public static void closeAllSecondaryViews() {
+        TomsTerminalCraftingOverlay.closeMonitorModal();
+        TomsTerminalProcessorOverlay.closeModal();
+        TomsTerminalNetworkOverlay.closeModal();
+    }
+    public static void returnToSelectedStorageMode(StorageTerminalMenu menu) {
+        closeAllSecondaryViews();
+        if (!fluidMode && !chemicalMode) restoreItemSlots(menu); else hideItemSlots(menu);
+    }
     private record TabRect(int x, int y, int w, int h) {
         boolean contains(double mx, double my) {
             return mx >= x && mx < x + w && my >= y && my < y + h;
@@ -130,7 +173,7 @@ public class TomsTerminalFluidOverlay {
         return new TabRect(bx, by, w, h);
     }
 
-    private static void hideItemSlots(StorageTerminalMenu menu) {
+    static void hideItemSlots(StorageTerminalMenu menu) {
         if (menu == null) return;
         if (menu.itemListClientSorted != null && !menu.itemListClientSorted.isEmpty()) {
             if (savedSorted.isEmpty() || menu.itemListClientSorted.stream().anyMatch(t -> t != null && t.getQuantity() > 0L)) {
@@ -145,7 +188,7 @@ public class TomsTerminalFluidOverlay {
         }
     }
 
-    private static void restoreItemSlots(StorageTerminalMenu menu) {
+    static void restoreItemSlots(StorageTerminalMenu menu) {
         if (menu == null) return;
         if (menu.itemListClientSorted != null) {
             if (!savedSorted.isEmpty()) {
@@ -174,7 +217,7 @@ public class TomsTerminalFluidOverlay {
 
     @SubscribeEvent
     public static void onMouseScroll(ScreenEvent.MouseScrolled.Pre event) {
-        if ((fluidMode || chemicalMode) && event.getScreen() instanceof AbstractStorageTerminalScreen<?> screen) {
+        if (isAnyOverlayGridOpen() && event.getScreen() instanceof AbstractStorageTerminalScreen<?> screen) {
             double mx = event.getMouseX();
             double my = event.getMouseY();
             if (mx >= screen.leftPos && mx < screen.leftPos + screen.imageWidth
@@ -186,8 +229,20 @@ public class TomsTerminalFluidOverlay {
 
     @SubscribeEvent
     public static void onScreenRenderPre(ScreenEvent.Render.Pre event) {
-        if ((fluidMode || chemicalMode) && event.getScreen() instanceof AbstractStorageTerminalScreen<?> screen) {
+        if (isAnyOverlayGridOpen() && event.getScreen() instanceof AbstractStorageTerminalScreen<?> screen) {
             hideItemSlots(screen.getMenu());
+        }
+    }
+
+    @SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.LOWEST)
+    public static void onRenderTabButtonTooltip(ScreenEvent.Render.Post event) {
+        if (!(event.getScreen() instanceof AbstractStorageTerminalScreen<?> screen)) return;
+        if (TomsTerminalCraftingOverlay.isCraftRequestOpen()) return;
+        if (getTabBounds(screen).contains(event.getMouseX(), event.getMouseY())) {
+            boolean secondary = TomsTerminalCraftingOverlay.isMonitorOpen() || TomsTerminalProcessorOverlay.isModalActive() || TomsTerminalNetworkOverlay.isModalActive();
+            String title = chemicalMode ? "Chemicals Storage" : (fluidMode ? "Fluids Storage" : "Items Storage");
+            String hint = secondary ? "Click to return to " + title : (hasMekanism() ? "Click to cycle: Items -> Fluids -> Chemicals" : "Click to cycle: Items <-> Fluids");
+            TomsTerminalProcessorOverlay.drawTopTooltip(event.getGuiGraphics(), Minecraft.getInstance().font, List.of(Component.literal(title), Component.literal(hint).withStyle(ChatFormatting.GRAY)), event.getMouseX(), event.getMouseY(), screen.width, screen.height);
         }
     }
 
@@ -197,13 +252,14 @@ public class TomsTerminalFluidOverlay {
         int ty = tab.y();
         boolean hovered = mouseX >= tx && mouseX < tx + tab.w() && mouseY >= ty && mouseY < ty + tab.h();
         graphics.fill(tx, ty, tx + tab.w(), ty + tab.h(), 0xFF000000);
-        graphics.fill(tx + 1, ty + 1, tx + tab.w() - 1, ty + tab.h() - 1, hovered ? 0xFF7E98C2 : 0xFF6B6B6B);
-        graphics.fill(tx + 1, ty + 1, tx + tab.w() - 2, ty + 2, hovered ? 0xFFB8D0F8 : 0xFFA8A8A8);
-        String tabText = chemicalMode ? "Items" : (fluidMode ? (hasMekanism() ? "Chem" : "Items") : "Fluids");
+        boolean secondary = TomsTerminalCraftingOverlay.isMonitorOpen() || TomsTerminalProcessorOverlay.isModalActive() || TomsTerminalNetworkOverlay.isModalActive();
+        boolean active = !secondary;
+        graphics.fill(tx + 1, ty + 1, tx + tab.w() - 1, ty + tab.h() - 1, active ? (hovered ? 0xFF6E98D0 : 0xFF5A82B8) : (hovered ? 0xFF7E98C2 : 0xFF6B6B6B));
+        graphics.fill(tx + 1, ty + 1, tx + tab.w() - 2, ty + 2, active ? 0xFFB8D8FF : (hovered ? 0xFFB8D0F8 : 0xFFA8A8A8));
+        String tabText = chemicalMode ? "Chem" : (fluidMode ? "Fluids" : "Items");
         Component label = Component.literal(tabText);
-        int textX = tx + (tab.w() - Minecraft.getInstance().font.width(label)) / 2;
-        int textY = ty + (tab.h() - 8) / 2;
-        graphics.text(Minecraft.getInstance().font, label, textX, textY, 0xFFFFFFFF, true);
+        graphics.text(Minecraft.getInstance().font, label, tx + (tab.w() - Minecraft.getInstance().font.width(label)) / 2, ty + (tab.h() - 8) / 2, 0xFFFFFFFF, true);
+
     }
 
     @SubscribeEvent
@@ -224,6 +280,7 @@ public class TomsTerminalFluidOverlay {
             FluidNetworkSyncPayload.requestSync();
         }
 
+        if (TomsTerminalCraftingOverlay.isMonitorOpen() || TomsTerminalProcessorOverlay.isModalActive() || TomsTerminalNetworkOverlay.isModalActive()) return;
         if (chemicalMode && hasMekanism()) {
             hideItemSlots(screen.getMenu());
             com.wizardon007.tomsdigitalstorage.mekanism.TomsTerminalChemicalOverlay.tickSyncIfNeeded();
@@ -323,7 +380,11 @@ public class TomsTerminalFluidOverlay {
     public static void onMouseClick(ScreenEvent.MouseButtonPressed.Pre event) {
         if (!(event.getScreen() instanceof AbstractStorageTerminalScreen<?> screen)) return;
         if (getTabBounds(screen).contains(event.getMouseX(), event.getMouseY())) {
-            if (!fluidMode && !chemicalMode) {
+            if (TomsTerminalCraftingOverlay.isMonitorOpen() || TomsTerminalProcessorOverlay.isModalActive() || TomsTerminalNetworkOverlay.isModalActive()) {
+                returnToSelectedStorageMode(screen.getMenu());
+                if (fluidMode) FluidNetworkSyncPayload.requestSync();
+                if (chemicalMode && hasMekanism()) com.wizardon007.tomsdigitalstorage.mekanism.TomsTerminalChemicalOverlay.requestSync();
+            } else if (!fluidMode && !chemicalMode) {
                 fluidMode = true;
                 hideItemSlots(screen.getMenu());
                 FluidNetworkSyncPayload.requestSync();
@@ -342,6 +403,7 @@ public class TomsTerminalFluidOverlay {
             event.setCanceled(true);
             return;
         }
+        if (TomsTerminalCraftingOverlay.isMonitorOpen() || TomsTerminalProcessorOverlay.isModalActive() || TomsTerminalNetworkOverlay.isModalActive()) return;
         if (chemicalMode && hasMekanism()) {
             if (com.wizardon007.tomsdigitalstorage.mekanism.TomsTerminalChemicalOverlay.handleGridClick(screen, event.getMouseX(), event.getMouseY(), event.getButton())) {
                 event.setCanceled(true);

@@ -41,6 +41,7 @@ public class TomsTerminalCraftingOverlay {
     private static boolean amountInputPristine = true;
     private static int ingredientScrollOffset = 0;
     private static boolean draggingScrollbar = false;
+private static boolean draggingMonitorScrollbar = false;
 
     public static List<NetworkCraftingPayload.CraftablePatternData> getPatterns() { return patterns; }
     public static NetworkCraftingPayload.CraftablePatternData findChemicalPattern(String chemId) { if (chemId == null || chemId.isEmpty()) return null; for (var pat : patterns) if (pat.isChemicalPattern() && chemId.equals(pat.chemicalOutput().chemicalId())) return pat; return null; }
@@ -134,7 +135,7 @@ menu.scrollTo(0.0f);
 }
 @SubscribeEvent
     public static void onRenderTooltipPre(RenderTooltipEvent.Pre event) {
-        if (isModalActive() && Minecraft.getInstance().screen instanceof AbstractStorageTerminalScreen<?>) {
+        if ((isModalActive() || TomsTerminalProcessorOverlay.isModalActive() || TomsTerminalNetworkOverlay.isModalActive()) && Minecraft.getInstance().screen instanceof AbstractStorageTerminalScreen<?>) {
             event.setCanceled(true);
         }
     }
@@ -171,7 +172,7 @@ int mouseY = event.getMouseY();
 
 Rect jobsBtn = getMonitorButtonBounds(screen);
 String jobsLabel = activeJobs.isEmpty() ? "Jobs" : ("Jobs (" + activeJobs.size() + ")");
-int jobsTint = activeJobs.isEmpty() ? 0xFF9E9E9E : 0xFF7EA8B8;
+int jobsTint = monitorModalOpen ? 0xFF5A82B8 : (activeJobs.isEmpty() ? 0xFF9E9E9E : 0xFF7EA8B8);
 drawButton(graphics, font, jobsBtn, jobsLabel, mouseX, mouseY, jobsTint, true);
 
 StorageTerminalMenu menu = screen.getMenu();
@@ -222,6 +223,24 @@ activeModalPattern = pattern;
 setCraftAmount((pattern.isFluidPattern() || pattern.isChemicalPattern()) ? 1 : Math.max(1, pattern.output().getCount()));
 }
 
+public static boolean isCraftRequestOpen() { return activeModalPattern != null; }
+public static boolean isMonitorOpen() { return monitorModalOpen; }
+public static void closeMonitorModal() { monitorModalOpen = false; }
+private static void drawEditBox(GuiGraphicsExtractor g, int x, int y, int w, int h) { g.fill(x, y, x + w, y + h, 0xFFA0A0A0); g.fill(x + 1, y + 1, x + w - 1, y + h - 1, 0xFF000000); }
+private static int computeMaxCraftAmount(StorageTerminalMenu menu, NetworkCraftingPayload.CraftablePatternData pattern) {
+    if (pattern == null) return 1;
+    if (pattern.isReplicationPattern()) {
+        long maxB = 4096L;
+        for (var req : pattern.matterRequirements()) if (req.requiredPerItem() > 0) maxB = Math.min(maxB, req.availableInNetwork() / req.requiredPerItem());
+        return (int) Math.max(1L, Math.min(4096L, maxB));
+    }
+    boolean isFl = pattern.isFluidPattern(), isCh = pattern.isChemicalPattern();
+    int yield = isCh ? (int) Math.min(Integer.MAX_VALUE, Math.max(1L, pattern.chemicalOutput().amount())) : (isFl ? Math.max(1, pattern.fluidOutput().getAmount()) : Math.max(1, pattern.output().getCount()));
+    int maxB = (isFl || isCh) ? 4096 : Math.max(1, (int) Math.ceil(4096.0 / yield)), lo = 1, hi = maxB, best = 0;
+    while (lo <= hi) { int mid = (lo + hi) >>> 1; if (hasAllRequiredItems(menu, pattern, mid)) { best = mid; lo = mid + 1; } else hi = mid - 1; }
+    if (best <= 0) return (isFl || isCh) ? 1 : yield;
+    return (isFl || isCh) ? best : Math.min(4096, best * yield);
+}
 private static void closeCraftModal() {
 activeModalPattern = null;
 draggingScrollbar = false;
@@ -367,89 +386,53 @@ private static int getJobStatusColor(int statusCode) {
 }
 
 private static void renderMonitorModal(GuiGraphicsExtractor graphics, net.minecraft.client.gui.Font font, AbstractStorageTerminalScreen<?> screen, double mx, double my) {
-    Rect m = getModalBounds(screen);
-    graphics.nextStratum();
-
-    ModGuiHelper.drawRoundedPanel(graphics, m.x(), m.y(), m.w(), m.h());
-
-    graphics.text(font, Component.literal("Crafting Monitor (" + activeJobs.size() + ")"),
-        m.x() + 7, m.y() + 6, 0xFF404040, false);
-
-    int listX = m.x() + 7;
-    int listY = m.y() + 19;
-    int listW = m.w() - 14;
-    int listH = 136;
+    if (TomsTerminalProcessorOverlay.isModalActive() || TomsTerminalNetworkOverlay.isModalActive()) { monitorModalOpen = false; return; }
+    TomsTerminalFluidOverlay.GridBounds m = TomsTerminalFluidOverlay.getStorageGridBounds(screen);
+    TomsTerminalFluidOverlay.drawGridBackdrop(graphics, m);
+    graphics.fill(screen.leftPos + 7, screen.topPos + 4, screen.leftPos + screen.imageWidth - 6, screen.topPos + 16, 0xFFC6C6C6);
+    graphics.text(font, Component.literal("Crafting Jobs (" + activeJobs.size() + ")"), screen.leftPos + 8, screen.topPos + 6, 0xFF404040, false);
+    int listX = m.x() + 3, listY = m.y() + 13, listW = m.w() - 21, listH = Math.max(20, m.h() - 32);
     drawSunkenBox(graphics, listX, listY, listW, listH);
-
-    int visibleRows = 8;
-    int rowH = 16;
-    int maxScroll = Math.max(0, activeJobs.size() - visibleRows);
-    if (monitorScrollOffset > maxScroll) monitorScrollOffset = maxScroll;
-    if (monitorScrollOffset < 0) monitorScrollOffset = 0;
-
+    int rowH = 16, visibleRows = Math.max(1, (listH - 4) / rowH);
+    monitorScrollOffset = Math.max(0, Math.min(Math.max(0, activeJobs.size() - visibleRows), monitorScrollOffset));
     if (activeJobs.isEmpty()) {
-        String emptyMsg = "No active crafting jobs";
-        graphics.text(font, Component.literal(emptyMsg),
-            listX + (listW - font.width(emptyMsg)) / 2, listY + (listH - 8) / 2, 0xFFAAAAAA, true);
+        String msg = "No active crafting jobs";
+        graphics.text(font, Component.literal(msg), listX + (listW - font.width(msg)) / 2, listY + (listH - 8) / 2, 0xFFAAAAAA, true);
     } else {
-        for (int row = 0; row < visibleRows; row++) {
-            int idx = monitorScrollOffset + row;
-            if (idx >= activeJobs.size()) break;
-            NetworkCraftingPayload.ActiveJobData job = activeJobs.get(idx);
-            int rowY = listY + 3 + row * rowH;
-
-            int barX = listX + 2, barW = listW - 4, barH = rowH - 1;
-            graphics.fill(barX, rowY, barX + barW, rowY + barH, 0x33000000);
-            int fillW = (barW * Math.max(0, Math.min(1000, job.progressPermille()))) / 1000;
-            if (fillW > 0) {
-                int barColor = (job.statusCode() == ProcessorBlockEntity.STATUS_CRAFTING) ? 0x5528A848 : 0x44407898;
-                graphics.fill(barX, rowY, barX + fillW, rowY + barH, barColor);
-                graphics.fill(barX, rowY + barH - 2, barX + fillW, rowY + barH, (job.statusCode() == ProcessorBlockEntity.STATUS_CRAFTING) ? 0xFF48E068 : 0xFF60B0E0);
-            }
-
+        int contentW = listW - 18;
+        for (int row = 0; row < visibleRows && monitorScrollOffset + row < activeJobs.size(); row++) {
+            var job = activeJobs.get(monitorScrollOffset + row);
+            int rowY = listY + 2 + row * rowH;
+            graphics.fill(listX + 2, rowY, listX + 2 + contentW, rowY + rowH - 1, 0x33000000);
+            int fillW = (contentW * Math.max(0, Math.min(1000, job.progressPermille()))) / 1000;
+            if (fillW > 0) graphics.fill(listX + 2, rowY, listX + 2 + fillW, rowY + rowH - 1, job.statusCode() == ProcessorBlockEntity.STATUS_CRAFTING ? 0x5528A848 : 0x44407898);
             int curX = listX + 4;
-            boolean isFluidJob = job.output().isEmpty() && !job.fluidOutput().isEmpty();
-            String countPrefix = isFluidJob ? (job.totalItems() + "mB ") : (job.totalItems() + "x ");
-            graphics.text(font, Component.literal(countPrefix), curX, rowY + 3, 0xFFFFFFFF, true);
-            curX += font.width(countPrefix);
-
-            if (isFluidJob) {
+            boolean isFl = job.output().isEmpty() && !job.fluidOutput().isEmpty();
+            String pfx = isFl ? (job.totalItems() + "mB ") : (job.totalItems() + "x ");
+            graphics.text(font, Component.literal(pfx), curX, rowY + 3, 0xFFFFFFFF, true); curX += font.width(pfx);
+            if (isFl) {
                 Fluid f = job.fluidOutput().getFluid();
-                var fluidModel = Minecraft.getInstance().getModelManager().getFluidStateModelSet().get(f.defaultFluidState());
-                TextureAtlasSprite sprite = fluidModel.stillMaterial().sprite();
-                int tint = f.isSame(Fluids.WATER) ? 0xFF3F76E4 : (fluidModel.tintSource() != null ? (0xFF000000 | fluidModel.tintSource().color(f.defaultFluidState().createLegacyBlock())) : 0xFFFFFFFF);
-                graphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, curX, rowY + 1, 12, 12, tint);
+                var fm = Minecraft.getInstance().getModelManager().getFluidStateModelSet().get(f.defaultFluidState());
+                int tint = f.isSame(Fluids.WATER) ? 0xFF3F76E4 : (fm.tintSource() != null ? (0xFF000000 | fm.tintSource().color(f.defaultFluidState().createLegacyBlock())) : 0xFFFFFFFF);
+                graphics.blitSprite(RenderPipelines.GUI_TEXTURED, fm.stillMaterial().sprite(), curX, rowY + 1, 12, 12, tint);
             } else {
-                graphics.pose().pushMatrix();
-                float iconScale = 0.75f;
-                graphics.pose().scale(iconScale, iconScale);
-                graphics.item(job.output(), (int) (curX / iconScale), (int) ((rowY + 1) / iconScale));
-                graphics.pose().popMatrix();
+                graphics.pose().pushMatrix(); graphics.pose().scale(0.75f, 0.75f);
+                graphics.item(job.output(), (int) (curX / 0.75f), (int) ((rowY + 1) / 0.75f)); graphics.pose().popMatrix();
             }
             curX += 14;
-
-            Rect cancelRect = new Rect(listX + listW - 16, rowY + 1, 13, 13);
-            drawButton(graphics, font, cancelRect, "X", mx, my, 0xFFA87070, true);
-
-            int pctVal = Math.max(0, Math.min(100, job.progressPermille() / 10));
-            String statusStr = formatJobStatus(job.statusCode()) + (pctVal > 0 ? " " + pctVal + "%" : "");
-            int statusW = font.width(statusStr);
-            int statusX = cancelRect.x() - statusW - 4;
-            graphics.text(font, Component.literal(statusStr), statusX, rowY + 3, getJobStatusColor(job.statusCode()), true);
-
-            int availNameW = statusX - curX - 3;
-            if (availNameW > 4) {
-                String rawName = isFluidJob ? job.fluidOutput().getHoverName().getString() : job.output().getHoverName().getString();
-                String nameStr = font.plainSubstrByWidth(rawName, availNameW);
-                graphics.text(font, Component.literal(nameStr), curX, rowY + 3, 0xFFE8E8E8, true);
-            }
+            String st = " [" + formatJobStatus(job.statusCode()) + "]";
+            int maxW = (listX + contentW) - curX - font.width(st) - 2;
+            String rawNm = isFl ? job.fluidOutput().getHoverName().getString() : job.output().getHoverName().getString();
+            String nm = maxW > 4 ? font.plainSubstrByWidth(rawNm, maxW) : "";
+            graphics.text(font, Component.literal(nm), curX, rowY + 3, 0xFFFFFFFF, true);
+            graphics.text(font, Component.literal(st), curX + font.width(nm), rowY + 3, getJobStatusColor(job.statusCode()), true);
+            drawButton(graphics, font, new Rect(listX + listW - 17, rowY + 1, 13, 13), "x", mx, my, 0xFFA86868, true);
         }
     }
-
-    int btnY = m.y() + 160;
-    drawButton(graphics, font, new Rect(m.x() + 7, btnY, 72, 16), "Cancel All", mx, my,
-        !activeJobs.isEmpty() ? 0xFFA87878 : 0xFF707070, !activeJobs.isEmpty());
-    drawButton(graphics, font, new Rect(m.x() + m.w() - 57, btnY, 50, 16), "Close", mx, my, 0xFF9E9E9E, true);
+    TomsTerminalFluidOverlay.drawNativeScrollbar(graphics, m.x() + m.w() - 17, listY, 14, listH, activeJobs.size(), visibleRows, monitorScrollOffset);
+    int btnY = m.y() + m.h() - 16;
+    drawButton(graphics, font, new Rect(m.x() + 3, btnY, 64, 14), "Cancel All", mx, my, !activeJobs.isEmpty() ? 0xFFA87878 : 0xFF707070, !activeJobs.isEmpty());
+    drawButton(graphics, font, new Rect(m.x() + m.w() - 45, btnY, 42, 14), "Back", mx, my, 0xFF9E9E9E, true);
 }
 
 @SubscribeEvent
@@ -460,6 +443,12 @@ var font = Minecraft.getInstance().font;
 double mx = event.getMouseX();
 double my = event.getMouseY();
 
+if (activeModalPattern == null && getMonitorButtonBounds(screen).contains(mx, my)) {
+    TomsTerminalProcessorOverlay.drawTopTooltip(graphics, font, List.of(
+        Component.literal("Crafting Jobs (" + activeJobs.size() + ")"),
+        Component.literal(monitorModalOpen ? "Currently viewing active crafting jobs" : "Click to view or cancel active crafts").withStyle(ChatFormatting.GRAY)
+    ), (int) mx, (int) my, screen.width, screen.height);
+}
 if (monitorModalOpen) {
 renderMonitorModal(graphics, font, screen, mx, my);
 return;
@@ -501,58 +490,36 @@ if (isChem) { var cOut = activeModalPattern.chemicalOutput(); com.wizardon007.to
     graphics.text(font, Component.literal("Yield: " + yield + "/batch (" + batches + " batch" + (batches == 1 ? "" : "es") + ")"), m.x() + 29, m.y() + 30, 0xFF555555, false);
 }
 
-// Editable recessed amount input box
-int amtY = m.y() + 43;
-int boxX = m.x() + 55;
-int boxW = m.w() - 110;
-drawSunkenBox(graphics, boxX, amtY, boxW, 15);
-
-boolean blink = (System.currentTimeMillis() / 500L) % 2L == 0L;
-String displayAmt = amountInputText + (blink ? "_" : "");
-int textX = m.x() + (m.w() - font.width(amountInputText)) / 2;
-graphics.text(font, Component.literal(displayAmt), textX, amtY + 4, 0xFFFFFFFF, true);
-
-drawButton(graphics, font, new Rect(m.x() + 7, amtY, 24, 15), "-10", mx, my, 0xFF9E9E9E, true);
-drawButton(graphics, font, new Rect(m.x() + 33, amtY, 19, 15), "-1", mx, my, 0xFF9E9E9E, true);
-drawButton(graphics, font, new Rect(m.x() + m.w() - 52, amtY, 19, 15), "+1", mx, my, 0xFF9E9E9E, true);
-drawButton(graphics, font, new Rect(m.x() + m.w() - 31, amtY, 24, 15), "+10", mx, my, 0xFF9E9E9E, true);
-
+int amtY = m.y() + 42, boxX = m.x() + 7, boxW = m.w() - 56;
+drawEditBox(graphics, boxX, amtY, boxW, 16);
+graphics.text(font, Component.literal(amountInputText + (((System.currentTimeMillis() / 500L) % 2L == 0L) ? "_" : "")), boxX + 4, amtY + 4, 0xFFE0E0E0, true);
+drawButton(graphics, font, new Rect(m.x() + m.w() - 45, amtY, 38, 16), "Max", mx, my, 0xFF757575, true);
+int stepY = m.y() + 61;
+drawButton(graphics, font, new Rect(m.x() + 7, stepY, 34, 16), "-64", mx, my, 0xFF757575, true);
+drawButton(graphics, font, new Rect(m.x() + 43, stepY, 34, 16), "-10", mx, my, 0xFF757575, true);
+drawButton(graphics, font, new Rect(m.x() + 79, stepY, 27, 16), "-1", mx, my, 0xFF757575, true);
+drawButton(graphics, font, new Rect(m.x() + 108, stepY, 27, 16), "+1", mx, my, 0xFF757575, true);
+drawButton(graphics, font, new Rect(m.x() + 137, stepY, 34, 16), "+10", mx, my, 0xFF757575, true);
+drawButton(graphics, font, new Rect(m.x() + 173, stepY, 32, 16), "+64", mx, my, 0xFF757575, true);
 boolean isRepModal = activeModalPattern.isReplicationPattern();
 CraftingPlanHelper.CraftPlan plan = isRepModal ? null : computeModalPlan(screen.getMenu(), activeModalPattern, batches);
 List<PlanDisplayRow> displayRows = new ArrayList<>();
-boolean canCraft;
+boolean canCraft = true;
 if (isRepModal) {
-    canCraft = true;
     for (var req : activeModalPattern.matterRequirements()) {
         long needed = req.requiredPerItem() * (long) batches;
         if (req.availableInNetwork() < needed) canCraft = false;
         displayRows.add(new PlanDisplayRow(ItemStack.EMPTY, needed, req.availableInNetwork(), false, req.matterName(), req.colorRgb()));
     }
-} else {
-    canCraft = plan.canCraft();
-    displayRows = buildDisplayRows(plan);
-}
-int btnY = m.y() + 63;
-drawButton(graphics, font, new Rect(m.x() + 7, btnY, 34, 16), "-64", mx, my, 0xFF9E9E9E, true);
-drawButton(graphics, font, new Rect(m.x() + 45, btnY, 74, 16), isRepModal ? "Replicate" : "Start Craft", mx, my, canCraft ? 0xFF9E9E9E : 0xFF707070, canCraft);
-drawButton(graphics, font, new Rect(m.x() + 123, btnY, 44, 16), "Cancel", mx, my, 0xFF9E9E9E, true);
-drawButton(graphics, font, new Rect(m.x() + 171, btnY, 34, 16), "+64", mx, my, 0xFF9E9E9E, true);
-
-boolean hasSubCrafts = false;
-for (PlanDisplayRow r : displayRows) {
-    if (r.isSubCraft()) { hasSubCrafts = true; break; }
-}
-int labelY = m.y() + 84;
-String headerLabel = isRepModal ? "Required Matter:" : (hasSubCrafts ? "Crafting Plan & Materials:" : "Required Items:");
-graphics.text(font, Component.literal(headerLabel), m.x() + 7, labelY, 0xFF404040, false);
-
-int listX = m.x() + 7;
-int listY = m.y() + 94;
-int listW = m.w() - 14;
-int listH = 80;
+} else { canCraft = plan.canCraft(); displayRows = buildDisplayRows(plan); }
+int btnY = m.y() + 80;
+drawButton(graphics, font, new Rect(m.x() + 33, btnY, 78, 16), isRepModal ? "Replicate" : "Start Craft", mx, my, canCraft ? 0xFF757575 : 0xFF555555, canCraft);
+drawButton(graphics, font, new Rect(m.x() + 115, btnY, 64, 16), "Cancel", mx, my, 0xFF757575, true);
+boolean hasSubCrafts = displayRows.stream().anyMatch(PlanDisplayRow::isSubCraft);
+graphics.text(font, Component.literal(isRepModal ? "Required Matter:" : (hasSubCrafts ? "Crafting Plan & Materials:" : "Required Items:")), m.x() + 7, m.y() + 101, 0xFF404040, false);
+int listX = m.x() + 7, listY = m.y() + 111, listW = m.w() - 14, listH = 64;
 drawSunkenBox(graphics, listX, listY, listW, listH);
-
-int visibleRows = 6;
+int visibleRows = 5;
 int rowH = 12;
 int maxScroll = Math.max(0, displayRows.size() - visibleRows);
 if (ingredientScrollOffset > maxScroll) ingredientScrollOffset = maxScroll;
@@ -707,82 +674,57 @@ if (!(event.getScreen() instanceof AbstractStorageTerminalScreen<?> screen)) ret
 double mx = event.getMouseX();
 double my = event.getMouseY();
 
-if (monitorModalOpen) {
-Rect m = getModalBounds(screen);
-int listX = m.x() + 7;
-int listY = m.y() + 19;
-int listW = m.w() - 14;
-int visibleRows = 8;
-int rowH = 16;
-
-for (int row = 0; row < visibleRows; row++) {
-int idx = monitorScrollOffset + row;
-if (idx >= activeJobs.size()) break;
-int rowY = listY + 3 + row * rowH;
-Rect cancelRect = new Rect(listX + listW - 16, rowY + 1, 13, 13);
-if (cancelRect.contains(mx, my)) {
-                    NetworkCraftingPayload.ActiveJobData targetJob = activeJobs.get(idx);
-                    if (targetJob.output().isEmpty() && !targetJob.fluidOutput().isEmpty()) {
-                        NetworkCraftingPayload.requestCancelFluidJob(targetJob.fluidOutput());
-                    } else {
-                        NetworkCraftingPayload.requestCancelJob(targetJob.output());
-                    }
-event.setCanceled(true);
-return;
-}
-}
-
-int btnY = m.y() + 160;
-if (new Rect(m.x() + 7, btnY, 72, 16).contains(mx, my) && !activeJobs.isEmpty()) {
-NetworkCraftingPayload.requestCancelAll();
-} else if (new Rect(m.x() + m.w() - 57, btnY, 50, 16).contains(mx, my) || !m.contains(mx, my)) {
-monitorModalOpen = false;
-}
-event.setCanceled(true);
-return;
-}
 if (activeModalPattern == null && getMonitorButtonBounds(screen).contains(mx, my)) {
-monitorModalOpen = true;
-monitorScrollOffset = 0;
-NetworkCraftingPayload.requestSync();
-event.setCanceled(true);
-return;
+if (!monitorModalOpen) { TomsTerminalFluidOverlay.closeAllSecondaryViews(); monitorModalOpen = true; monitorScrollOffset = 0; TomsTerminalFluidOverlay.hideItemSlots(screen.getMenu()); NetworkCraftingPayload.requestSync(); }
+event.setCanceled(true); return;
+}
+if (monitorModalOpen) {
+TomsTerminalFluidOverlay.GridBounds m = TomsTerminalFluidOverlay.getStorageGridBounds(screen);
+int listX = m.x() + 3, listY = m.y() + 13, listW = m.w() - 21, listH = Math.max(20, m.h() - 32), rowH = 16, visibleRows = Math.max(1, (listH - 4) / rowH);
+int maxScroll = Math.max(0, activeJobs.size() - visibleRows);
+if (activeJobs.size() > visibleRows && mx >= m.x() + m.w() - 17 && mx <= m.x() + m.w() - 3 && my >= listY && my <= listY + listH) {
+draggingMonitorScrollbar = true;
+monitorScrollOffset = (int) Math.round(Math.max(0.0, Math.min(1.0, (my - listY) / (double) Math.max(1, listH))) * maxScroll);
+event.setCanceled(true); return;
+}
+for (int row = 0; row < visibleRows && monitorScrollOffset + row < activeJobs.size(); row++) {
+int rowY = listY + 2 + row * rowH;
+if (new Rect(listX + listW - 17, rowY + 1, 13, 13).contains(mx, my)) {
+var job = activeJobs.get(monitorScrollOffset + row);
+if (job.output().isEmpty() && !job.fluidOutput().isEmpty()) NetworkCraftingPayload.requestCancelFluidJob(job.fluidOutput());
+else NetworkCraftingPayload.requestCancelJob(job.output());
+event.setCanceled(true); return;
+}
+}
+int btnY = m.y() + m.h() - 16;
+if (new Rect(m.x() + 3, btnY, 64, 14).contains(mx, my) && !activeJobs.isEmpty()) { NetworkCraftingPayload.requestCancelAll(); event.setCanceled(true); return; }
+if (new Rect(m.x() + m.w() - 45, btnY, 42, 14).contains(mx, my)) { TomsTerminalFluidOverlay.returnToSelectedStorageMode(screen.getMenu()); event.setCanceled(true); return; }
+if (m.contains(mx, my)) { event.setCanceled(true); return; }
 }
 if (activeModalPattern != null) {
 Rect m = getModalBounds(screen);
-int amtY = m.y() + 43;
-int btnY = m.y() + 63;
-if (new Rect(m.x() + 7, amtY, 24, 15).contains(mx, my)) {
-setCraftAmount(craftAmount - 10);
-} else if (new Rect(m.x() + 33, amtY, 19, 15).contains(mx, my)) {
-setCraftAmount(craftAmount - 1);
-} else if (new Rect(m.x() + m.w() - 52, amtY, 19, 15).contains(mx, my)) {
-setCraftAmount(craftAmount + 1);
-} else if (new Rect(m.x() + m.w() - 31, amtY, 24, 15).contains(mx, my)) {
-setCraftAmount(craftAmount + 10);
-} else if (new Rect(m.x() + 55, amtY, m.w() - 110, 15).contains(mx, my)) {
-amountInputPristine = true;
-} else if (new Rect(m.x() + 7, btnY, 34, 16).contains(mx, my)) {
-setCraftAmount(craftAmount - 64);
-} else if (new Rect(m.x() + 171, btnY, 34, 16).contains(mx, my)) {
-setCraftAmount(craftAmount + 64);
-} else if (new Rect(m.x() + 45, btnY, 74, 16).contains(mx, my)) {
-boolean isFl = activeModalPattern.isFluidPattern(); boolean isCh = activeModalPattern.isChemicalPattern();
+int amtY = m.y() + 42, stepY = m.y() + 61, btnY = m.y() + 80;
+if (new Rect(m.x() + 7, amtY, m.w() - 56, 16).contains(mx, my)) amountInputPristine = true;
+else if (new Rect(m.x() + m.w() - 45, amtY, 38, 16).contains(mx, my)) setCraftAmount(computeMaxCraftAmount(screen.getMenu(), activeModalPattern));
+else if (new Rect(m.x() + 7, stepY, 34, 16).contains(mx, my)) setCraftAmount(craftAmount - 64);
+else if (new Rect(m.x() + 43, stepY, 34, 16).contains(mx, my)) setCraftAmount(craftAmount - 10);
+else if (new Rect(m.x() + 79, stepY, 27, 16).contains(mx, my)) setCraftAmount(craftAmount - 1);
+else if (new Rect(m.x() + 108, stepY, 27, 16).contains(mx, my)) setCraftAmount(craftAmount + 1);
+else if (new Rect(m.x() + 137, stepY, 34, 16).contains(mx, my)) setCraftAmount(craftAmount + 10);
+else if (new Rect(m.x() + 173, stepY, 32, 16).contains(mx, my)) setCraftAmount(craftAmount + 64);
+else if (new Rect(m.x() + 33, btnY, 78, 16).contains(mx, my)) {
+boolean isFl = activeModalPattern.isFluidPattern(), isCh = activeModalPattern.isChemicalPattern();
 int yield = isCh ? (int) Math.min(Integer.MAX_VALUE, Math.max(1L, activeModalPattern.chemicalOutput().amount())) : (isFl ? Math.max(1, activeModalPattern.fluidOutput().getAmount()) : Math.max(1, activeModalPattern.output().getCount()));
 int batches = (isFl || isCh) ? Math.max(1, craftAmount) : (int) Math.ceil((double) craftAmount / yield);
 if (hasAllRequiredItems(screen.getMenu(), activeModalPattern, batches)) {
-if (isCh) { NetworkCraftingPayload.requestChemicalCraft(activeModalPattern.chemicalOutput(), batches); } else if (isFl) { NetworkCraftingPayload.requestFluidCraft(activeModalPattern.fluidOutput(), batches); }
-else { NetworkCraftingPayload.requestCraft(activeModalPattern.output(), craftAmount); }
+if (isCh) NetworkCraftingPayload.requestChemicalCraft(activeModalPattern.chemicalOutput(), batches);
+else if (isFl) NetworkCraftingPayload.requestFluidCraft(activeModalPattern.fluidOutput(), batches);
+else NetworkCraftingPayload.requestCraft(activeModalPattern.output(), craftAmount);
 closeCraftModal();
 }
-} else if (new Rect(m.x() + m.w() - 16, m.y() + 94, 10, 80).contains(mx, my)) {
-draggingScrollbar = true;
-updateScrollFromMouseY(m, my);
-} else if (new Rect(m.x() + 123, btnY, 44, 16).contains(mx, my) || !m.contains(mx, my)) {
-closeCraftModal();
-}
-event.setCanceled(true);
-return;
+} else if (new Rect(m.x() + m.w() - 16, m.y() + 111, 10, 64).contains(mx, my)) { draggingScrollbar = true; updateScrollFromMouseY(m, my); }
+else if (new Rect(m.x() + 115, btnY, 64, 16).contains(mx, my) || !m.contains(mx, my)) closeCraftModal();
+event.setCanceled(true); return;
 }
 StorageTerminalMenu menu = screen.getMenu();
 if (menu == null || menu.storageSlotList == null || patterns.isEmpty()) return;
@@ -834,13 +776,6 @@ event.setCanceled(true);
 }
 @SubscribeEvent
 public static void onKeyPressed(ScreenEvent.KeyPressed.Pre event) {
-if (monitorModalOpen) {
-if (event.getKeyCode() == 256) {
-monitorModalOpen = false;
-event.setCanceled(true);
-}
-return;
-}
 if (activeModalPattern == null) return;
 if (!(event.getScreen() instanceof AbstractStorageTerminalScreen<?> screen)) return;
 int key = event.getKeyCode();
@@ -877,42 +812,41 @@ return;
 }
 event.setCanceled(true);
 }
-@SubscribeEvent
+@SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.HIGH)
 public static void onMouseScroll(ScreenEvent.MouseScrolled.Pre event) {
-if (monitorModalOpen && event.getScreen() instanceof AbstractStorageTerminalScreen<?>) {
-int maxScroll = Math.max(0, activeJobs.size() - 8);
-if (event.getScrollDeltaY() < 0) {
-monitorScrollOffset = Math.min(maxScroll, monitorScrollOffset + 1);
-} else if (event.getScrollDeltaY() > 0) {
-monitorScrollOffset = Math.max(0, monitorScrollOffset - 1);
+if (monitorModalOpen && event.getScreen() instanceof AbstractStorageTerminalScreen<?> screen) {
+var m = TomsTerminalFluidOverlay.getStorageGridBounds(screen);
+int listH = Math.max(20, m.h() - 32), visibleRows = Math.max(1, (listH - 4) / 16);
+int maxScroll = Math.max(0, activeJobs.size() - visibleRows);
+if (event.getScrollDeltaY() < 0) monitorScrollOffset = Math.min(maxScroll, monitorScrollOffset + 1);
+else if (event.getScrollDeltaY() > 0) monitorScrollOffset = Math.max(0, monitorScrollOffset - 1);
+event.setCanceled(true); return;
 }
-event.setCanceled(true);
-return;
-}
-if (activeModalPattern == null) return;
-if (!(event.getScreen() instanceof AbstractStorageTerminalScreen<?>)) return;
+if (activeModalPattern == null || !(event.getScreen() instanceof AbstractStorageTerminalScreen<?>)) return;
 int batchesCalc = activeModalPattern.isFluidPattern() ? Math.max(1, craftAmount) : (int) Math.ceil((double) craftAmount / Math.max(1, activeModalPattern.output().getCount()));
 int totalRows = buildDisplayRows(computeModalPlan(Minecraft.getInstance().player != null && Minecraft.getInstance().player.containerMenu instanceof StorageTerminalMenu termMenu ? termMenu : null, activeModalPattern, batchesCalc)).size();
-int maxScroll = Math.max(0, totalRows - 6);
-if (event.getScrollDeltaY() < 0) {
-ingredientScrollOffset = Math.min(maxScroll, ingredientScrollOffset + 1);
-} else if (event.getScrollDeltaY() > 0) {
-ingredientScrollOffset = Math.max(0, ingredientScrollOffset - 1);
-}
+int maxScroll = Math.max(0, totalRows - 5);
+if (event.getScrollDeltaY() < 0) ingredientScrollOffset = Math.min(maxScroll, ingredientScrollOffset + 1);
+else if (event.getScrollDeltaY() > 0) ingredientScrollOffset = Math.max(0, ingredientScrollOffset - 1);
 event.setCanceled(true);
 }
-@SubscribeEvent
+@SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.HIGH)
 public static void onMouseDrag(ScreenEvent.MouseDragged.Pre event) {
-if (!draggingScrollbar || activeModalPattern == null) return;
 if (!(event.getScreen() instanceof AbstractStorageTerminalScreen<?> screen)) return;
+if (draggingMonitorScrollbar && monitorModalOpen) {
+var m = TomsTerminalFluidOverlay.getStorageGridBounds(screen);
+int listY = m.y() + 13, listH = Math.max(20, m.h() - 32), visibleRows = Math.max(1, (listH - 4) / 16);
+int maxScroll = Math.max(0, activeJobs.size() - visibleRows);
+monitorScrollOffset = (int) Math.round(Math.max(0.0, Math.min(1.0, (event.getMouseY() - listY) / (double) Math.max(1, listH))) * maxScroll);
+event.setCanceled(true); return;
+}
+if (!draggingScrollbar || activeModalPattern == null) return;
 updateScrollFromMouseY(getModalBounds(screen), event.getMouseY());
 event.setCanceled(true);
 }
-@SubscribeEvent
+@SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.HIGH)
 public static void onMouseRelease(ScreenEvent.MouseButtonReleased.Pre event) {
-if (draggingScrollbar) {
-draggingScrollbar = false;
-event.setCanceled(true);
-}
+if (draggingMonitorScrollbar) { draggingMonitorScrollbar = false; event.setCanceled(true); }
+if (draggingScrollbar) { draggingScrollbar = false; event.setCanceled(true); }
 }
 }

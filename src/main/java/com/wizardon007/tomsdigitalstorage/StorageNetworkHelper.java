@@ -104,7 +104,7 @@ public final class StorageNetworkHelper {
             || block instanceof StockKeeperBlock || block instanceof WirelessConnectorBlock || block instanceof ChunkLoaderBlock
             || block instanceof ItemSignBlock || block instanceof FluidSignBlock || block instanceof FluidConnectorBlock
             || block instanceof FluidCableConnectorBlock || block instanceof FluidLevelEmitterBlock
-            || block instanceof FluidHopperBlock || block instanceof AdvancedHopperBlock || block instanceof ProcessorBlock
+            || block instanceof FluidHopperBlock || block instanceof AdvancedHopperBlock || block instanceof ProcessingHopperBlock || block instanceof ProcessorBlock
             || block.getClass().getSimpleName().equals("ChemicalConnectorBlock") || block.getClass().getSimpleName().equals("ChemicalHopperBlock");
     }
 

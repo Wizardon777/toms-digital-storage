@@ -45,6 +45,7 @@
   "block.tomsdigitalstorage.fluid_level_emitter": "Fluid Level Emitter",
   "block.tomsdigitalstorage.fluid_sign": "Fluid Sign Link",
   "block.tomsdigitalstorage.item_sign": "Item Sign Link",
+  "block.tomsdigitalstorage.processing_hopper": "Processing Hopper",
   "block.tomsdigitalstorage.processor": "Processor",
   "block.tomsdigitalstorage.replication_bridge": "Replication Bridge",
   "block.tomsdigitalstorage.stock_keeper": "Stock Keeper",
@@ -55,6 +56,7 @@
   "config.jade.plugin_tomsdigitalstorage.disk_manager": "Disk Manager Info",
   "config.jade.plugin_tomsdigitalstorage.fluid_sign": "Fluid Sign Link",
   "config.jade.plugin_tomsdigitalstorage.item_sign": "Item Sign Link",
+  "config.jade.plugin_tomsdigitalstorage.processing_hopper": "Processing Hopper",
   "config.jade.plugin_tomsdigitalstorage.processor": "Processor",
   "config.jade.plugin_tomsdigitalstorage.replication_bridge": "Replication Bridge",
   "config.jade.plugin_tomsdigitalstorage.stock_keeper": "Stock Keeper",
@@ -102,12 +104,14 @@
   "item.tomsdigitalstorage.storage_part_1024k": "1024k Storage Part",
   "item.tomsdigitalstorage.storage_part_256k": "256k Storage Part",
   "itemGroup.tomsdigitalstorage.digital_storage": "Tom's Digital Storage",
+  "jei.tomsdigitalstorage.adv_wireless_terminal.desc": "When bound to a Storage Terminal, Construction Sticks can pull building blocks directly from your storage network within wireless range.",
+  "jei.tomsdigitalstorage.portable_terminal.desc": "Portable access to an inserted Storage Disk. Can be equipped in a Curios back slot, supports Auto-Pickup Upgrades, and supplies blocks directly to Construction Sticks.",
+  "jei.tomsdigitalstorage.replication_bridge.desc": "Connects a Tom's Storage Network to a Replication Matter Network. Allows queuing item replication directly from any linked Storage Terminal and automatically imports completed items from connected Replicators.",
   "key.tomsdigitalstorage.open_terminal": "Open Portable Disk Terminal",
   "tooltip.tomsdigitalstorage.drive_capacity": "Drive Storage",
   "tooltip.tomsdigitalstorage.jade.disks": "Disks: %s / %s",
   "tooltip.tomsdigitalstorage.jade.stored": "Stored: %s / %s (%s%%)",
   "tooltip.tomsdigitalstorage.stored": "Stored: %s / %s",
-  "jei.tomsdigitalstorage.replication_bridge.desc": "Connects a Tom's Storage Network to a Replication Matter Network. Allows queuing item replication directly from any linked Storage Terminal and automatically imports completed items from connected Replicators.",
-  "jei.tomsdigitalstorage.portable_terminal.desc": "Portable access to an inserted Storage Disk. Can be equipped in a Curios back slot, supports Auto-Pickup Upgrades, and supplies blocks directly to Construction Sticks.",
-  "jei.tomsdigitalstorage.adv_wireless_terminal.desc": "When bound to a Storage Terminal, Construction Sticks can pull building blocks directly from your storage network within wireless range."
+  "block.tomsdigitalstorage.network_energizer": "Network Energizer",
+  "item.tomsdigitalstorage.induction_card": "Induction Card"
 }

@@ -224,6 +224,7 @@ public class ProcessorScreen extends AbstractContainerScreen<ProcessorMenu> {
         }
         drawSlotBox(graphics, left + 147, top + 25);
         drawSlotBox(graphics, left + 147, top + 43);
+        drawSlotBox(graphics, left + 147, top + 61);
         int upgBase = this.menu.isAdvanced() ? 16 : 8;
         if (!this.menu.getSlot(upgBase).hasItem()) {
             graphics.blit(RenderPipelines.GUI_TEXTURED, Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "textures/item/overclock_upgrade.png"), left + this.menu.getSlot(upgBase).x, top + this.menu.getSlot(upgBase).y, 0.0F, 0.0F, 16, 16, 16, 16, 0x35FFFFFF);
@@ -231,8 +232,11 @@ public class ProcessorScreen extends AbstractContainerScreen<ProcessorMenu> {
         if (!this.menu.getSlot(upgBase + 1).hasItem()) {
             graphics.blit(RenderPipelines.GUI_TEXTURED, Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "textures/item/parallel_upgrade.png"), left + this.menu.getSlot(upgBase + 1).x, top + this.menu.getSlot(upgBase + 1).y, 0.0F, 0.0F, 16, 16, 16, 16, 0x35FFFFFF);
         }
+        if (!this.menu.getSlot(upgBase + 2).hasItem()) {
+            graphics.blit(RenderPipelines.GUI_TEXTURED, Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "textures/item/induction_card.png"), left + this.menu.getSlot(upgBase + 2).x, top + this.menu.getSlot(upgBase + 2).y, 0.0F, 0.0F, 16, 16, 16, 16, 0x35FFFFFF);
+        }
 
-        int barX = left + 94, barY = top + 65, barW = 74, barH = 12;
+        int barX = left + 94, barY = top + 65, barW = 50, barH = 12;
         graphics.fill(barX, barY, barX + barW, barY + barH, 0xFF373737);
         int fillW = (int) ((this.menu.getProgress() / (float) this.menu.getMaxProgress()) * (barW - 2));
         if (fillW > 0) graphics.fill(barX + 1, barY + 1, barX + 1 + fillW, barY + barH - 1, 0xFF2EA8E5);
@@ -296,6 +300,12 @@ public class ProcessorScreen extends AbstractContainerScreen<ProcessorMenu> {
                 graphics.setComponentTooltipForNextFrame(this.font, List.of(
                     Component.literal("Parallel Upgrade Slot").withStyle(ChatFormatting.AQUA),
                     Component.literal("Processes multiple batches simultaneously").withStyle(ChatFormatting.GRAY)
+                ), mouseX, mouseY);
+            } else if (this.hoveredSlot != null && !this.hoveredSlot.hasItem() && this.hoveredSlot.index == upgBase + 2) {
+                graphics.setComponentTooltipForNextFrame(this.font, List.of(
+                    Component.literal("Induction Card Slot").withStyle(ChatFormatting.GOLD),
+                    Component.literal("Transfers FE from connected Network Energizers").withStyle(ChatFormatting.GRAY),
+                    Component.literal("into the machine this Processor points at").withStyle(ChatFormatting.GRAY)
                 ), mouseX, mouseY);
             } else {
                 this.extractTooltip(graphics, mouseX, mouseY);

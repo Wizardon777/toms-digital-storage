@@ -74,6 +74,10 @@ public class ProcessorBlockEntity extends BlockEntity implements MenuProvider {
     private long pendingMachineChemMb = 0L;
     private final ArrayList<ItemStack> inFlightOutputs = new ArrayList<>();
     private final ArrayList<Long> inFlightBaselineCounts = new ArrayList<>();
+    private final ArrayList<FluidStack> inFlightFluids = new ArrayList<>();
+    private final ArrayList<Long> inFlightFluidBaselineMb = new ArrayList<>();
+    private final ArrayList<ChemicalAmount> inFlightChemicals = new ArrayList<>();
+    private final ArrayList<Long> inFlightChemBaselineMb = new ArrayList<>();
 
     private final boolean advanced;
     private final ModItemStackHandler cards;
@@ -90,11 +94,19 @@ public class ProcessorBlockEntity extends BlockEntity implements MenuProvider {
         };
     }
 
-    private final ModItemStackHandler upgrades = new ModItemStackHandler(2) {
+    private final ModItemStackHandler upgrades = new ModItemStackHandler(3) {
         @Override protected void onContentsChanged(int slot) { setChanged(); }
-        @Override public boolean isItemValid(int slot, @NotNull ItemStack s) { return slot == 0 ? s.getItem() instanceof OverclockUpgradeItem : s.getItem() instanceof ParallelUpgradeItem; }
-        @Override public int getSlotLimit(int slot) { return 4; }
+        @Override public boolean isItemValid(int slot, @NotNull ItemStack s) {
+            return switch (slot) {
+                case 0 -> s.getItem() instanceof OverclockUpgradeItem;
+                case 1 -> s.getItem() instanceof ParallelUpgradeItem;
+                case 2 -> s.getItem() instanceof InductionCardItem;
+                default -> false;
+            };
+        }
+        @Override public int getSlotLimit(int slot) { return slot == 2 ? 1 : 4; }
     };
+    public boolean hasInductionCard() { return upgrades.getSlots() > 2 && upgrades.getStackInSlot(2).getItem() instanceof InductionCardItem; }
     public int getParallelBatchMultiplier() { ItemStack s = upgrades.getStackInSlot(1); return 1 + (s.getItem() instanceof ParallelUpgradeItem ? Math.min(4, s.getCount()) : 0); }
 
     private final ContainerData data = new ContainerData() {
@@ -215,7 +227,8 @@ public class ProcessorBlockEntity extends BlockEntity implements MenuProvider {
                 list.add(new ActiveJobSnapshot(inflight.copy(), FluidStack.EMPTY, 1, STATUS_CRAFTING, inflight.getCount(), 500));
             }
         }
-        if (awaitingMachineOutput && !pendingMachineFluid.isEmpty()) {
+        for (FluidStack infF : inFlightFluids) if (!infF.isEmpty() && infF.getAmount() > 0) list.add(new ActiveJobSnapshot(ItemStack.EMPTY, infF.copy(), 1, STATUS_CRAFTING, infF.getAmount(), 500));
+        if (inFlightFluids.isEmpty() && awaitingMachineOutput && !pendingMachineFluid.isEmpty()) {
             int mb = Math.max(1, pendingMachineFluidMb);
             list.add(new ActiveJobSnapshot(ItemStack.EMPTY, pendingMachineFluid.copyWithAmount(mb), 1, STATUS_CRAFTING, mb, 500));
         }
@@ -234,6 +247,7 @@ public class ProcessorBlockEntity extends BlockEntity implements MenuProvider {
 
     public boolean cancelMatchingChemicalJob(String id) {
         if (id == null || id.isEmpty()) return false;
+        for (int i = inFlightChemicals.size() - 1; i >= 0; i--) if (id.equals(inFlightChemicals.get(i).chemicalId())) { inFlightChemicals.remove(i); if (i < inFlightChemBaselineMb.size()) inFlightChemBaselineMb.remove(i); }
         if (awaitingMachineOutput && !pendingMachineChem.isEmpty() && id.equals(pendingMachineChem.chemicalId())) { awaitingMachineOutput = false; pendingMachineChem = ChemicalAmount.EMPTY; pendingMachineChemMb = 0L; progress = 0; statusCode = STATUS_IDLE; setChanged(); return true; }
         for (int i = 0; i < jobQueue.size(); i++) {
             PunchCardData c = jobQueue.get(i).card();
@@ -246,6 +260,7 @@ public class ProcessorBlockEntity extends BlockEntity implements MenuProvider {
 
     public boolean cancelMatchingFluidJob(FluidStack targetFluid) {
         if (targetFluid.isEmpty()) return false;
+        for (int i = inFlightFluids.size() - 1; i >= 0; i--) if (FluidStack.isSameFluidSameComponents(inFlightFluids.get(i), targetFluid)) { inFlightFluids.remove(i); if (i < inFlightFluidBaselineMb.size()) inFlightFluidBaselineMb.remove(i); }
         if (awaitingMachineOutput && !pendingMachineFluid.isEmpty()
             && FluidStack.isSameFluidSameComponents(pendingMachineFluid, targetFluid)) {
             awaitingMachineOutput = false;
@@ -301,7 +316,7 @@ public class ProcessorBlockEntity extends BlockEntity implements MenuProvider {
     public void clearAllJobs() {
         jobQueue.clear();
         inFlightOutputs.clear();
-        inFlightBaselineCounts.clear();
+        inFlightBaselineCounts.clear(); inFlightFluids.clear(); inFlightFluidBaselineMb.clear(); inFlightChemicals.clear(); inFlightChemBaselineMb.clear();
         pendingNotices.clear();
         awaitingMachineOutput = false;
         pendingMachineOutput = ItemStack.EMPTY;
@@ -319,6 +334,40 @@ public class ProcessorBlockEntity extends BlockEntity implements MenuProvider {
         }
         inFlightOutputs.add(out.copy());
         inFlightBaselineCounts.add(countInNetwork(drives, conns, out));
+    }
+
+    private long countChemicalInNetwork(ServerLevel level, ArrayList<DiskDriveBlockEntity> drives, ChemicalAmount target) {
+        if (target == null || target.isEmpty()) return 0L;
+        long total = 0L;
+        DiskStorageManager mgr = DiskStorageManager.get(level);
+        for (DiskDriveBlockEntity d : drives) {
+            ModItemStackHandler inv = d.getDiskInventory();
+            for (int i = 0; i < inv.getSlots(); i++) {
+                ItemStack ds = inv.getStackInSlot(i);
+                if (ds.getItem() instanceof ChemicalStorageDiskItem) {
+                    UUID u = ds.get(ModDataComponents.DISK_UUID.get());
+                    if (u != null) for (StoredChemicalEntry e : mgr.getOrCreateChemicalDisk(u)) if (e.matches(target.getIdentifier())) total += e.getAmount();
+                }
+            }
+        }
+        return total;
+    }
+
+    private void addInFlightFluid(ServerLevel level, ArrayList<DiskDriveBlockEntity> drives, FluidStack out) {
+        if (out == null || out.isEmpty() || out.getAmount() <= 0) return;
+        for (FluidStack ex : inFlightFluids) if (FluidStack.isSameFluidSameComponents(ex, out)) { ex.grow(out.getAmount()); return; }
+        inFlightFluids.add(out.copy());
+        inFlightFluidBaselineMb.add(countFluidInNetwork(level, drives, out));
+    }
+
+    private void addInFlightChemical(ServerLevel level, ArrayList<DiskDriveBlockEntity> drives, ChemicalAmount out) {
+        if (out == null || out.isEmpty() || out.amount() <= 0L) return;
+        for (int i = 0; i < inFlightChemicals.size(); i++) {
+            ChemicalAmount ex = inFlightChemicals.get(i);
+            if (ex.chemicalId().equals(out.chemicalId())) { inFlightChemicals.set(i, ex.copyWithAmount(ex.amount() + out.amount())); return; }
+        }
+        inFlightChemicals.add(out.copy());
+        inFlightChemBaselineMb.add(countChemicalInNetwork(level, drives, out));
     }
 
     private void reconcileInFlightOutputs(ServerLevel level, ArrayList<DiskDriveBlockEntity> drives, ArrayList<IInventoryAccess> conns) {
@@ -342,7 +391,95 @@ public class ProcessorBlockEntity extends BlockEntity implements MenuProvider {
                 checkAndSendCompletionNotice(level, finishedItem);
             }
         }
+        for (int i = 0; i < inFlightFluids.size(); i++) {
+            FluidStack exp = inFlightFluids.get(i);
+            long before = countFluidInNetwork(level, drives, exp);
+            long base = i < inFlightFluidBaselineMb.size() ? inFlightFluidBaselineMb.get(i) : before;
+            int gain = (int) Math.min(Integer.MAX_VALUE, Math.max(0L, before - base));
+            if (gain > 0) {
+                exp.shrink(Math.min(exp.getAmount(), gain));
+                if (pendingMachineFluidMb > 0 && !pendingMachineFluid.isEmpty() && FluidStack.isSameFluidSameComponents(pendingMachineFluid, exp)) {
+                    pendingMachineFluidMb = Math.max(0, pendingMachineFluidMb - gain);
+                    if (pendingMachineFluidMb <= 0) pendingMachineFluid = FluidStack.EMPTY;
+                }
+                changed = true;
+            }
+            if (i < inFlightFluidBaselineMb.size()) inFlightFluidBaselineMb.set(i, countFluidInNetwork(level, drives, exp));
+            if (exp.getAmount() <= 0) { inFlightFluids.remove(i); if (i < inFlightFluidBaselineMb.size()) inFlightFluidBaselineMb.remove(i); i--; changed = true; }
+        }
+        for (int i = 0; i < inFlightChemicals.size(); i++) {
+            ChemicalAmount exp = inFlightChemicals.get(i);
+            long before = countChemicalInNetwork(level, drives, exp);
+            long base = i < inFlightChemBaselineMb.size() ? inFlightChemBaselineMb.get(i) : before;
+            long gain = Math.max(0L, before - base);
+            if (gain > 0L) {
+                inFlightChemicals.set(i, exp.copyWithAmount(Math.max(0L, exp.amount() - gain)));
+                if (pendingMachineChemMb > 0L && !pendingMachineChem.isEmpty() && pendingMachineChem.chemicalId().equals(exp.chemicalId())) {
+                    pendingMachineChemMb = Math.max(0L, pendingMachineChemMb - gain);
+                    if (pendingMachineChemMb <= 0L) pendingMachineChem = ChemicalAmount.EMPTY;
+                }
+                changed = true;
+            }
+            if (i < inFlightChemBaselineMb.size()) inFlightChemBaselineMb.set(i, countChemicalInNetwork(level, drives, inFlightChemicals.get(i)));
+            if (inFlightChemicals.get(i).amount() <= 0L) { inFlightChemicals.remove(i); if (i < inFlightChemBaselineMb.size()) inFlightChemBaselineMb.remove(i); i--; changed = true; }
+        }
         if (changed) setChanged();
+    }
+
+    public int getExpectedItemNeed(ItemStack target) {
+        if (target == null || target.isEmpty()) return 0;
+        int need = 0;
+        for (ItemStack inf : inFlightOutputs) if (!inf.isEmpty() && ItemStack.isSameItemSameComponents(inf, target)) need += inf.getCount();
+        if (awaitingMachineOutput && !pendingMachineOutput.isEmpty() && ItemStack.isSameItemSameComponents(pendingMachineOutput, target)) need += Math.max(1, pendingMachineCount);
+        for (CraftJob job : jobQueue) {
+            PunchCardData c = job.card();
+            int b = Math.max(1, job.batchesRemaining());
+            if (!c.output().isEmpty() && ItemStack.isSameItemSameComponents(c.output(), target)) need += c.output().getCount() * b;
+            for (ItemStack ex : c.extraOutputs()) if (!ex.isEmpty() && ItemStack.isSameItemSameComponents(ex, target)) need += ex.getCount() * b;
+        }
+        return need;
+    }
+
+    public int getExpectedFluidNeed(FluidStack target) {
+        if (target == null || target.isEmpty()) return 0;
+        int need = 0;
+        for (FluidStack inf : inFlightFluids) if (!inf.isEmpty() && FluidStack.isSameFluidSameComponents(inf, target)) need += inf.getAmount();
+        if (inFlightFluids.isEmpty() && awaitingMachineOutput && !pendingMachineFluid.isEmpty() && FluidStack.isSameFluidSameComponents(pendingMachineFluid, target)) need += Math.max(1, pendingMachineFluidMb);
+        for (CraftJob job : jobQueue) {
+            int b = Math.max(1, job.batchesRemaining());
+            for (FluidStack fOut : job.card().fluidOutputs()) if (!fOut.isEmpty() && FluidStack.isSameFluidSameComponents(fOut, target)) need += fOut.getAmount() * b;
+        }
+        return need;
+    }
+
+    public long getExpectedChemicalNeed(net.minecraft.resources.Identifier chemId) {
+        if (chemId == null) return 0L;
+        String idStr = chemId.toString();
+        long need = 0L;
+        for (ChemicalAmount inf : inFlightChemicals) if (!inf.isEmpty() && idStr.equals(inf.chemicalId())) need += inf.amount();
+        if (inFlightChemicals.isEmpty() && awaitingMachineOutput && !pendingMachineChem.isEmpty() && idStr.equals(pendingMachineChem.chemicalId())) need += Math.max(1L, pendingMachineChemMb);
+        for (CraftJob job : jobQueue) {
+            int b = Math.max(1, job.batchesRemaining());
+            for (ChemicalAmount cOut : job.card().chemicalOutputs()) if (!cOut.isEmpty() && idStr.equals(cOut.chemicalId())) need += cOut.amount() * b;
+        }
+        return need;
+    }
+
+    public int getTotalExpectedItemCount() {
+        int total = 0;
+        for (ItemStack inf : inFlightOutputs) if (!inf.isEmpty()) total += inf.getCount();
+        if (awaitingMachineOutput && !pendingMachineOutput.isEmpty()) total += Math.max(1, pendingMachineCount);
+        for (CraftJob job : jobQueue) {
+            PunchCardData c = job.card();
+            int b = Math.max(1, job.batchesRemaining());
+            if (!c.output().isEmpty()) total += c.output().getCount() * b;
+            for (ItemStack ex : c.extraOutputs()) if (!ex.isEmpty()) total += ex.getCount() * b;
+            for (FluidStack fOut : c.fluidOutputs()) if (!fOut.isEmpty()) total += fOut.getAmount() * b;
+            for (ChemicalAmount cOut : c.chemicalOutputs()) if (!cOut.isEmpty()) total += (int) Math.min(Integer.MAX_VALUE, cOut.amount() * b);
+        }
+        for (FluidStack inf : inFlightFluids) if (!inf.isEmpty()) total += inf.getAmount();
+        for (ChemicalAmount inf : inFlightChemicals) if (!inf.isEmpty()) total += (int) Math.min(Integer.MAX_VALUE, inf.amount());
+        return total;
     }
 
     public int getQueuedBatchCount() {
@@ -412,8 +549,9 @@ public class ProcessorBlockEntity extends BlockEntity implements MenuProvider {
             return;
         }
 
+        if (hasInductionCard()) { transferNetworkEnergy(serverLevel); }
         boolean hasAnyCard = !getEncodedCards().isEmpty();
-        if (!hasAnyCard && jobQueue.isEmpty() && !awaitingMachineOutput && inFlightOutputs.isEmpty()) {
+        if (!hasAnyCard && jobQueue.isEmpty() && !awaitingMachineOutput && inFlightOutputs.isEmpty() && inFlightFluids.isEmpty() && inFlightChemicals.isEmpty()) {
             progress = 0;
             statusCode = STATUS_NO_CARDS;
             setActiveLight(serverLevel, false);
@@ -432,17 +570,13 @@ public class ProcessorBlockEntity extends BlockEntity implements MenuProvider {
             int pulledMb = !pendingMachineFluid.isEmpty() ? pullFluidFromAdjacentMachine(serverLevel, drives, pendingMachineFluid, pendingMachineFluidMb) : 0;
             long pulledChem = (!pendingMachineChem.isEmpty() && net.neoforged.fml.ModList.get().isLoaded("mekanism")) ? com.wizardon007.tomsdigitalstorage.mekanism.MekanismChemicalHelper.pullChemicalFromAdjacentMachine(serverLevel, worldPosition, getMachineSearchOrder(), pendingMachineChem.getIdentifier(), pendingMachineChemMb) : 0L;
             if (pulledChem > 0L) { pendingMachineChemMb -= pulledChem; if (pendingMachineChemMb <= 0L) { pendingMachineChem = ChemicalAmount.EMPTY; pendingMachineChemMb = 0L; } setChanged(); }
-            if (pulledMb > 0) { pendingMachineFluidMb -= pulledMb; if (pendingMachineFluidMb <= 0) { pendingMachineFluid = FluidStack.EMPTY; pendingMachineFluidMb = 0; pendingMachineChem = ChemicalAmount.EMPTY; pendingMachineChemMb = 0L; } setChanged(); }
-            if (pulled > 0) {
-                pendingMachineCount -= pulled;
-                if (pendingMachineCount <= 0 && pendingMachineFluidMb <= 0 && pendingMachineChemMb <= 0L) {
-                    awaitingMachineOutput = false;
-                    pendingMachineOutput = ItemStack.EMPTY;
-                    pendingMachineCount = 0;
-                    progress = 0;
-                    statusCode = STATUS_IDLE;
-                }
-                setChanged();
+            if (pulledMb > 0) { pendingMachineFluidMb -= pulledMb; if (pendingMachineFluidMb <= 0) { pendingMachineFluid = FluidStack.EMPTY; pendingMachineFluidMb = 0; } setChanged(); }
+            if (pulled > 0) { pendingMachineCount -= pulled; if (pendingMachineCount <= 0) { pendingMachineOutput = ItemStack.EMPTY; pendingMachineCount = 0; } setChanged(); }
+            if (pendingMachineCount <= 0 && pendingMachineFluidMb <= 0 && pendingMachineChemMb <= 0L) {
+                awaitingMachineOutput = false; pendingMachineOutput = ItemStack.EMPTY; pendingMachineCount = 0;
+                pendingMachineFluid = FluidStack.EMPTY; pendingMachineFluidMb = 0;
+                pendingMachineChem = ChemicalAmount.EMPTY; pendingMachineChemMb = 0L;
+                progress = 0; statusCode = STATUS_IDLE; setChanged();
             }
             return;
         }
@@ -520,6 +654,8 @@ public class ProcessorBlockEntity extends BlockEntity implements MenuProvider {
                         for (FluidStack fReq : targetCard.condensedFluidInputs()) insertFluidIntoAdjacentMachine(serverLevel, fReq.copy());
                         if (!targetCard.condensedChemicalInputs().isEmpty() && net.neoforged.fml.ModList.get().isLoaded("mekanism")) for (ChemicalAmount cReq : targetCard.condensedChemicalInputs()) com.wizardon007.tomsdigitalstorage.mekanism.MekanismChemicalHelper.insertChemicalIntoAdjacentMachine(serverLevel, worldPosition, getMachineSearchOrder(), cReq.copy());
                         for (ItemStack cOut : targetCard.condensedOutputs()) addInFlightOutput(serverLevel, drives, connectors, cOut.copy());
+                        for (FluidStack fOut : targetCard.condensedFluidOutputs()) addInFlightFluid(serverLevel, drives, fOut.copy());
+                        for (ChemicalAmount cOut : targetCard.condensedChemicalOutputs()) addInFlightChemical(serverLevel, drives, cOut.copy());
                         totItems += targetCard.output().getCount();
                         if (!targetCard.condensedFluidOutputs().isEmpty()) totFluidMb += targetCard.condensedFluidOutputs().get(0).getAmount();
                         if (!targetCard.condensedChemicalOutputs().isEmpty()) totChemMb += targetCard.condensedChemicalOutputs().get(0).amount();
@@ -914,6 +1050,23 @@ public class ProcessorBlockEntity extends BlockEntity implements MenuProvider {
                 }
                 return visited;
                 }
+    private void transferNetworkEnergy(ServerLevel serverLevel) {
+        BlockPos targetPos = getPointedInventoryPos();
+        if (targetPos == null) return;
+        Direction facing = getBlockState().getValue(ProcessorBlock.FACING);
+        var targetEnergy = serverLevel.getCapability(net.neoforged.neoforge.capabilities.Capabilities.Energy.BLOCK, targetPos, facing.getOpposite());
+        if (targetEnergy == null) return;
+        int remaining = 32_000 << getOverclockCount();
+        ArrayList<NetworkEnergizerBlockEntity> energizers = new ArrayList<>();
+        StorageNetworkHelper.forEachConnectedBlockEntity(serverLevel, worldPosition, (lvl, be) -> {
+            if (be instanceof NetworkEnergizerBlockEntity e && e.getEnergyStored() > 0) energizers.add(e);
+        });
+        for (NetworkEnergizerBlockEntity e : energizers) {
+            if (remaining <= 0) break;
+            remaining -= net.neoforged.neoforge.transfer.energy.EnergyHandlerUtil.move(e.getEnergyHandler(), targetEnergy, remaining, null);
+        }
+    }
+
                 private ArrayList<DiskDriveBlockEntity> getConnectedDrives(ServerLevel serverLevel) {
                 ArrayList<DiskDriveBlockEntity> list = new ArrayList<>();
                 StorageNetworkHelper.forEachConnectedBlockEntity(serverLevel, worldPosition, (lvl, blockEntity) -> {
@@ -1256,7 +1409,16 @@ public class ProcessorBlockEntity extends BlockEntity implements MenuProvider {
                 protected void loadAdditional(@NotNull ValueInput input) {
                 super.loadAdditional(input);
                 input.child("Cards").ifPresent(cards::deserialize);
-                input.child("Upgrades").ifPresent(upgrades::deserialize);
+                input.child("Upgrades").ifPresent(upgIn -> {
+                    upgrades.deserialize(upgIn);
+                    if (upgrades.getSlots() < 3) {
+                        ItemStack s0 = upgrades.getSlots() > 0 ? upgrades.getStackInSlot(0).copy() : ItemStack.EMPTY;
+                        ItemStack s1 = upgrades.getSlots() > 1 ? upgrades.getStackInSlot(1).copy() : ItemStack.EMPTY;
+                        upgrades.setSize(3);
+                        upgrades.setStackInSlot(0, s0);
+                        upgrades.setStackInSlot(1, s1);
+                    }
+                });
                 enabled = input.getBooleanOr("Enabled", true);
                 waitForMachineOutput = input.getBooleanOr("WaitForMachineOutput", true);
         customName = input.getStringOr("CustomName", "");

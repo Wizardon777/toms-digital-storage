@@ -376,6 +376,18 @@ public class ModDataGen {
             .unlockedBy("has_fluid_housing", has(ModItems.FLUID_STORAGE_HOUSING.get()))
             .save(output);
         
+        // Processing Hopper
+        shaped(RecipeCategory.MISC, ModBlocks.PROCESSING_HOPPER.get())
+            .pattern(" C ")
+            .pattern("PHP")
+            .pattern(" R ")
+            .define('C', com.tom.storagemod.Content.invCableConnector.get())
+            .define('P', ItemTags.PLANKS)
+            .define('H', Items.HOPPER)
+            .define('R', Items.COMPARATOR)
+            .unlockedBy("has_hopper", has(Items.HOPPER))
+            .save(output);
+
         // Fluid Inventory Cable Connector
         shaped(RecipeCategory.MISC, ModBlocks.FLUID_CABLE_CONNECTOR.get())
             .pattern(" C ")
@@ -960,6 +972,21 @@ Identifier processorActiveModel = ModelTemplates.CUBE.createWithSuffix(
                         Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "item/fluid_inventory_cable_connector")
                     )
                 );
+                Identifier procHopperModel = Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/processing_hopper");
+        blockModels.blockStateOutput.accept(
+            BlockModelGenerators.createSimpleBlock(ModBlocks.PROCESSING_HOPPER.get(), BlockModelGenerators.plainVariant(procHopperModel))
+                .with(BlockModelGenerators.ROTATION_FACING)
+        );
+        itemModels.itemModelOutput.accept(
+            ModItems.PROCESSING_HOPPER_ITEM.get(),
+            net.minecraft.client.data.models.model.ItemModelUtils.plainModel(procHopperModel)
+        );
+                itemModels.itemModelOutput.accept(
+                    ModItems.PROCESSING_HOPPER_ITEM.get(),
+                    net.minecraft.client.data.models.model.ItemModelUtils.plainModel(
+                        Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "item/processing_hopper")
+                    )
+                );
 
             TextureMapping fluidTermTextures = new TextureMapping()
                     .put(TextureSlot.FRONT, new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(TomsDigitalStorageAddon.MOD_ID, "block/fluid_terminal_front")))
@@ -1089,6 +1116,8 @@ Identifier processorActiveModel = ModelTemplates.CUBE.createWithSuffix(
                             add("block.tomsdigitalstorage.chemical_sign", "Chemical Sign Link");
                     addBlock(ModBlocks.FLUID_HOPPER, "Fluid Inventory Hopper");
                     addBlock(ModBlocks.ADVANCED_HOPPER, "Advanced Inventory Hopper");
+                    addBlock(ModBlocks.PROCESSING_HOPPER, "Processing Hopper");
+                    add("config.jade.plugin_tomsdigitalstorage.processing_hopper", "Processing Hopper");
                     addBlock(ModBlocks.FLUID_CONNECTOR, "Fluid Inventory Connector");
                     addBlock(ModBlocks.FLUID_CABLE_CONNECTOR, "Fluid Inventory Cable Connector");
                     addBlock(ModBlocks.STOCK_KEEPER, "Stock Keeper");
@@ -1129,6 +1158,7 @@ Identifier processorActiveModel = ModelTemplates.CUBE.createWithSuffix(
                     dropSelf(ModBlocks.DISK_WORKBENCH.get());
                     dropSelf(ModBlocks.FLUID_HOPPER.get());
                     dropSelf(ModBlocks.ADVANCED_HOPPER.get());
+                    dropSelf(ModBlocks.PROCESSING_HOPPER.get());
             		dropSelf(ModBlocks.FLUID_CONNECTOR.get());
                            if (net.neoforged.fml.ModList.get().isLoaded("mekanism")) {
                                dropSelf(com.wizardon007.tomsdigitalstorage.mekanism.MekanismCompat.CHEMICAL_CONNECTOR.get());
@@ -1170,6 +1200,7 @@ Identifier processorActiveModel = ModelTemplates.CUBE.createWithSuffix(
             	            .add(ModBlocks.DISK_WORKBENCH.get())
             	            .add(ModBlocks.FLUID_HOPPER.get())
             .add(ModBlocks.ADVANCED_HOPPER.get())
+            .add(ModBlocks.PROCESSING_HOPPER.get())
             	            .add(ModBlocks.FLUID_CONNECTOR.get())
                                .add(com.wizardon007.tomsdigitalstorage.mekanism.MekanismCompat.CHEMICAL_CONNECTOR.get())
                                .add(com.wizardon007.tomsdigitalstorage.mekanism.MekanismCompat.CHEMICAL_HOPPER.get())
@@ -1193,6 +1224,7 @@ Identifier processorActiveModel = ModelTemplates.CUBE.createWithSuffix(
             	            .add(ModBlocks.DISK_WORKBENCH.get())
             	            .add(ModBlocks.FLUID_HOPPER.get())
             .add(ModBlocks.ADVANCED_HOPPER.get())
+            .add(ModBlocks.PROCESSING_HOPPER.get())
             	            .add(ModBlocks.FLUID_CONNECTOR.get())
                                .add(com.wizardon007.tomsdigitalstorage.mekanism.MekanismCompat.CHEMICAL_CONNECTOR.get())
                                .add(com.wizardon007.tomsdigitalstorage.mekanism.MekanismCompat.CHEMICAL_HOPPER.get())

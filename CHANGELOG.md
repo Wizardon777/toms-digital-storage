@@ -2,6 +2,17 @@
 
 All notable changes to **Tom's Digital Storage** are documented in this file.
 
+## - 2026-12-23
+### Added
+- **Network Energizer & Induction Card:** Added the **Network Energizer** block (powered by Forge Energy / FE) and **Induction Card** upgrade (crafted with Copper, Gold, Redstone, and Glowstone Dust) to supply energy directly to connected **Processors** and **Advanced Processors**, complete with **Jade** energy HUD readouts and live FE power status in the **`Net`** terminal overlay.
+- **Processing Hopper:** Added the **Processing Hopper** with a 3×3 item & fluid ghost filter grid, **Auto-Pull** and **Auto-Push** toggles, an **Overclock Upgrade** slot, and **Jade** HUD tooltips for streamlined machine automation.
+
+### Changed
+- **Major UI/UX Overhaul:** Unified all screens, terminal tabs (**Items / Fluids / Chemicals**, **Jobs**, **Proc**, **Net**), popups, scrollbars, and beveled slot panels with Tom's Simple Storage's native GUI aesthetic; streamlined active tab states, clean tooltip layering, native-styled search filtering, and consistent step-button controls across the **Stock Keeper**, **Handheld Programmer**, and **Processors**.
+- **Mekanism Chemical Terminal & Formatting:** Updated chemical quantities to display with `mB` / `B` / `kB` / `MB` units, added right-click (`1,000 mB`) and `Shift + Click` (`64,000 mB`) container filling/emptying in the **Chemicals** tab, and included chemical outputs in **`Proc`** search matching.
+- **Terminal Overlays (`Jobs`, `Proc`, `Net`):** Disabled re-pressing an already-active tab, added a hover tooltip to the **`Jobs`** tab, suppressed left-side terminal button tooltips while **`Jobs`**, **`Proc`**, or **`Net`** is open, matched the **`Proc`** search bar to the native terminal search box with a blinking `_` cursor, and filtered **`Proc`** search results to show only matching Punch Cards.
+- **Stock Keeper Amount Selector:** Added Programmer-style `-64 / -10 / -1 / +1 / +10 / +64` quick-adjust buttons to both **Keep in Network** and **Batch Size** in the Stock Keeper configuration popup and removed the duplicate background dim.
+
 ## - 2026-12-21
 ### Added
 - **Mekanism Chemical Storage & Transfer:** Added **1k–1024k & Creative Chemical Storage Disks**, **Chemical Storage Housing**, **Chemical Inventory Hopper** (with 3×3 ghost chemical filter grid, Whitelist/Blacklist toggle, Overclock upgrades, and JEI ghost drag-and-drop), **Chemical Inventory Connector**, **Chemical Inventory Cable Connector**, **Chemical Sign Link**, and the **Chemicals** Storage Terminal overlay.

@@ -72,6 +72,10 @@ public class ProcessorMenu extends AbstractContainerMenu {
             @Override public boolean mayPlace(@NotNull ItemStack s) { return s.getItem() instanceof ParallelUpgradeItem; }
             @Override public int getMaxStackSize() { return 4; }
         });
+        this.addSlot(new ResourceHandlerSlot(be.getUpgrades(), be.getUpgrades()::set, 2, 148, 62) {
+            @Override public boolean mayPlace(@NotNull ItemStack s) { return s.getItem() instanceof InductionCardItem; }
+            @Override public int getMaxStackSize() { return 1; }
+        });
 
         // Player Inventory
         for (int r = 0; r < 3; r++) {
@@ -110,7 +114,7 @@ public class ProcessorMenu extends AbstractContainerMenu {
         ItemStack copy = stack.copy();
         int cardSlots = getCardSlotCount();
         int upgradeSlot = cardSlots;
-        int invStart = cardSlots + 2;
+        int invStart = cardSlots + 3;
         int invEnd = invStart + 36;
 
         if (index < invStart) {
@@ -121,6 +125,8 @@ public class ProcessorMenu extends AbstractContainerMenu {
             if (!this.moveItemStackTo(stack, upgradeSlot, upgradeSlot + 1, false)) return ItemStack.EMPTY;
         } else if (stack.getItem() instanceof ParallelUpgradeItem) {
             if (!this.moveItemStackTo(stack, upgradeSlot + 1, upgradeSlot + 2, false)) return ItemStack.EMPTY;
+        } else if (stack.getItem() instanceof InductionCardItem) {
+            if (!this.moveItemStackTo(stack, upgradeSlot + 2, upgradeSlot + 3, false)) return ItemStack.EMPTY;
         } else {
             return ItemStack.EMPTY;
         }

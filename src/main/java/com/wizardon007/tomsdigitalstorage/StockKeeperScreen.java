@@ -73,17 +73,17 @@ public class StockKeeperScreen extends AbstractContainerScreen<StockKeeperMenu> 
     protected void init() {
         super.init();
 
-        int mw = 196;
-        int mh = 152;
+        int mw = 212;
+        int mh = 186;
         int mx = (this.width - mw) / 2;
         int my = (this.height - mh) / 2;
 
-        this.targetBox = new EditBox(this.font, mx + 12, my + 44, 172, 16, Component.literal("Target Amount"));
+        this.targetBox = new EditBox(this.font, mx + 7, my + 39, 198, 16, Component.literal("Target Amount"));
         this.targetBox.setMaxLength(11);
         this.targetBox.setFilter(s -> s.isEmpty() || s.chars().allMatch(Character::isDigit));
         this.addRenderableWidget(this.targetBox);
 
-        this.batchBox = new EditBox(this.font, mx + 12, my + 75, 172, 16, Component.literal("Batch Size"));
+        this.batchBox = new EditBox(this.font, mx + 7, my + 90, 198, 16, Component.literal("Batch Size"));
         this.batchBox.setMaxLength(8);
         this.batchBox.setFilter(s -> s.isEmpty() || s.chars().allMatch(Character::isDigit));
         this.addRenderableWidget(this.batchBox);
@@ -91,15 +91,15 @@ public class StockKeeperScreen extends AbstractContainerScreen<StockKeeperMenu> 
         this.toggleBtn = Button.builder(Component.literal("Status: OFF"), _ -> {
             this.modalEnabled = !this.modalEnabled;
             updateToggleLabel();
-        }).bounds(mx + 12, my + 112, 82, 16).build();
+        }).bounds(mx + 7, my + 162, 86, 16).build();
         this.addRenderableWidget(this.toggleBtn);
 
         this.saveBtn = Button.builder(Component.literal("Save"), _ -> saveModal())
-            .bounds(mx + 100, my + 112, 40, 16).build();
+            .bounds(mx + 101, my + 162, 48, 16).build();
         this.addRenderableWidget(this.saveBtn);
 
         this.cancelBtn = Button.builder(Component.literal("Cancel"), _ -> closeModal())
-            .bounds(mx + 144, my + 112, 40, 16).build();
+            .bounds(mx + 153, my + 162, 52, 16).build();
         this.addRenderableWidget(this.cancelBtn);
 
         setModalVisible(false);
@@ -181,9 +181,32 @@ public class StockKeeperScreen extends AbstractContainerScreen<StockKeeperMenu> 
         return super.keyPressed(event);
     }
 
+    private void adjustTarget(long delta) {
+        long cur = 1L;
+        try { if (!this.targetBox.getValue().isEmpty()) cur = Long.parseLong(this.targetBox.getValue()); } catch (NumberFormatException ignored) {}
+        this.targetBox.setValue(String.valueOf(Math.max(1L, cur + delta)));
+    }
+
+    private void adjustBatch(int delta) {
+        int cur = 1;
+        try { if (!this.batchBox.getValue().isEmpty()) cur = Integer.parseInt(this.batchBox.getValue()); } catch (NumberFormatException ignored) {}
+        this.batchBox.setValue(String.valueOf(Math.max(1, cur + delta)));
+    }
+
     @Override
     public boolean mouseClicked(@NotNull MouseButtonEvent event, boolean doubleClick) {
         if (this.modalOpen) {
+            if (event.button() == 0) {
+                int mw = 212, mh = 186, mx = (this.width - mw) / 2, my = (this.height - mh) / 2;
+                int[] deltas = {-64, -10, -1, 1, 10, 64};
+                int[] xs = {mx + 7, mx + 43, mx + 79, mx + 108, mx + 137, mx + 173};
+                int[] ws = {34, 34, 27, 27, 34, 32};
+                double px = event.x(), py = event.y();
+                for (int i = 0; i < 6; i++) {
+                    if (px >= xs[i] && px < xs[i] + ws[i] && py >= my + 58 && py < my + 74) { adjustTarget(deltas[i]); return true; }
+                    if (px >= xs[i] && px < xs[i] + ws[i] && py >= my + 109 && py < my + 125) { adjustBatch(deltas[i]); return true; }
+                }
+            }
             return super.mouseClicked(event, doubleClick);
         }
 
@@ -315,36 +338,26 @@ break;
 }
 private void renderConfigModal(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
 StockKeeperSyncPayload.SlotSnapshot snap = getSlotSnapshot(this.modalSlot);
-int mw = 196;
-int mh = 152;
-int mx = (this.width - mw) / 2;
-int my = (this.height - mh) / 2;
-// Dim background
-graphics.fill(0, 0, this.width, this.height, 0xAA000000);
-// Modal panel (unified mod light-grey beveled style)
-graphics.fill(mx - 2, my - 2, mx + mw + 2, my + mh + 2, 0xFF000000);
-graphics.fill(mx - 1, my - 1, mx + mw + 1, my + mh + 1, 0xFFC6C6C6);
-graphics.fill(mx - 1, my - 1, mx + mw, my, 0xFFFFFFFF);
-graphics.fill(mx - 1, my - 1, mx, my + mh, 0xFFFFFFFF);
-graphics.fill(mx, my + mh, mx + mw + 1, my + mh + 1, 0xFF555555);
-graphics.fill(mx + mw, my, mx + mw + 1, my + mh + 1, 0xFF555555);
-// Header: Recessed slot box + Ghost item/fluid icon + name
-drawSlotBox(graphics, mx + 11, my + 7);
+int mw = 212, mh = 186, mx = (this.width - mw) / 2, my = (this.height - mh) / 2;
+ModGuiHelper.drawRoundedPanel(graphics, mx, my, mw, mh);
+
+drawSlotBox(graphics, mx + 7, my + 6);
 if (!snap.isEmpty()) {
 if (snap.isFluid()) {
-renderFluidIcon(graphics, snap.fluid(), mx + 12, my + 8);
-graphics.text(this.font, snap.fluid().getHoverName(), mx + 33, my + 12, 0xFF404040, false);
+renderFluidIcon(graphics, snap.fluid(), mx + 8, my + 7);
+graphics.text(this.font, snap.fluid().getHoverName(), mx + 29, my + 11, 0xFF404040, false);
 } else {
-graphics.item(snap.item(), mx + 12, my + 8);
-graphics.text(this.font, snap.item().getHoverName(), mx + 33, my + 12, 0xFF404040, false);
+graphics.item(snap.item(), mx + 8, my + 7);
+graphics.text(this.font, snap.item().getHoverName(), mx + 29, my + 11, 0xFF404040, false);
 }
 }
-// C1 label: Keep in Network
 String unitSuffix = snap.isFluid() ? " (mB)" : " (items)";
-graphics.text(this.font, Component.literal("Keep in Network" + unitSuffix), mx + 12, my + 33, 0xFF404040, false);
-// C2 label: Batch Size
-graphics.text(this.font, Component.literal("Batch Size" + unitSuffix), mx + 12, my + 64, 0xFF404040, false);
-// C3: Status / Error details (high-contrast on 0xFFC6C6C6)
+graphics.text(this.font, Component.literal("Keep in Network" + unitSuffix), mx + 7, my + 28, 0xFF404040, false);
+drawStepRow(graphics, mx, my + 58, mouseX, mouseY);
+
+graphics.text(this.font, Component.literal("Batch Size" + unitSuffix), mx + 7, my + 79, 0xFF404040, false);
+drawStepRow(graphics, mx, my + 109, mouseX, mouseY);
+
 int statusColor = switch (snap.status()) {
 case StockKeeperBlockEntity.STATUS_PROCESSING -> 0xFF007A1F;
 case StockKeeperBlockEntity.STATUS_MISSING_ITEMS, StockKeeperBlockEntity.STATUS_OFFLINE -> 0xFFB81D13;
@@ -354,16 +367,32 @@ default -> 0xFF555555;
 String detail = snap.errorDetail() == null || snap.errorDetail().isEmpty()
 ? (this.modalEnabled ? "Ready" : "Disabled (toggle ON to activate)")
 : snap.errorDetail();
-if (this.font.width(detail) > mw - 24) {
-detail = this.font.plainSubstrByWidth(detail, mw - 30) + "...";
-}
-graphics.text(this.font, Component.literal(detail), mx + 12, my + 97, statusColor, false);
-// Re-render modal widgets above dimmed backdrop
+if (this.font.width(detail) > mw - 14) detail = this.font.plainSubstrByWidth(detail, mw - 20) + "...";
+graphics.text(this.font, Component.literal(detail), mx + 7, my + 131, statusColor, false);
+
 this.targetBox.extractRenderState(graphics, mouseX, mouseY, 0);
 this.batchBox.extractRenderState(graphics, mouseX, mouseY, 0);
 this.toggleBtn.extractRenderState(graphics, mouseX, mouseY, 0);
 this.saveBtn.extractRenderState(graphics, mouseX, mouseY, 0);
 this.cancelBtn.extractRenderState(graphics, mouseX, mouseY, 0);
+}
+
+private void drawStepRow(GuiGraphicsExtractor graphics, int mx, int y, int mouseX, int mouseY) {
+String[] labels = {"-64", "-10", "-1", "+1", "+10", "+64"};
+int[] xs = {mx + 7, mx + 43, mx + 79, mx + 108, mx + 137, mx + 173};
+int[] ws = {34, 34, 27, 27, 34, 32};
+for (int i = 0; i < 6; i++) {
+int x = xs[i], w = ws[i], h = 16;
+boolean hov = mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + h;
+int fill = hov ? 0xFF8B8B8B : 0xFF757575;
+graphics.fill(x, y, x + w, y + h, 0xFF000000);
+graphics.fill(x + 1, y + 1, x + w - 1, y + h - 1, fill);
+graphics.fill(x + 1, y + 1, x + w - 2, y + 2, 0xFFAFAFAF);
+graphics.fill(x + 1, y + 1, x + 2, y + h - 2, 0xFFAFAFAF);
+graphics.fill(x + 1, y + h - 2, x + w - 1, y + h - 1, 0xFF454545);
+graphics.fill(x + w - 2, y + 1, x + w - 1, y + h - 1, 0xFF454545);
+graphics.text(this.font, Component.literal(labels[i]), x + (w - this.font.width(labels[i])) / 2, y + 4, 0xFFFFFFFF, true);
+}
 }
 @Override
 protected void extractLabels(@NotNull GuiGraphicsExtractor graphics, int mouseX, int mouseY) {

@@ -74,6 +74,8 @@ public class ModBlockEntities {
     	    BLOCK_ENTITIES.register("fluid_inventory_hopper",
     	        () -> new BlockEntityType<>(FluidHopperBlockEntity::new, ModBlocks.FLUID_HOPPER.get()));
 
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ProcessingHopperBlockEntity>> PROCESSING_HOPPER = BLOCK_ENTITIES.register("processing_hopper", () -> new BlockEntityType<>(ProcessingHopperBlockEntity::new, ModBlocks.PROCESSING_HOPPER.get()));
+
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<AdvancedHopperBlockEntity>> ADVANCED_HOPPER = BLOCK_ENTITIES.register("advanced_inventory_hopper", () -> new BlockEntityType<>(AdvancedHopperBlockEntity::new, ModBlocks.ADVANCED_HOPPER.get()));
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<FluidConnectorBlockEntity>> FLUID_CONNECTOR =
@@ -83,6 +85,9 @@ public class ModBlockEntities {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<FluidCableConnectorBlockEntity>> FLUID_CABLE_CONNECTOR =
     	    BLOCK_ENTITIES.register("fluid_inventory_cable_connector",
     	        () -> new BlockEntityType<>(FluidCableConnectorBlockEntity::new, ModBlocks.FLUID_CABLE_CONNECTOR.get()));
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<NetworkEnergizerBlockEntity>> NETWORK_ENERGIZER =
+        BLOCK_ENTITIES.register("network_energizer", () -> new BlockEntityType<>(NetworkEnergizerBlockEntity::new, Set.of(ModBlocks.NETWORK_ENERGIZER.get())));
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<XpStorageUnitBlockEntity>> XP_STORAGE_UNIT =
         BLOCK_ENTITIES.register("xp_storage_unit", () -> new BlockEntityType<>(
