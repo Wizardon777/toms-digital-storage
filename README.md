@@ -1,11 +1,11 @@
 # Tom's Digital Storage
 
-[![Minecraft](https://shields.io)](https://minecraft.net)
-[![NeoForge](https://shields.io)](https://neoforged.net)
-[![License](https://shields.io)](TEMPLATE_LICENSE.txt)
-[![CurseForge](https://shields.io)](https://www.curseforge.com/minecraft/mc-mods/toms-digital-storage)
-[![Modrinth](https://shields.io)](https://modrinth.com/mod/toms-digital-storage)
-[![GitHub Release](https://shields.io)](https://github.com)
+[![Minecraft](https://img.shields.io/badge/Minecraft-26.1.2-4CAF50?style=flat-square&logo=minecraft&logoColor=white)](https://minecraft.net)
+[![NeoForge](https://img.shields.io/badge/NeoForge-26.1.2.15-E67E22?style=flat-square)](https://neoforged.net)
+[![License](https://img.shields.io/badge/License-MIT-0288D1?style=flat-square)](TEMPLATE_LICENSE.txt)
+[![CurseForge](https://img.shields.io/curseforge/dt/1831476?style=flat-square&logo=curseforge&logoColor=white&label=CurseForge&color=F16436)](https://www.curseforge.com/minecraft/mc-mods/toms-digital-storage)
+[![Modrinth](https://img.shields.io/modrinth/dt/toms-digital-storage?style=flat-square&logo=modrinth&logoColor=white&label=Modrinth&color=1BD96A)](https://modrinth.com/mod/toms-digital-storage)
+[![GitHub Release](https://img.shields.io/github/v/release/Wizardon777/toms-digital-storage?style=flat-square&logo=github&label=Release&color=0288D1)](https://github.com/Wizardon777/toms-digital-storage/releases)
 
 A digital item and fluid storage addon for **Tom's Simple Storage Mod** on **Minecraft 26.1.2 (NeoForge)**.
 
