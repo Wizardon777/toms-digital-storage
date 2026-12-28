@@ -1,5 +1,12 @@
 # Tom's Digital Storage
 
+[![Minecraft](https://shields.io)](https://minecraft.net)
+[![NeoForge](https://shields.io)](https://neoforged.net)
+[![License](https://shields.io)](TEMPLATE_LICENSE.txt)
+[![CurseForge](https://shields.io)](https://www.curseforge.com/minecraft/mc-mods/toms-digital-storage)
+[![Modrinth](https://shields.io)](https://modrinth.com/mod/toms-digital-storage)
+[![GitHub Release](https://shields.io)](https://github.com)
+
 A digital item and fluid storage addon for **Tom's Simple Storage Mod** on **Minecraft 26.1.2 (NeoForge)**.
 
 ## Overview
