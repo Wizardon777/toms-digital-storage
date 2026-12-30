@@ -46,6 +46,10 @@ import net.neoforged.neoforge.transfer.item.ItemResource;
 import net.neoforged.neoforge.transfer.transaction.Transaction;
 
 public class ProcessorBlockEntity extends BlockEntity implements MenuProvider {
+    private static final boolean MEKANISM_LOADED = net.neoforged.fml.ModList.get().isLoaded("mekanism");
+    private long cachedNetTick = Long.MIN_VALUE;
+    private ArrayList<DiskDriveBlockEntity> cachedDrives = new ArrayList<>();
+    private ArrayList<IInventoryAccess> cachedConnectors = new ArrayList<>();
     public static final int STATUS_IDLE = 0;
     public static final int STATUS_OFFLINE = 1;
     public static final int STATUS_NO_CARDS = 2;
@@ -551,9 +555,9 @@ public class ProcessorBlockEntity extends BlockEntity implements MenuProvider {
 
         if (hasInductionCard()) { transferNetworkEnergy(serverLevel); }
         boolean hasAnyCard = !getEncodedCards().isEmpty();
-        if (!hasAnyCard && jobQueue.isEmpty() && !awaitingMachineOutput && inFlightOutputs.isEmpty() && inFlightFluids.isEmpty() && inFlightChemicals.isEmpty()) {
+        if (jobQueue.isEmpty() && !awaitingMachineOutput && inFlightOutputs.isEmpty() && inFlightFluids.isEmpty() && inFlightChemicals.isEmpty()) {
             progress = 0;
-            statusCode = STATUS_NO_CARDS;
+            statusCode = hasAnyCard ? STATUS_IDLE : STATUS_NO_CARDS;
             setActiveLight(serverLevel, false);
             return;
         }
@@ -568,7 +572,7 @@ public class ProcessorBlockEntity extends BlockEntity implements MenuProvider {
             statusCode = STATUS_CRAFTING;
             int pulled = !pendingMachineOutput.isEmpty() ? pullFromAdjacentMachine(serverLevel, drives, connectors, pendingMachineOutput, pendingMachineCount) : 0;
             int pulledMb = !pendingMachineFluid.isEmpty() ? pullFluidFromAdjacentMachine(serverLevel, drives, pendingMachineFluid, pendingMachineFluidMb) : 0;
-            long pulledChem = (!pendingMachineChem.isEmpty() && net.neoforged.fml.ModList.get().isLoaded("mekanism")) ? com.wizardon007.tomsdigitalstorage.mekanism.MekanismChemicalHelper.pullChemicalFromAdjacentMachine(serverLevel, worldPosition, getMachineSearchOrder(), pendingMachineChem.getIdentifier(), pendingMachineChemMb) : 0L;
+            long pulledChem = (!pendingMachineChem.isEmpty() && MEKANISM_LOADED) ? com.wizardon007.tomsdigitalstorage.mekanism.MekanismChemicalHelper.pullChemicalFromAdjacentMachine(serverLevel, worldPosition, getMachineSearchOrder(), pendingMachineChem.getIdentifier(), pendingMachineChemMb) : 0L;
             if (pulledChem > 0L) { pendingMachineChemMb -= pulledChem; if (pendingMachineChemMb <= 0L) { pendingMachineChem = ChemicalAmount.EMPTY; pendingMachineChemMb = 0L; } setChanged(); }
             if (pulledMb > 0) { pendingMachineFluidMb -= pulledMb; if (pendingMachineFluidMb <= 0) { pendingMachineFluid = FluidStack.EMPTY; pendingMachineFluidMb = 0; } setChanged(); }
             if (pulled > 0) { pendingMachineCount -= pulled; if (pendingMachineCount <= 0) { pendingMachineOutput = ItemStack.EMPTY; pendingMachineCount = 0; } setChanged(); }
@@ -597,7 +601,7 @@ public class ProcessorBlockEntity extends BlockEntity implements MenuProvider {
                 continue;
             }
             if (c.processing()) {
-                if ((!c.condensedInputs().isEmpty() && !canInsertAllIntoMachine(serverLevel, c.condensedInputs())) || !canInsertAllFluidsIntoMachine(serverLevel, c.condensedFluidInputs()) || (!c.condensedChemicalInputs().isEmpty() && (!net.neoforged.fml.ModList.get().isLoaded("mekanism") || !com.wizardon007.tomsdigitalstorage.mekanism.MekanismChemicalHelper.canInsertAllChemicalsIntoMachine(serverLevel, worldPosition, getMachineSearchOrder(), c.condensedChemicalInputs())))) {
+                if ((!c.condensedInputs().isEmpty() && !canInsertAllIntoMachine(serverLevel, c.condensedInputs())) || !canInsertAllFluidsIntoMachine(serverLevel, c.condensedFluidInputs()) || (!c.condensedChemicalInputs().isEmpty() && (!MEKANISM_LOADED || !com.wizardon007.tomsdigitalstorage.mekanism.MekanismChemicalHelper.canInsertAllChemicalsIntoMachine(serverLevel, worldPosition, getMachineSearchOrder(), c.condensedChemicalInputs())))) {
                     if (i == 0) fallbackStatus = STATUS_NO_MACHINE;
                     continue;
                 }
@@ -647,12 +651,12 @@ public class ProcessorBlockEntity extends BlockEntity implements MenuProvider {
                     int totItems = 0, totFluidMb = 0; long totChemMb = 0L;
                     while (done < maxBatches && !jobQueue.isEmpty()) {
                         ArrayList<ItemStack> condensed = targetCard.condensedInputs();
-                        if ((!condensed.isEmpty() && !canInsertAllIntoMachine(serverLevel, condensed)) || !canInsertAllFluidsIntoMachine(serverLevel, targetCard.condensedFluidInputs()) || (!targetCard.condensedChemicalInputs().isEmpty() && (!net.neoforged.fml.ModList.get().isLoaded("mekanism") || !com.wizardon007.tomsdigitalstorage.mekanism.MekanismChemicalHelper.canInsertAllChemicalsIntoMachine(serverLevel, worldPosition, getMachineSearchOrder(), targetCard.condensedChemicalInputs())))) { if (done == 0) statusCode = STATUS_NO_MACHINE; break; }
+                        if ((!condensed.isEmpty() && !canInsertAllIntoMachine(serverLevel, condensed)) || !canInsertAllFluidsIntoMachine(serverLevel, targetCard.condensedFluidInputs()) || (!targetCard.condensedChemicalInputs().isEmpty() && (!MEKANISM_LOADED || !com.wizardon007.tomsdigitalstorage.mekanism.MekanismChemicalHelper.canInsertAllChemicalsIntoMachine(serverLevel, worldPosition, getMachineSearchOrder(), targetCard.condensedChemicalInputs())))) { if (done == 0) statusCode = STATUS_NO_MACHINE; break; }
                         List<ItemStack> consumed = consumeInputsCollecting(serverLevel, drives, connectors, targetCard);
                         if (consumed == null) { if (done == 0) statusCode = STATUS_MISSING_ITEMS; break; }
                         for (ItemStack actual : consumed) insertIntoAdjacentMachine(serverLevel, actual);
                         for (FluidStack fReq : targetCard.condensedFluidInputs()) insertFluidIntoAdjacentMachine(serverLevel, fReq.copy());
-                        if (!targetCard.condensedChemicalInputs().isEmpty() && net.neoforged.fml.ModList.get().isLoaded("mekanism")) for (ChemicalAmount cReq : targetCard.condensedChemicalInputs()) com.wizardon007.tomsdigitalstorage.mekanism.MekanismChemicalHelper.insertChemicalIntoAdjacentMachine(serverLevel, worldPosition, getMachineSearchOrder(), cReq.copy());
+                        if (!targetCard.condensedChemicalInputs().isEmpty() && MEKANISM_LOADED) for (ChemicalAmount cReq : targetCard.condensedChemicalInputs()) com.wizardon007.tomsdigitalstorage.mekanism.MekanismChemicalHelper.insertChemicalIntoAdjacentMachine(serverLevel, worldPosition, getMachineSearchOrder(), cReq.copy());
                         for (ItemStack cOut : targetCard.condensedOutputs()) addInFlightOutput(serverLevel, drives, connectors, cOut.copy());
                         for (FluidStack fOut : targetCard.condensedFluidOutputs()) addInFlightFluid(serverLevel, drives, fOut.copy());
                         for (ChemicalAmount cOut : targetCard.condensedChemicalOutputs()) addInFlightChemical(serverLevel, drives, cOut.copy());
@@ -909,7 +913,7 @@ public class ProcessorBlockEntity extends BlockEntity implements MenuProvider {
         for (FluidStack fReq : card.condensedFluidInputs()) {
             if (countFluidInNetwork(serverLevel, drives, fReq) < (long) fReq.getAmount() * batches) return false;
         }
-        if (!card.condensedChemicalInputs().isEmpty()) { if (!net.neoforged.fml.ModList.get().isLoaded("mekanism")) return false; for (ChemicalAmount cReq : card.condensedChemicalInputs()) if (com.wizardon007.tomsdigitalstorage.mekanism.MekanismChemicalHelper.countChemicalInNetwork(serverLevel, worldPosition, cReq.getIdentifier()) < cReq.amount() * batches) return false; }
+        if (!card.condensedChemicalInputs().isEmpty()) { if (!MEKANISM_LOADED) return false; for (ChemicalAmount cReq : card.condensedChemicalInputs()) if (com.wizardon007.tomsdigitalstorage.mekanism.MekanismChemicalHelper.countChemicalInNetwork(serverLevel, worldPosition, cReq.getIdentifier()) < cReq.amount() * batches) return false; }
         long emptyBuckets = countInNetwork(drives, connectors, new ItemStack(Items.BUCKET));
         for (PunchCardData.TaggedIngredient ti : card.condensedTaggedInputs()) {
             ItemStack req = ti.template();
@@ -931,7 +935,7 @@ public class ProcessorBlockEntity extends BlockEntity implements MenuProvider {
         for (FluidStack fReq : card.condensedFluidInputs()) {
             if (countFluidInNetwork(serverLevel, drives, fReq) < fReq.getAmount()) return false;
         }
-        if (!card.condensedChemicalInputs().isEmpty()) { if (!net.neoforged.fml.ModList.get().isLoaded("mekanism")) return false; for (ChemicalAmount cReq : card.condensedChemicalInputs()) if (com.wizardon007.tomsdigitalstorage.mekanism.MekanismChemicalHelper.countChemicalInNetwork(serverLevel, worldPosition, cReq.getIdentifier()) < cReq.amount()) return false; }
+        if (!card.condensedChemicalInputs().isEmpty()) { if (!MEKANISM_LOADED) return false; for (ChemicalAmount cReq : card.condensedChemicalInputs()) if (com.wizardon007.tomsdigitalstorage.mekanism.MekanismChemicalHelper.countChemicalInNetwork(serverLevel, worldPosition, cReq.getIdentifier()) < cReq.amount()) return false; }
         long emptyBuckets = countInNetwork(drives, connectors, new ItemStack(Items.BUCKET));
         for (PunchCardData.TaggedIngredient ti : card.condensedTaggedInputs()) {
             ItemStack req = ti.template();
@@ -952,7 +956,7 @@ public class ProcessorBlockEntity extends BlockEntity implements MenuProvider {
         for (FluidStack fReq : card.condensedFluidInputs()) {
             extractFluidFromNetwork(serverLevel, drives, fReq, fReq.getAmount());
         }
-        if (!card.condensedChemicalInputs().isEmpty() && net.neoforged.fml.ModList.get().isLoaded("mekanism")) for (ChemicalAmount cReq : card.condensedChemicalInputs()) com.wizardon007.tomsdigitalstorage.mekanism.MekanismChemicalHelper.consumeChemicalInNetwork(serverLevel, worldPosition, cReq.getIdentifier(), cReq.amount());
+        if (!card.condensedChemicalInputs().isEmpty() && MEKANISM_LOADED) for (ChemicalAmount cReq : card.condensedChemicalInputs()) com.wizardon007.tomsdigitalstorage.mekanism.MekanismChemicalHelper.consumeChemicalInNetwork(serverLevel, worldPosition, cReq.getIdentifier(), cReq.amount());
         List<ItemStack> collected = new ArrayList<>();
         for (PunchCardData.TaggedIngredient ti : card.condensedTaggedInputs()) {
             ItemStack req = ti.template();
@@ -977,7 +981,7 @@ public class ProcessorBlockEntity extends BlockEntity implements MenuProvider {
         for (FluidStack fReq : card.condensedFluidInputs()) {
             extractFluidFromNetwork(serverLevel, drives, fReq, fReq.getAmount());
         }
-        if (!card.condensedChemicalInputs().isEmpty() && net.neoforged.fml.ModList.get().isLoaded("mekanism")) for (ChemicalAmount cReq : card.condensedChemicalInputs()) com.wizardon007.tomsdigitalstorage.mekanism.MekanismChemicalHelper.consumeChemicalInNetwork(serverLevel, worldPosition, cReq.getIdentifier(), cReq.amount());
+        if (!card.condensedChemicalInputs().isEmpty() && MEKANISM_LOADED) for (ChemicalAmount cReq : card.condensedChemicalInputs()) com.wizardon007.tomsdigitalstorage.mekanism.MekanismChemicalHelper.consumeChemicalInNetwork(serverLevel, worldPosition, cReq.getIdentifier(), cReq.amount());
         for (PunchCardData.TaggedIngredient ti : card.condensedTaggedInputs()) {
             ItemStack req = ti.template();
             long have = countInNetworkMatching(drives, connectors, req, card.allowTagSubstitution(), ti.tagId());
@@ -1063,33 +1067,43 @@ public class ProcessorBlockEntity extends BlockEntity implements MenuProvider {
         });
         for (NetworkEnergizerBlockEntity e : energizers) {
             if (remaining <= 0) break;
-            remaining -= net.neoforged.neoforge.transfer.energy.EnergyHandlerUtil.move(e.getEnergyHandler(), targetEnergy, remaining, null);
+            int moved = net.neoforged.neoforge.transfer.energy.EnergyHandlerUtil.move(e.getInternalEnergyHandler(), targetEnergy, remaining, null);
+            if (moved > 0) {
+                e.recordCommittedExtraction(moved);
+                remaining -= moved;
+            }
         }
     }
 
+                private void refreshPerTickNetworkCache(ServerLevel serverLevel) {
+                    long now = serverLevel.getGameTime();
+                    if (now == cachedNetTick) return;
+                    cachedNetTick = now;
+                    ArrayList<DiskDriveBlockEntity> drives = new ArrayList<>();
+                    ArrayList<IInventoryAccess> connectors = new ArrayList<>();
+                    var seenAccess = Collections.newSetFromMap(new IdentityHashMap<IInventoryAccess, Boolean>());
+                    StorageNetworkHelper.forEachConnectedBlockEntity(serverLevel, worldPosition, (lvl, blockEntity) -> {
+                        if (blockEntity instanceof DiskDriveBlockEntity drive) {
+                            drives.add(drive);
+                        } else if (blockEntity instanceof IInventoryConnector conn) {
+                            for (IInventoryAccess access : conn.getConnectedInventories()) {
+                                if (seenAccess.add(access)) connectors.add(access);
+                            }
+                        }
+                    });
+                    drives.sort(Comparator.comparing(DiskDriveBlockEntity::getPriority).reversed());
+                    cachedDrives = drives;
+                    cachedConnectors = connectors;
+                }
+
                 private ArrayList<DiskDriveBlockEntity> getConnectedDrives(ServerLevel serverLevel) {
-                ArrayList<DiskDriveBlockEntity> list = new ArrayList<>();
-                StorageNetworkHelper.forEachConnectedBlockEntity(serverLevel, worldPosition, (lvl, blockEntity) -> {
-                if (blockEntity instanceof DiskDriveBlockEntity drive) {
-                list.add(drive);
+                    refreshPerTickNetworkCache(serverLevel);
+                    return cachedDrives;
                 }
-                });
-                list.sort(Comparator.comparing(DiskDriveBlockEntity::getPriority).reversed());
-                return list;
-                }
+
                 private ArrayList<IInventoryAccess> getConnectedConnectors(ServerLevel serverLevel) {
-                ArrayList<IInventoryAccess> list = new ArrayList<>();
-                var seenAccess = Collections.newSetFromMap(new IdentityHashMap<IInventoryAccess, Boolean>());
-                StorageNetworkHelper.forEachConnectedBlockEntity(serverLevel, worldPosition, (lvl, blockEntity) -> {
-                if (blockEntity instanceof IInventoryConnector conn) {
-                for (IInventoryAccess access : conn.getConnectedInventories()) {
-                if (seenAccess.add(access)) {
-                list.add(access);
-                }
-                }
-                }
-                });
-                return list;
+                    refreshPerTickNetworkCache(serverLevel);
+                    return cachedConnectors;
                 }
                 private long countInNetworkMatching(ArrayList<DiskDriveBlockEntity> drives, ArrayList<IInventoryAccess> connectors, ItemStack target, boolean allowTagSubst, String specificTagId) {
         if (!allowTagSubst) return countInNetwork(drives, connectors, target);

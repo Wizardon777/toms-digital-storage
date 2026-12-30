@@ -78,9 +78,22 @@ public class TomsTerminalFluidOverlay {
         return "";
     }
 
+    private static List<FluidNetworkSyncPayload.FluidEntryData> lastFluidSource = null;
+    private static List<com.wizardon007.tomsdigitalstorage.NetworkCraftingPayload.CraftablePatternData> lastFluidPatternsSource = null;
+    private static String lastFluidQuery = null;
+    private static List<FluidNetworkSyncPayload.FluidEntryData> cachedMergedFluids = List.of();
+
     private static List<FluidNetworkSyncPayload.FluidEntryData> getMergedAndFilteredFluids(AbstractStorageTerminalScreen<?> screen) {
+        String query = getSearchQuery(screen);
+        List<com.wizardon007.tomsdigitalstorage.NetworkCraftingPayload.CraftablePatternData> curPatterns = TomsTerminalCraftingOverlay.getPatterns();
+        if (lastFluidSource == clientFluids && lastFluidPatternsSource == curPatterns && java.util.Objects.equals(lastFluidQuery, query)) {
+            return cachedMergedFluids;
+        }
+        lastFluidSource = clientFluids;
+        lastFluidPatternsSource = curPatterns;
+        lastFluidQuery = query;
         List<FluidNetworkSyncPayload.FluidEntryData> combined = new ArrayList<>(clientFluids);
-        for (NetworkCraftingPayload.CraftablePatternData p : TomsTerminalCraftingOverlay.getPatterns()) {
+        for (com.wizardon007.tomsdigitalstorage.NetworkCraftingPayload.CraftablePatternData p : TomsTerminalCraftingOverlay.getPatterns()) {
             if (!p.isFluidPattern()) continue;
             int fid = BuiltInRegistries.FLUID.getId(p.fluidOutput().getFluid());
             if (fid <= 0) continue;
@@ -90,11 +103,10 @@ public class TomsTerminalFluidOverlay {
             }
             if (!exists) combined.add(new FluidNetworkSyncPayload.FluidEntryData(fid, 0L));
         }
-        String query = getSearchQuery(screen);
-        if (query.isEmpty()) return combined;
+        if (query.isEmpty()) { cachedMergedFluids = java.util.Collections.unmodifiableList(combined); return cachedMergedFluids; }
         boolean modSearch = query.startsWith("@");
         String term = modSearch ? query.substring(1).trim() : query;
-        if (term.isEmpty()) return combined;
+        if (term.isEmpty()) { cachedMergedFluids = java.util.Collections.unmodifiableList(combined); return cachedMergedFluids; }
         List<FluidNetworkSyncPayload.FluidEntryData> filtered = new ArrayList<>();
         for (FluidNetworkSyncPayload.FluidEntryData entry : combined) {
             Fluid fluid = BuiltInRegistries.FLUID.byId(entry.fluidId());
@@ -108,7 +120,8 @@ public class TomsTerminalFluidOverlay {
                 if (displayName.contains(term) || path.contains(term)) filtered.add(entry);
             }
         }
-        return filtered;
+        cachedMergedFluids = java.util.Collections.unmodifiableList(filtered);
+        return cachedMergedFluids;
     }
 
     public record GridBounds(int x, int y, int w, int h) {
@@ -316,7 +329,7 @@ public class TomsTerminalFluidOverlay {
         for (int i = 0; i < Math.min(maxCells, visibleFluids.size()); i++) {
             FluidNetworkSyncPayload.FluidEntryData entry = visibleFluids.get(i);
             Fluid fluid = BuiltInRegistries.FLUID.byId(entry.fluidId());
-            NetworkCraftingPayload.CraftablePatternData craftPattern = TomsTerminalCraftingOverlay.findFluidPattern(fluid);
+            com.wizardon007.tomsdigitalstorage.NetworkCraftingPayload.CraftablePatternData craftPattern = TomsTerminalCraftingOverlay.findFluidPattern(fluid);
             if (fluid == Fluids.EMPTY || (entry.amountMb() <= 0 && craftPattern == null)) continue;
 
             int col = i % cols;
@@ -361,7 +374,7 @@ public class TomsTerminalFluidOverlay {
         if (hoveredIdx >= 0 && !TomsTerminalCraftingOverlay.isModalActive()) {
             FluidNetworkSyncPayload.FluidEntryData entry = visibleFluids.get(hoveredIdx);
             Fluid fluid = BuiltInRegistries.FLUID.byId(entry.fluidId());
-            NetworkCraftingPayload.CraftablePatternData craftPattern = TomsTerminalCraftingOverlay.findFluidPattern(fluid);
+            com.wizardon007.tomsdigitalstorage.NetworkCraftingPayload.CraftablePatternData craftPattern = TomsTerminalCraftingOverlay.findFluidPattern(fluid);
             String fmtMb = NumberFormat.getNumberInstance(Locale.US).format(entry.amountMb());
             List<Component> tip = new ArrayList<>();
             tip.add(fluid.getFluidType().getDescription());
@@ -446,7 +459,7 @@ public class TomsTerminalFluidOverlay {
             if (idx >= 0 && idx < visibleFluids.size()) {
                 FluidNetworkSyncPayload.FluidEntryData entry = visibleFluids.get(idx);
                 Fluid f = BuiltInRegistries.FLUID.byId(entry.fluidId());
-                NetworkCraftingPayload.CraftablePatternData craftPattern = TomsTerminalCraftingOverlay.findFluidPattern(f);
+                com.wizardon007.tomsdigitalstorage.NetworkCraftingPayload.CraftablePatternData craftPattern = TomsTerminalCraftingOverlay.findFluidPattern(f);
                 boolean triggerCraft = craftPattern != null && ((entry.amountMb() == 0 && event.getButton() == 0) || event.getButton() == 2 || (event.getButton() == 0 && Minecraft.getInstance().hasAltDown()));
                 if (triggerCraft) {
                     TomsTerminalCraftingOverlay.openExternalCraftModal(craftPattern);

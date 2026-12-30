@@ -25,6 +25,7 @@ public record NetworkMonitorPayload(
     long itemUsed, long itemCapacity, int itemDiskCount,
     long fluidUsedMb, long fluidCapacityMb, int fluidDiskCount,
     long chemicalUsedMb, long chemicalCapacityMb, int chemicalDiskCount,
+    long energyStored, long energyCapacity, long energyInputPerTick, long energyOutputPerTick, int energizerCount,
     int totalProcessors, int activeProcessors, int queuedBatches,
     int onlineDrives, int onlineStockKeepers, int onlineFluidInterfaces, int onlineChemicalInterfaces,
     int beaconLevel,
@@ -32,7 +33,8 @@ public record NetworkMonitorPayload(
     List<WirelessLinkEntry> wirelessLinks,
     List<TopItemEntry> topItems,
     List<TopFluidEntry> topFluids,
-    List<TopChemicalEntry> topChemicals
+    List<TopChemicalEntry> topChemicals,
+    List<PowerHistoryPoint> powerHistory
 ) implements CustomPacketPayload {
 
     public static final Type<NetworkMonitorPayload> TYPE =
@@ -57,6 +59,16 @@ public record NetworkMonitorPayload(
         );
     }
 
+    public record PowerHistoryPoint(long stored, long capacity, long inPerTick, long outPerTick) {
+        public static final StreamCodec<RegistryFriendlyByteBuf, PowerHistoryPoint> CODEC = StreamCodec.composite(
+            ByteBufCodecs.VAR_LONG, PowerHistoryPoint::stored,
+            ByteBufCodecs.VAR_LONG, PowerHistoryPoint::capacity,
+            ByteBufCodecs.VAR_LONG, PowerHistoryPoint::inPerTick,
+            ByteBufCodecs.VAR_LONG, PowerHistoryPoint::outPerTick,
+            PowerHistoryPoint::new
+        );
+    }
+
     public record TopChemicalEntry(String chemicalId, long amountMb) {
         public static final StreamCodec<RegistryFriendlyByteBuf, TopChemicalEntry> CODEC = StreamCodec.composite(ByteBufCodecs.STRING_UTF8, TopChemicalEntry::chemicalId, ByteBufCodecs.VAR_LONG, TopChemicalEntry::amountMb, TopChemicalEntry::new);
     }
@@ -75,6 +87,7 @@ public record NetworkMonitorPayload(
             long iUsed = buf.readVarLong(), iCap = buf.readVarLong(); int iDisks = buf.readVarInt();
             long fUsed = buf.readVarLong(), fCap = buf.readVarLong(); int fDisks = buf.readVarInt();
             long cUsed = buf.readVarLong(), cCap = buf.readVarLong(); int cDisks = buf.readVarInt();
+            long eStored = buf.readVarLong(), eCap = buf.readVarLong(), eIn = buf.readVarLong(), eOut = buf.readVarLong(); int eCount = buf.readVarInt();
             int totProc = buf.readVarInt(), actProc = buf.readVarInt(), qBatches = buf.readVarInt();
             int drives = buf.readVarInt(), keepers = buf.readVarInt(), fIfaces = buf.readVarInt(), cIfaces = buf.readVarInt();
             int beacon = buf.readVarInt();
@@ -92,7 +105,9 @@ public record NetworkMonitorPayload(
             for (int i = 0; i < fluidN; i++) fluids.add(TopFluidEntry.CODEC.decode(buf));
             int chemN = buf.readVarInt(); List<TopChemicalEntry> chems = new ArrayList<>(chemN);
             for (int i = 0; i < chemN; i++) chems.add(TopChemicalEntry.CODEC.decode(buf));
-            return new NetworkMonitorPayload(req, iUsed, iCap, iDisks, fUsed, fCap, fDisks, cUsed, cCap, cDisks, totProc, actProc, qBatches, drives, keepers, fIfaces, cIfaces, beacon, dims, links, items, fluids, chems);
+            int histN = buf.readVarInt(); List<PowerHistoryPoint> hist = new ArrayList<>(histN);
+            for (int i = 0; i < histN; i++) hist.add(PowerHistoryPoint.CODEC.decode(buf));
+            return new NetworkMonitorPayload(req, iUsed, iCap, iDisks, fUsed, fCap, fDisks, cUsed, cCap, cDisks, eStored, eCap, eIn, eOut, eCount, totProc, actProc, qBatches, drives, keepers, fIfaces, cIfaces, beacon, dims, links, items, fluids, chems, hist);
         }
 
         @Override
@@ -101,6 +116,7 @@ public record NetworkMonitorPayload(
             buf.writeVarLong(p.itemUsed); buf.writeVarLong(p.itemCapacity); buf.writeVarInt(p.itemDiskCount);
             buf.writeVarLong(p.fluidUsedMb); buf.writeVarLong(p.fluidCapacityMb); buf.writeVarInt(p.fluidDiskCount);
             buf.writeVarLong(p.chemicalUsedMb); buf.writeVarLong(p.chemicalCapacityMb); buf.writeVarInt(p.chemicalDiskCount);
+            buf.writeVarLong(p.energyStored); buf.writeVarLong(p.energyCapacity); buf.writeVarLong(p.energyInputPerTick); buf.writeVarLong(p.energyOutputPerTick); buf.writeVarInt(p.energizerCount);
             buf.writeVarInt(p.totalProcessors); buf.writeVarInt(p.activeProcessors); buf.writeVarInt(p.queuedBatches);
             buf.writeVarInt(p.onlineDrives); buf.writeVarInt(p.onlineStockKeepers); buf.writeVarInt(p.onlineFluidInterfaces); buf.writeVarInt(p.onlineChemicalInterfaces);
             buf.writeVarInt(p.beaconLevel);
@@ -114,15 +130,17 @@ public record NetworkMonitorPayload(
             for (TopFluidEntry fl : p.topFluids) TopFluidEntry.CODEC.encode(buf, fl);
             buf.writeVarInt(p.topChemicals.size());
             for (TopChemicalEntry ch : p.topChemicals) TopChemicalEntry.CODEC.encode(buf, ch);
+            buf.writeVarInt(p.powerHistory.size());
+            for (PowerHistoryPoint ph : p.powerHistory) PowerHistoryPoint.CODEC.encode(buf, ph);
         }
     };
 
     public static NetworkMonitorPayload empty() {
-        return new NetworkMonitorPayload(false, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, List.of(), List.of(), List.of(), List.of(), List.of());
+        return new NetworkMonitorPayload(false, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
     }
 
     public static void requestSync() {
-        ClientPacketDistributor.sendToServer(new NetworkMonitorPayload(true, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, List.of(), List.of(), List.of(), List.of(), List.of()));
+        ClientPacketDistributor.sendToServer(new NetworkMonitorPayload(true, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, List.of(), List.of(), List.of(), List.of(), List.of(), List.of()));
     }
 
     @Override
@@ -136,8 +154,8 @@ public record NetworkMonitorPayload(
 
             BlockPos origin = terminal.getBlockPos();
             DiskStorageManager mgr = DiskStorageManager.get(termLevel);
-            final long[] itemUsed = {0}, itemCap = {0}, fluidUsed = {0}, fluidCap = {0}, chemUsed = {0}, chemCap = {0};
-            final int[] itemDisks = {0}, fluidDisks = {0}, chemDisks = {0}, totProc = {0}, actProc = {0}, qBatches = {0}, drives = {0}, keepers = {0}, fIfaces = {0}, cIfaces = {0};
+            final long[] itemUsed = {0}, itemCap = {0}, fluidUsed = {0}, fluidCap = {0}, chemUsed = {0}, chemCap = {0}, energyStored = {0}, energyCap = {0}, energyIn = {0}, energyOut = {0};
+            final int[] itemDisks = {0}, fluidDisks = {0}, chemDisks = {0}, energizers = {0}, totProc = {0}, actProc = {0}, qBatches = {0}, drives = {0}, keepers = {0}, fIfaces = {0}, cIfaces = {0};
             final int[] maxBeacon = {getBeaconLevel(terminal)};
             Set<String> dims = new LinkedHashSet<>();
             dims.add(termLevel.dimension().identifier().getPath());
@@ -149,6 +167,7 @@ public record NetworkMonitorPayload(
             Map<FluidKey, Long> fluidTotals = new LinkedHashMap<>();
             Map<FluidKey, FluidStack> fluidTemplates = new LinkedHashMap<>();
             Map<String, Long> chemTotals = new LinkedHashMap<>();
+            List<List<NetworkEnergizerBlockEntity.EnergySample>> energizerHistories = new ArrayList<>();
 
             StorageNetworkHelper.forEachConnectedBlockEntity(termLevel, origin, (lvl, be) -> {
                 dims.add(lvl.dimension().identifier().getPath());
@@ -206,6 +225,14 @@ public record NetworkMonitorPayload(
                             }
                         }
                     }
+                } else if (be instanceof NetworkEnergizerBlockEntity energizer) {
+                    energizers[0]++;
+                    energyStored[0] += energizer.getEnergyStored();
+                    energyCap[0] += energizer.getMaxEnergyStored();
+                    energyIn[0] += energizer.getSmoothedInputPerTick();
+                    energyOut[0] += energizer.getSmoothedOutputPerTick();
+                    energizer.updateLatestStoredSample(energizer.getEnergyStored());
+                    energizerHistories.add(energizer.getHistorySnapshot());
                 } else if (be instanceof ProcessorBlockEntity proc && proc.isOnline()) {
                     totProc[0]++;
                     int q = proc.getContainerData().get(3);
@@ -230,10 +257,33 @@ public record NetworkMonitorPayload(
             List<TopChemicalEntry> topChemicals = chemTotals.entrySet().stream()
                 .sorted(Map.Entry.<String, Long>comparingByValue().reversed()).limit(5)
                 .map(e -> new TopChemicalEntry(e.getKey(), e.getValue())).toList();
+            int maxHistLen = 0;
+            for (var h : energizerHistories) maxHistLen = Math.max(maxHistLen, h.size());
+            List<PowerHistoryPoint> mergedHistory = new ArrayList<>(maxHistLen + 1);
+            for (int idx = 0; idx < maxHistLen; idx++) {
+                long sSum = 0L, cSum = 0L, inSum = 0L, outSum = 0L;
+                for (var h : energizerHistories) {
+                    int offset = maxHistLen - h.size();
+                    if (idx >= offset) {
+                        var pt = h.get(idx - offset);
+                        sSum += pt.stored();
+                        cSum += pt.capacity();
+                        inSum += pt.inPerTick();
+                        outSum += pt.outPerTick();
+                    }
+                }
+                mergedHistory.add(new PowerHistoryPoint(sSum, cSum, inSum, outSum));
+            }
+            if (energizers[0] > 0) {
+                if (mergedHistory.size() >= NetworkEnergizerBlockEntity.HISTORY_LIMIT) mergedHistory.remove(0);
+                mergedHistory.add(new PowerHistoryPoint(energyStored[0], energyCap[0], energyIn[0], energyOut[0]));
+            }
+
             player.connection.send(new NetworkMonitorPayload(
                 false, itemUsed[0], itemCap[0], itemDisks[0], fluidUsed[0], fluidCap[0], fluidDisks[0], chemUsed[0], chemCap[0], chemDisks[0],
+                energyStored[0], energyCap[0], energyIn[0], energyOut[0], energizers[0],
                 totProc[0], actProc[0], qBatches[0], drives[0], keepers[0], fIfaces[0], cIfaces[0],
-                maxBeacon[0], new ArrayList<>(dims), links, topItems, topFluids, topChemicals
+                maxBeacon[0], new ArrayList<>(dims), links, topItems, topFluids, topChemicals, mergedHistory
             ));
         });
     }

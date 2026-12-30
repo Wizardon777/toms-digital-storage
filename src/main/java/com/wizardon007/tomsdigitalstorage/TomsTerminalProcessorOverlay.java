@@ -29,6 +29,9 @@ public final class TomsTerminalProcessorOverlay {
     private static long lastSyncMs = 0L;
     private static boolean draggingScrollbar = false;
     private static List<ProcessorTerminalPayload.ProcessorEntry> entries = List.of();
+    private static List<ProcessorTerminalPayload.ProcessorEntry> lastBuiltEntries = null;
+    private static String lastBuiltFilter = null;
+    private static List<DisplayRow> cachedDisplayRows = List.of();
 
     private TomsTerminalProcessorOverlay() {}
 
@@ -80,6 +83,11 @@ public final class TomsTerminalProcessorOverlay {
     }
 
     private static List<DisplayRow> buildFilteredRows() {
+        if (lastBuiltEntries == entries && java.util.Objects.equals(lastBuiltFilter, searchFilter)) {
+            return cachedDisplayRows;
+        }
+        lastBuiltEntries = entries;
+        lastBuiltFilter = searchFilter;
         String q = searchFilter.trim().toLowerCase(Locale.ROOT);
         Map<String, List<ProcessorTerminalPayload.ProcessorEntry>> groupedAll = new LinkedHashMap<>();
         Map<String, List<IndexedCard>> groupedFiltered = new LinkedHashMap<>();
@@ -123,7 +131,8 @@ public final class TomsTerminalProcessorOverlay {
                 }
             }
         }
-        return rows;
+        cachedDisplayRows = java.util.Collections.unmodifiableList(rows);
+        return cachedDisplayRows;
     }
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onRenderProcButtonTooltip(ScreenEvent.Render.Post event) {

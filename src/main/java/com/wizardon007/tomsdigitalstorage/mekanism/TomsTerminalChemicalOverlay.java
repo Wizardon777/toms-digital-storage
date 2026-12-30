@@ -49,7 +49,20 @@ public final class TomsTerminalChemicalOverlay {
         return "";
     }
 
+    private static List<ChemicalNetworkSyncPayload.ChemicalEntryData> lastChemSource = null;
+    private static List<com.wizardon007.tomsdigitalstorage.NetworkCraftingPayload.CraftablePatternData> lastChemPatternsSource = null;
+    private static String lastChemQuery = null;
+    private static List<ChemicalNetworkSyncPayload.ChemicalEntryData> cachedFilteredChems = List.of();
+
     private static List<ChemicalNetworkSyncPayload.ChemicalEntryData> getFilteredChemicals(AbstractStorageTerminalScreen<?> screen) {
+        String query = getSearchQuery(screen);
+        List<com.wizardon007.tomsdigitalstorage.NetworkCraftingPayload.CraftablePatternData> curPatterns = TomsTerminalCraftingOverlay.getPatterns();
+        if (lastChemSource == clientChemicals && lastChemPatternsSource == curPatterns && java.util.Objects.equals(lastChemQuery, query)) {
+            return cachedFilteredChems;
+        }
+        lastChemSource = clientChemicals;
+        lastChemPatternsSource = curPatterns;
+        lastChemQuery = query;
         List<ChemicalNetworkSyncPayload.ChemicalEntryData> combined = new ArrayList<>(clientChemicals);
         for (var pat : TomsTerminalCraftingOverlay.getPatterns()) {
             if (!pat.isChemicalPattern()) continue;
@@ -59,11 +72,10 @@ public final class TomsTerminalChemicalOverlay {
             for (var e : combined) if (cid.equals(e.chemicalId())) { exists = true; break; }
             if (!exists) combined.add(new ChemicalNetworkSyncPayload.ChemicalEntryData(cid, 0L));
         }
-        String query = getSearchQuery(screen);
-        if (query.isEmpty()) return combined;
+        if (query.isEmpty()) { cachedFilteredChems = java.util.Collections.unmodifiableList(combined); return cachedFilteredChems; }
         boolean modSearch = query.startsWith("@");
         String term = modSearch ? query.substring(1).trim() : query;
-        if (term.isEmpty()) return combined;
+        if (term.isEmpty()) { cachedFilteredChems = java.util.Collections.unmodifiableList(combined); return cachedFilteredChems; }
         List<ChemicalNetworkSyncPayload.ChemicalEntryData> out = new ArrayList<>();
         for (var e : combined) {
             Identifier id = Identifier.tryParse(e.chemicalId());
@@ -75,7 +87,8 @@ public final class TomsTerminalChemicalOverlay {
                 if (name.contains(term) || id.getPath().toLowerCase(Locale.ROOT).contains(term)) out.add(e);
             }
         }
-        return out;
+        cachedFilteredChems = java.util.Collections.unmodifiableList(out);
+        return cachedFilteredChems;
     }
 
     public static void renderChemicalGrid(GuiGraphicsExtractor g, AbstractStorageTerminalScreen<?> screen, int mouseX, int mouseY) {

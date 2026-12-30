@@ -29,12 +29,16 @@ public class TomsTerminalNetworkOverlay {
     private static long lastSyncMs = 0L;
     private static int scrollOffset = 0;
     private static boolean draggingScrollbar = false;
+    private record PowerSample(long stored, long capacity, long inPerTick, long outPerTick) {}
+    private static final java.util.ArrayDeque<PowerSample> POWER_HISTORY = new java.util.ArrayDeque<>(48);
 
     private record Rect(int x, int y, int w, int h) {
         boolean contains(double mx, double my) { return mx >= x && mx < x + w && my >= y && my < y + h; }
     }
 
-    private sealed interface MonitorRow permits TextRow, BarRow, TopItemsRow, TopFluidsRow, TopChemicalsRow {}
+    private sealed interface MonitorRow permits TextRow, BarRow, PowerIoRow, PowerGraphRow, TopItemsRow, TopFluidsRow, TopChemicalsRow {}
+    private record PowerIoRow(long inPerTick, long outPerTick) implements MonitorRow {}
+    private record PowerGraphRow(List<PowerSample> samples, int slice) implements MonitorRow {}
     private record TopChemicalsRow(List<NetworkMonitorPayload.TopChemicalEntry> chemicals) implements MonitorRow {}
     private record TextRow(String text, int color) implements MonitorRow {}
     private record BarRow(long used, long cap, int color) implements MonitorRow {}
@@ -47,7 +51,21 @@ public class TomsTerminalNetworkOverlay {
     public static void updateSnapshot(NetworkMonitorPayload data) {
         snapshot = data != null ? data : NetworkMonitorPayload.empty();
         lastSyncMs = System.currentTimeMillis();
-    }
+        if (snapshot.energizerCount() > 0 || snapshot.energyCapacity() > 0) {
+            if (!snapshot.powerHistory().isEmpty()) {
+                POWER_HISTORY.clear();
+                for (NetworkMonitorPayload.PowerHistoryPoint pt : snapshot.powerHistory()) {
+                    if (POWER_HISTORY.size() >= 48) POWER_HISTORY.removeFirst();
+                    POWER_HISTORY.addLast(new PowerSample(pt.stored(), pt.capacity(), pt.inPerTick(), pt.outPerTick()));
+                }
+            } else {
+                if (POWER_HISTORY.size() >= 48) POWER_HISTORY.removeFirst();
+POWER_HISTORY.addLast(new PowerSample(snapshot.energyStored(), snapshot.energyCapacity(), snapshot.energyInputPerTick(), snapshot.energyOutputPerTick()));
+}
+} else {
+POWER_HISTORY.clear();
+}
+}
 
     public static Rect2i getExclusionArea(AbstractStorageTerminalScreen<?> screen) {
         Rect r = getButtonBounds(screen);
@@ -105,6 +123,16 @@ public class TomsTerminalNetworkOverlay {
             int chemPct = s.chemicalCapacityMb() > 0 ? (int) Math.min(100, Math.round(100.0 * s.chemicalUsedMb() / s.chemicalCapacityMb())) : 0;
             rows.add(new TextRow("Chemicals: " + fmtCompact(s.chemicalUsedMb()) + "/" + fmtCompact(s.chemicalCapacityMb()) + " mB (" + chemPct + "%)", 0xFFFFFFFF));
             rows.add(new BarRow(s.chemicalUsedMb(), s.chemicalCapacityMb(), 0xFFC026D3));
+        }
+        if (s.energizerCount() > 0 || s.energyCapacity() > 0) {
+            int pwrPct = s.energyCapacity() > 0 ? (int) Math.min(100, Math.round(100.0 * s.energyStored() / s.energyCapacity())) : 0;
+            rows.add(new TextRow("Power: " + fmtCompact(s.energyStored()) + "/" + fmtCompact(s.energyCapacity()) + " FE (" + pwrPct + "%)", 0xFFFFFFFF));
+            rows.add(new BarRow(s.energyStored(), s.energyCapacity(), 0xFFF59E0B));
+            rows.add(new PowerIoRow(s.energyInputPerTick(), s.energyOutputPerTick()));
+            List<PowerSample> hist = List.copyOf(POWER_HISTORY);
+            rows.add(new PowerGraphRow(hist, 0));
+            rows.add(new PowerGraphRow(hist, 1));
+            rows.add(new PowerGraphRow(hist, 2));
         }
 
         rows.add(new TextRow("Processors: " + s.activeProcessors() + "/" + s.totalProcessors() + " active", 0xFFFFFFFF));
@@ -168,6 +196,31 @@ public class TomsTerminalNetworkOverlay {
         return Math.max(1, (modal.h() - 20) / 10);
     }
 
+    private static void drawGraphLine(GuiGraphicsExtractor g, int x0, int y0, int x1, int y1, int color) {
+        int dx = Math.abs(x1 - x0), sx = x0 < x1 ? 1 : -1;
+        int dy = -Math.abs(y1 - y0), sy = y0 < y1 ? 1 : -1;
+        int err = dx + dy;
+        while (true) {
+            g.fill(x0, y0, x0 + 1, y0 + 1, color);
+            if (x0 == x1 && y0 == y1) break;
+            int e2 = 2 * err;
+            if (e2 >= dy) { err += dy; x0 += sx; }
+            if (e2 <= dx) { err += dx; y0 += sy; }
+        }
+    }
+
+    private static void drawGraphArea(GuiGraphicsExtractor g, int x0, int y0, int x1, int y1, int bottomY, int color) {
+        if (x1 <= x0) {
+            if (y0 < bottomY) g.fill(x0, y0, x0 + 1, bottomY, color);
+            return;
+        }
+        for (int x = x0; x <= x1; x++) {
+            double t = (double) (x - x0) / (x1 - x0);
+            int y = (int) Math.round(y0 + t * (y1 - y0));
+            if (y < bottomY) g.fill(x, y, x + 1, bottomY, color);
+        }
+    }
+
     private static void drawSunkenBox(GuiGraphicsExtractor g, int x, int y, int w, int h) {
         g.fill(x, y, x + w, y + h, 0xFF8B8B8B);
         g.fill(x, y, x + w - 1, y + 1, 0xFF373737);
@@ -216,7 +269,7 @@ public class TomsTerminalNetworkOverlay {
         var font = Minecraft.getInstance().font;
         int mx = event.getMouseX(), my = event.getMouseY();
 
-        if (modalOpen && System.currentTimeMillis() - lastSyncMs > 1000L) {
+        if (modalOpen && System.currentTimeMillis() - lastSyncMs > 500L) {
             lastSyncMs = System.currentTimeMillis();
             NetworkMonitorPayload.requestSync();
         }
@@ -253,6 +306,127 @@ public class TomsTerminalNetworkOverlay {
                 }
             } else if (row instanceof BarRow br) {
                 drawBar(g, listX, ry + 1, listW, 7, br.used(), br.cap(), br.color());
+            } else if (row instanceof PowerIoRow pio) {
+                long net = pio.inPerTick() - pio.outPerTick();
+                String inStr = "+" + fmtCompact(pio.inPerTick());
+                String outStr = "-" + fmtCompact(pio.outPerTick());
+                String netStr = (net >= 0 ? "+" : "-") + fmtCompact(Math.abs(net)) + " FE/t";
+                g.pose().pushMatrix();
+                g.pose().translate(listX, ry + 1);
+                g.pose().scale(0.82f, 0.82f);
+                int scaledW = (int) (listW / 0.82f);
+                // Green dot + In
+                g.fill(0, 1, 5, 6, 0xFF4ADE80);
+                g.text(font, Component.literal(inStr), 7, 0, 0xFF4ADE80, true);
+                // Red dot + Out centered
+                int outBlockW = 7 + font.width(outStr);
+                int outX = Math.max(7 + font.width(inStr) + 6, (scaledW - outBlockW) / 2 - 4);
+                g.fill(outX, 1, outX + 5, 6, 0xFFF87171);
+                g.text(font, Component.literal(outStr), outX + 7, 0, 0xFFF87171, true);
+                // Amber dot + Net right-aligned
+                int netBlockW = 7 + font.width(netStr);
+                int netX = Math.max(outX + outBlockW + 6, scaledW - netBlockW);
+                g.fill(netX, 1, netX + 5, 6, 0xFFFBBF24);
+                g.text(font, Component.literal(netStr), netX + 7, 0, net >= 0 ? 0xFFFDE68A : 0xFFFCA5A5, true);
+                g.pose().popMatrix();
+                if (mx >= listX && mx < listX + listW && my >= ry && my < ry + rowH) {
+                    int relX = mx - listX;
+                    int colThird = listW / 3;
+                    if (relX < colThird) {
+                        hoveredTip = List.of(
+                            Component.literal("● Power Input (Green)").withStyle(ChatFormatting.GREEN),
+                            Component.literal("+" + NumberFormat.getNumberInstance(Locale.US).format(pio.inPerTick()) + " FE/t flowing into Energizers").withStyle(ChatFormatting.GRAY)
+                        );
+                    } else if (relX < colThird * 2) {
+                        hoveredTip = List.of(
+                            Component.literal("● Power Output (Red)").withStyle(ChatFormatting.RED),
+                            Component.literal("-" + NumberFormat.getNumberInstance(Locale.US).format(pio.outPerTick()) + " FE/t drawn by machines").withStyle(ChatFormatting.GRAY)
+                        );
+                    } else {
+                        String netPrefix = net >= 0 ? "+" : "";
+                        hoveredTip = List.of(
+                            Component.literal("● Net Flow & Stored FE (Gold)").withStyle(ChatFormatting.GOLD),
+                            Component.literal("Net: " + netPrefix + NumberFormat.getNumberInstance(Locale.US).format(net) + " FE/t").withStyle(net >= 0 ? ChatFormatting.AQUA : ChatFormatting.YELLOW),
+                            Component.literal("Gold graph line = Stored Energy %").withStyle(ChatFormatting.GRAY)
+                        );
+                    }
+                }
+            } else if (row instanceof PowerGraphRow pgr && pgr.slice() == 0 && r + 2 < visibleRows) {
+                int gh = 28;
+                g.fill(listX, ry + 1, listX + listW, ry + 1 + gh, 0xFF1F2228);
+                g.fill(listX, ry + 1, listX + listW - 1, ry + 2, 0xFF373737);
+                g.fill(listX, ry + 1, listX + 1, ry + gh, 0xFF373737);
+                g.fill(listX + 1, ry + gh, listX + listW, ry + 1 + gh, 0xFFFFFFFF);
+                g.fill(listX + listW - 1, ry + 2, listX + listW, ry + 1 + gh, 0xFFFFFFFF);
+                int gx = listX + 2, gy = ry + 4, gw = listW - 4, innerH = gh - 6;
+                // Subtle horizontal reference lines at 0%, 50%, 100%
+                g.fill(gx, gy, gx + gw, gy + 1, 0x16FFFFFF);
+                g.fill(gx, gy + innerH / 2, gx + gw, gy + innerH / 2 + 1, 0x24FFFFFF);
+                g.fill(gx, gy + innerH - 1, gx + gw, gy + innerH, 0x16FFFFFF);
+                List<PowerSample> samples = pgr.samples();
+                if (!samples.isEmpty()) {
+                    long maxRate = 1_000L;
+                    for (PowerSample ps : samples) {
+                        maxRate = Math.max(maxRate, Math.max(ps.inPerTick(), ps.outPerTick()));
+                    }
+                    int n = samples.size();
+                    int[] xs = new int[n];
+                    int[] storedYs = new int[n];
+                    int[] inYs = new int[n];
+                    int[] outYs = new int[n];
+                    for (int i = 0; i < n; i++) {
+                        PowerSample ps = samples.get(i);
+                        xs[i] = n == 1 ? gx + gw - 1 : gx + (int) Math.round((double) i / (n - 1) * (gw - 1));
+                        double storedRatio = ps.capacity() > 0 ? Math.max(0.0, Math.min(1.0, (double) ps.stored() / ps.capacity())) : 0.0;
+                        double inRatio = Math.max(0.0, Math.min(1.0, (double) ps.inPerTick() / (maxRate * 1.15))) * 0.65;
+                        double outRatio = Math.max(0.0, Math.min(1.0, (double) ps.outPerTick() / (maxRate * 1.15))) * 0.65;
+                        storedYs[i] = gy + innerH - 1 - (int) Math.round(storedRatio * (innerH - 1));
+                        inYs[i] = gy + innerH - 1 - (int) Math.round(inRatio * (innerH - 1));
+                        outYs[i] = gy + innerH - 1 - (int) Math.round(outRatio * (innerH - 1));
+                        if (inYs[i] == outYs[i] && ps.inPerTick() > 0) {
+                            inYs[i] = Math.max(gy, inYs[i] - 1);
+                        }
+                    }
+                    if (n == 1) {
+                        g.fill(xs[0], storedYs[0], xs[0] + 1, gy + innerH, 0x28F59E0B);
+                        g.fill(xs[0], storedYs[0], xs[0] + 1, storedYs[0] + 1, 0xFFFBBF24);
+                        g.fill(xs[0], inYs[0], xs[0] + 1, inYs[0] + 1, 0xFF4ADE80);
+                        g.fill(xs[0], outYs[0], xs[0] + 1, outYs[0] + 1, 0xFFF87171);
+                    } else {
+                        for (int i = 1; i < n; i++) {
+                            drawGraphArea(g, xs[i - 1], storedYs[i - 1], xs[i], storedYs[i], gy + innerH, 0x26F59E0B);
+                        }
+                        for (int i = 1; i < n; i++) {
+                            drawGraphLine(g, xs[i - 1], Math.min(gy + innerH - 1, storedYs[i - 1] + 2), xs[i], Math.min(gy + innerH - 1, storedYs[i] + 2), 0x88000000);
+                            drawGraphLine(g, xs[i - 1], Math.min(gy + innerH - 1, storedYs[i - 1] + 1), xs[i], Math.min(gy + innerH - 1, storedYs[i] + 1), 0xFFD97706);
+                            drawGraphLine(g, xs[i - 1], storedYs[i - 1], xs[i], storedYs[i], 0xFFFBBF24);
+                            drawGraphLine(g, xs[i - 1], inYs[i - 1], xs[i], inYs[i], 0xFF4ADE80);
+                            drawGraphLine(g, xs[i - 1], outYs[i - 1], xs[i], outYs[i], 0xFFF87171);
+                        }
+                    }
+                    // Muted peak scale label in top-right corner
+                    String scaleLbl = "Peak " + fmtCompact(maxRate) + "/t";
+                    g.pose().pushMatrix();
+                    g.pose().translate(gx + gw - 2, gy + 1);
+                    g.pose().scale(0.68f, 0.68f);
+                    g.text(font, Component.literal(scaleLbl), -font.width(scaleLbl), 0, 0x88D1D5DB, false);
+                    g.pose().popMatrix();
+
+                    if (mx >= listX && mx < listX + listW && my >= ry + 1 && my <= ry + 1 + gh) {
+                        int hoverIdx = n == 1 ? 0 : Math.max(0, Math.min(n - 1, (int) Math.round((double) (mx - gx) / (gw - 1) * (n - 1))));
+                        int hx = xs[hoverIdx];
+                        g.fill(hx, gy, hx + 1, gy + innerH, 0x77FFFFFF);
+                        g.fill(hx - 1, storedYs[hoverIdx] - 1, hx + 2, storedYs[hoverIdx] + 2, 0xFFFBBF24);
+                        PowerSample hs = samples.get(hoverIdx);
+                        int hPct = hs.capacity() > 0 ? (int) Math.min(100, Math.round(100.0 * hs.stored() / hs.capacity())) : 0;
+                        hoveredTip = List.of(
+                            Component.literal("Power Graph (" + (n - hoverIdx) + " samples ago)").withStyle(ChatFormatting.WHITE),
+                            Component.literal("● Gold — Stored: " + fmtCompact(hs.stored()) + "/" + fmtCompact(hs.capacity()) + " FE (" + hPct + "%)").withStyle(ChatFormatting.GOLD),
+                            Component.literal("● Green — Input: +" + NumberFormat.getNumberInstance(Locale.US).format(hs.inPerTick()) + " FE/t").withStyle(ChatFormatting.GREEN),
+                            Component.literal("● Red — Output: -" + NumberFormat.getNumberInstance(Locale.US).format(hs.outPerTick()) + " FE/t").withStyle(ChatFormatting.RED)
+                        );
+                    }
+                }
             } else if (row instanceof TopItemsRow tir && r + 1 < visibleRows) {
                 int colW = Math.max(26, listW / Math.min(5, tir.items().size()));
                 for (int i = 0; i < tir.items().size(); i++) {
@@ -311,7 +485,7 @@ public class TomsTerminalNetworkOverlay {
         int trackX = screen.leftPos + 173, trackY = screen.topPos + screen.slotStartY, trackW = 14, trackH = (m.y() + m.h()) - trackY;
         TomsTerminalFluidOverlay.drawNativeScrollbar(g, trackX, trackY, trackW, trackH, rows.size(), visibleRows, scrollOffset);
 
-        if (hoveredTip != null) g.setComponentTooltipForNextFrame(font, hoveredTip, mx, my);
+        if (hoveredTip != null) TomsTerminalProcessorOverlay.drawTopTooltip(g, font, hoveredTip, mx, my, screen.width, screen.height);
         else if (!hoveredStack.isEmpty()) g.setTooltipForNextFrame(font, hoveredStack, mx, my);
     }
 

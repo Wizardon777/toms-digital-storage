@@ -14,6 +14,16 @@ import java.util.function.BiConsumer;
 public final class StorageNetworkHelper {
     private StorageNetworkHelper() {}
 
+    private static long cachedServerTick = Long.MIN_VALUE;
+    private static final Map<GlobalPos, Set<GlobalPos>> SERVER_TICK_COMPONENT_CACHE = new HashMap<>();
+    private static final Map<Class<?>, Boolean> CHEMICAL_TRAVERSABLE_CLASS_CACHE = new IdentityHashMap<>();
+    private static final Map<Class<?>, Boolean> CHEMICAL_SIGN_CLASS_CACHE = new IdentityHashMap<>();
+
+    public static void invalidateNetworkCache() {
+        cachedServerTick = Long.MIN_VALUE;
+        SERVER_TICK_COMPONENT_CACHE.clear();
+    }
+
     public static boolean isConnectedToNetwork(Level level, BlockPos pos) {
         if (level == null) return false;
         for (GlobalPos gp : getAllConnectedGlobalPositions(level, pos)) {
@@ -36,9 +46,25 @@ public final class StorageNetworkHelper {
     }
 
     public static Set<GlobalPos> getAllConnectedGlobalPositions(Level level, BlockPos startPos) {
+        if (level == null || startPos == null) return Set.of();
+        GlobalPos startGp = GlobalPos.of(level.dimension(), startPos);
+        if (!level.isClientSide()) {
+            long now = level.getGameTime();
+            if (now != cachedServerTick) {
+                cachedServerTick = now;
+                SERVER_TICK_COMPONENT_CACHE.clear();
+            } else {
+                Set<GlobalPos> hit = SERVER_TICK_COMPONENT_CACHE.get(startGp);
+                if (hit != null) return hit;
+            }
+        }
+
         Set<GlobalPos> visited = new HashSet<>();
         ArrayDeque<GlobalPos> queue = new ArrayDeque<>();
-        if (level == null || startPos == null) return visited;
+        List<WirelessConnectorBlockEntity> activeConnectorsSnapshot = (!level.isClientSide() && !WirelessConnectorBlockEntity.ACTIVE_CONNECTORS.isEmpty())
+            ? new ArrayList<>(WirelessConnectorBlockEntity.ACTIVE_CONNECTORS)
+            : List.of();
+
         enqueueCluster(level, startPos, visited, queue);
         while (!queue.isEmpty() && visited.size() < 4096) {
             GlobalPos cur = queue.removeFirst();
@@ -49,8 +75,9 @@ public final class StorageNetworkHelper {
                 BlockPos targetPos = wc.getTargetPos();
                 if (targetLevel != null && targetPos != null) enqueueCluster(targetLevel, targetPos, visited, queue);
             }
-            if (!curLevel.isClientSide()) {
-                for (WirelessConnectorBlockEntity remoteWc : new ArrayList<>(WirelessConnectorBlockEntity.ACTIVE_CONNECTORS)) {
+            if (!activeConnectorsSnapshot.isEmpty()) {
+                for (int i = 0; i < activeConnectorsSnapshot.size(); i++) {
+                    WirelessConnectorBlockEntity remoteWc = activeConnectorsSnapshot.get(i);
                     if (remoteWc == null || remoteWc.isRemoved() || remoteWc.getLevel() == null || !remoteWc.isLinked()) continue;
                     Level boundLvl = remoteWc.getTargetLevel();
                     BlockPos boundPos = remoteWc.getTargetPos();
@@ -70,7 +97,14 @@ public final class StorageNetworkHelper {
                 }
             }
         }
-        return visited;
+
+        Set<GlobalPos> unmodifiable = Collections.unmodifiableSet(visited);
+        if (!level.isClientSide() && visited.size() < 4096) {
+            for (GlobalPos node : unmodifiable) {
+                SERVER_TICK_COMPONENT_CACHE.put(node, unmodifiable);
+            }
+        }
+        return unmodifiable;
     }
 
     public static void forEachConnectedBlockEntity(Level level, BlockPos startPos, BiConsumer<Level, BlockEntity> consumer) {
@@ -98,6 +132,17 @@ public final class StorageNetworkHelper {
         return (anchor instanceof ServerLevel sl && sl.getServer() != null) ? sl.getServer().getLevel(dim) : null;
     }
 
+    private static boolean isChemicalTraversableClass(Class<?> cls) {
+        return CHEMICAL_TRAVERSABLE_CLASS_CACHE.computeIfAbsent(cls, c -> {
+            String name = c.getSimpleName();
+            return name.equals("ChemicalConnectorBlock") || name.equals("ChemicalHopperBlock");
+        });
+    }
+
+    private static boolean isChemicalSignClass(Class<?> cls) {
+        return CHEMICAL_SIGN_CLASS_CACHE.computeIfAbsent(cls, c -> c.getSimpleName().equals("ChemicalSignBlock"));
+    }
+
     public static boolean isTraversableNetworkBlock(Block block) {
         return block instanceof IInventoryCable || block instanceof InventoryConnectorBlock || block instanceof AbstractStorageTerminalBlock
             || block instanceof DiskDriveBlock || block instanceof DiskManagerBlock || block instanceof DiskWorkbenchBlock
@@ -105,7 +150,7 @@ public final class StorageNetworkHelper {
             || block instanceof ItemSignBlock || block instanceof FluidSignBlock || block instanceof FluidConnectorBlock
             || block instanceof FluidCableConnectorBlock || block instanceof FluidLevelEmitterBlock
             || block instanceof FluidHopperBlock || block instanceof AdvancedHopperBlock || block instanceof ProcessingHopperBlock || block instanceof ProcessorBlock
-            || block.getClass().getSimpleName().equals("ChemicalConnectorBlock") || block.getClass().getSimpleName().equals("ChemicalHopperBlock");
+            || isChemicalTraversableClass(block.getClass());
     }
 
     private static boolean isTomStorageNetworkBlock(Block block) {
@@ -115,6 +160,6 @@ public final class StorageNetworkHelper {
             || (block instanceof IInventoryCable && !(block instanceof DiskDriveBlock) && !(block instanceof DiskManagerBlock)
                 && !(block instanceof DiskWorkbenchBlock) && !(block instanceof StockKeeperBlock)
                 && !(block instanceof WirelessConnectorBlock) && !(block instanceof ChunkLoaderBlock)
-                && !(block instanceof ItemSignBlock) && !(block instanceof FluidSignBlock) && !block.getClass().getSimpleName().equals("ChemicalSignBlock"));
+                && !(block instanceof ItemSignBlock) && !(block instanceof FluidSignBlock) && !isChemicalSignClass(block.getClass()));
     }
 }
